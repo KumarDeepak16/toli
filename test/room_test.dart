@@ -9,13 +9,16 @@ import 'net_util.dart';
 
 void main() {
   test('join, play a round, chat both ways', () async {
-    final h = await hostOn(48101);
+    final h = await hostOn(48101)
+      ..chatFirst = true;
     final g = GuestRoom(person('Host'), hub(), h.code, dials: [dialTo(48101)]);
     expect(await g.join(), isTrue);
     await until(() => g.players.value.length == 2);
     expect(g.players.value.last.name, 'Host 2', reason: 'same names are told apart');
+    expect(g.chatFirst, isTrue, reason: 'a room made for talking opens on the chat for guests too');
 
     expect(h.start('ttt', 1, {}, [h.me.id, g.me.id]), isNull);
+    expect(h.chatFirst, isFalse, reason: 'late guests land in the game');
     await until(() => g.match.value?.phase == Phase.play && h.match.value?.phase == Phase.play);
     final errors = <String>[];
     g.notices.listen((n) => n.kind == 'error' ? errors.add(n.text) : null);

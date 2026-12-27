@@ -21,7 +21,8 @@ words |= {f"twenty{w}": str(20 + i) for i, w in enumerate("one two three four fi
 
 def plain(s):
     s = re.sub(r"[^\w\u0900-\u097f ]", "", s.lower().replace("twenty-", "twenty"))
-    return " ".join(words.get(w, w) for w in s.split())
+    # "Number 3" often comes back as just "3" or "no 3", which is just as right.
+    return " ".join(words.get(w, w) for w in s.split() if w not in ("number", "no"))
 
 
 def trim(y, sr):

@@ -74,7 +74,7 @@ void main() {
     table('rps', 1, (m) => m.phase == Phase.play && !(m.game as Rps).show, (n) => next = n);
     scenes.add(
       await film(t, () => const RoomScreen(), (i) {
-        if (i != 20 && i != 78) return;
+        if (i != 20 && i != 84) return;
         for (var k = 0; k < 9; k++) {
           final m = next();
           if (m.game case final Rps g when g.show == (i == 20)) break;

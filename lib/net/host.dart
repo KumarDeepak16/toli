@@ -198,7 +198,7 @@ class HostRoom extends Room {
         ..score = r.score;
     }
     peer.player = p;
-    peer.link.send({'t': 'welcome', 'token': _tokens[p.id] ??= randomId(), 'host': me.id, 'code': code});
+    peer.link.send({'t': 'welcome', 'token': _tokens[p.id] ??= randomId(), 'host': me.id, 'code': code, 'chat': chatFirst});
     _sendPlayers();
     final from = intOf(m['seq']) ?? 0;
     final missed = [
@@ -345,6 +345,7 @@ class HostRoom extends Room {
     }
     final err = Match.validate(kind, bestOf, opts, seats.length);
     if (err != null) return err;
+    chatFirst = false;
     final bots = {
       for (final p in players.value)
         if (seats.contains(p.id)) p.id: ?p.level,

@@ -86,6 +86,7 @@ class GuestRoom extends Room {
         if (m['t'] == 'welcome' && !welcome.isCompleted) {
           token = m['token'] as String?;
           hostId = m['host'] as String? ?? '';
+          chatFirst = m['chat'] == true;
           welcome.complete(true);
         } else if (m['t'] == 'deny') {
           _end(m['why'] is String ? m['why'] as String : 'The host said no');

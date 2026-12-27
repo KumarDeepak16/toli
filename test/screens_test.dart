@@ -93,6 +93,11 @@ void main() {
     );
     await shoot(t, '03-home-played', () => const Home(), on: ['phone']);
   });
+  testWidgets('just chat opens on the chat with a code to share', (t) async {
+    final h = host(0)..chatFirst = true;
+    currentRoom.value = h;
+    await shoot(t, '09-chat-new', () => const RoomScreen(), on: ['phone'], then: (t) async => expect(find.text('Share this code'), findsOneWidget));
+  });
   testWidgets('chat', (t) async {
     final h = host(3);
     final [a, k, _] = friends.take(3).toList();

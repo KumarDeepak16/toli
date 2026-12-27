@@ -41,9 +41,9 @@ class _HomeState extends State<Home> {
     refresh();
   }
 
-  Future<void> _host() async {
+  Future<void> _host({bool chat = false}) async {
     Device.call<void>('ask');
-    final room = enter(newHost());
+    final room = enter(newHost())..chatFirst = chat;
     room.open().then((ok) {
       if (!ok && currentRoom.value == room) toast('No Wi-Fi or internet found. You can still play the CPU', icon: SolarIconsBold.dangerCircle, color: C.coral);
     });
@@ -81,6 +81,7 @@ class _HomeState extends State<Home> {
                     for (final (i, w) in [
                       _Play(
                         onHost: _host,
+                        onChat: () => _host(chat: true),
                         onJoin: () => showJoin(context).then((_) => refresh()),
                         onSolo: _solo,
                         onStats: () => setState(() => _tab = 1),
@@ -166,8 +167,8 @@ class _Nav extends StatelessWidget {
 }
 
 class _Play extends StatelessWidget {
-  const _Play({required this.onHost, required this.onJoin, required this.onSolo, required this.onStats, required this.onMe});
-  final VoidCallback onHost, onJoin, onStats, onMe;
+  const _Play({required this.onHost, required this.onChat, required this.onJoin, required this.onSolo, required this.onStats, required this.onMe});
+  final VoidCallback onHost, onChat, onJoin, onStats, onMe;
   final void Function(GameInfo) onSolo;
 
   @override
@@ -197,7 +198,7 @@ class _Play extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Rise(
-            child: _Hero(onHost: onHost, onJoin: onJoin),
+            child: _Hero(onHost: onHost, onChat: onChat, onJoin: onJoin),
           ),
           if (back) ...[
             const SizedBox(height: 10),
@@ -285,10 +286,10 @@ class _Play extends StatelessWidget {
   );
 }
 
-/// The gang, and the two ways into a room.
+/// The gang, and the ways into a room.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.onHost, required this.onJoin});
-  final VoidCallback onHost, onJoin;
+  const _Hero({required this.onHost, required this.onChat, required this.onJoin});
+  final VoidCallback onHost, onChat, onJoin;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -305,13 +306,19 @@ class _Hero extends StatelessWidget {
         Container(
           padding: const EdgeInsets.fromLTRB(12, 13, 12, 12),
           color: const Color(0xF2FFFFFF),
-          child: Row(
+          child: Column(
             children: [
-              Expanded(child: Pill('Open a room', onTap: onHost)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Pill('Join', color: C.paper, onTap: onJoin),
+              Row(
+                children: [
+                  Expanded(child: Pill('Open a room', onTap: onHost)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Pill('Join', color: C.paper, onTap: onJoin),
+                  ),
+                ],
               ),
+              const SizedBox(height: 10),
+              Pill('Just chat', icon: SolarIconsBold.chatRoundLine, color: const Color(0xFFD8CBFF), onTap: onChat),
             ],
           ),
         ),

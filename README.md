@@ -37,7 +37,7 @@ Every game has a CPU at three strengths, a turn timer, spoken rules, and best of
 
 ## More than games
 
-- **Chat** with stickers, drawings, photos and files, saved on your phone
+- **Chat** with stickers, drawings, photos and files, saved on your phone. **Just chat** opens a room for talking, no game needed
 - **Live voice** that starts only after the other side says yes
 - **Invites** by link, QR code or an 8 letter code
 - **19 characters** with their own eyes, mouths, colours and headwear
@@ -58,6 +58,8 @@ flowchart LR
   A[Host phone<br>rules, timers, scores] <-->|same Wi-Fi or hotspot<br>WebSocket| B[Friend]
   A <-->|internet<br>WebRTC| C[Friend]
 ```
+
+Only one phone is the server: the one that opened the room. Everyone else just connects to it.
 
 The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card or the secret number.
 
@@ -98,4 +100,4 @@ New games are the best gift: a game is one Dart class plus one screen. Character
 
 **Deepak Kumar** · [1619.in](https://1619.in/) · [LinkedIn](https://www.linkedin.com/in/deepakkumar1916/) · [GitHub](https://github.com/KumarDeepak16)
 
-Dedicated to Dumbo. [MIT licence](LICENSE).
+Dedicated to my Dumbo. [MIT licence](LICENSE).

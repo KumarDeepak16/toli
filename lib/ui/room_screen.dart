@@ -46,6 +46,17 @@ class _RoomScreenState extends State<RoomScreen> {
     _fx.start();
     _life;
     _sub = room.notices.listen(_onNotice);
+    room.net.addListener(_toChat);
+    _toChat();
+  }
+
+  bool _chatShown = false;
+
+  /// A room made for talking opens on the chat, once. The lobby waits behind it.
+  void _toChat() {
+    if (_chatShown || !room.chatFirst || !room.isHost && room.net.value != Net.live) return;
+    _chatShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? openChat(context, room) : null);
   }
 
   void _onTalk() {
@@ -82,6 +93,7 @@ class _RoomScreenState extends State<RoomScreen> {
 
   @override
   void dispose() {
+    room.net.removeListener(_toChat);
     _sub?.cancel();
     _fx.stop();
     _life.dispose();
@@ -350,7 +362,9 @@ class _Ticket extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    live ? (room.isHost ? 'Server on, in this phone' : 'You are in') : (opening ? 'Opening the room' : 'Server off'),
+                    live
+                        ? (room.isHost ? 'Server on, in this phone' : "Server on, in ${room.player((room as GuestRoom).hostId)?.name ?? 'the host'}'s phone")
+                        : (opening ? 'Opening the room' : 'Server off'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: T.body(15, weight: 620),

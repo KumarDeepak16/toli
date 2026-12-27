@@ -204,6 +204,9 @@ abstract class Room {
   final FileHub files;
   String code = '';
 
+  /// Opened just to talk: everyone lands in the chat, not the lobby.
+  bool chatFirst = false;
+
   final ValueNotifier<List<Player>> players = ValueNotifier(const []);
   final ValueNotifier<MatchView?> match = ValueNotifier(null);
   final ValueNotifier<Net> net = ValueNotifier(Net.off);

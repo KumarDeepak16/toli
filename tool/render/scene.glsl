@@ -294,23 +294,26 @@ vec2 thing(vec3 p){
   d=min(d,cap(f,vec3(.01,-.085,0),vec3(0,-.19,0),.066)); d=min(d,length(f-vec3(0,-.375,0))-.082); put(r,d,5.);
 #elif THING==5||THING==6||THING==7 // hands
   vec3 w=p; w.xz*=rot(-.38); w.xy*=rot(THING==5?.10:-.06); w.y+=.12;
-  put(r,cone(w,vec3(0,-1.5,0),vec3(0,-.72,0),.36,.33),3.); float cuff=max(length(w.xz)-.33,abs(w.y+.70)-.05)-.07; put(r,cuff,8.);
+  put(r,cone(w,vec3(0,-3.4,0),vec3(0,-.72,0),.40,.33),3.); float cuff=max(length(w.xz)-.285-.006*sin(atan(w.z,w.x)*30.),abs(w.y+.70)-.05)-.075; put(r,cuff,8.);
   float d=smin(palm(w-vec3(0,-.10,0)),cone(w,vec3(0,-.65,0),vec3(0,-.2,0),.21,.2),.16);
  #if THING==5
   d=smin(d,box(w-vec3(0,.06,.03),vec3(.36,.32,.25),.2),.1);
   for(int i=0;i<4;i++){float x=-.27+.18*float(i);float g=cap(w,vec3(x,.27,.18),vec3(x,.01,.31),.102);d=smin(d,g,.030);}
   d=smin(d,cone(w,vec3(-.34,-.18,.14),vec3(.05,-.07,.41),.125,.105),.035);
+  float nail=ell(w-vec3(.045,-.035,.490),vec3(.075,.058,.040));
  #elif THING==6
   d=smin(d,box(w-vec3(0,-.02,0),vec3(.35,.33,.14),.13),.1);
   for(int i=0;i<4;i++){float x=-.27+.18*float(i);float l=i==0?.60:i==3?.62:i==1?.76:.79;float g=cone(w,vec3(x,.18,0),vec3(x*1.22,l,.02),.102,.090);d=smin(d,g,.035);}
   d=smin(d,cone(w,vec3(-.24,-.22,.05),vec3(-.62,.16,.10),.13,.098),.08);
+  float nail=9.;
  #else
   d=smin(d,box(w-vec3(0,-.02,0),vec3(.34,.32,.17),.15),.1);
   d=smin(d,cone(w,vec3(-.17,.18,.02),vec3(-.36,.86,.02),.112,.095),.04); d=smin(d,cone(w,vec3(.04,.18,.02),vec3(.18,.88,.02),.112,.095),.04);
   for(int i=0;i<2;i++){float x=.12+.18*float(i);d=smin(d,cap(w,vec3(x,.18,.13),vec3(x-.02,-.04,.25),.10),.03);}
   d=smin(d,cone(w,vec3(-.32,-.20,.10),vec3(.10,-.02,.34),.12,.10),.035);
+  float nail=ell(w-vec3(.095,.012,.418),vec3(.072,.055,.040));
  #endif
-  put(r,d,1.);
+  put(r,d,1.); put(r,nail,10.);
 #elif THING==8 // the logo: three friends in a hug
   vec3 a=p-vec3(0,-.46,.30); float d=ell(a,vec3(.66,.62,.52)); d=smin(d,ell(a-vec3(0,-.35,0),vec3(.74,.45,.52)),.2); put(r,d,3.);
   face(r,a-vec3(0,.07,.515),1.22);

@@ -284,12 +284,18 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Bar(
               'Chat',
-              action: ValueListenableBuilder(
-                valueListenable: room.players,
-                builder: (_, ps, _) => _Stack([
-                  for (final p in ps)
-                    if (!p.isBot) p,
-                ]),
+              action: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ValueListenableBuilder(
+                    valueListenable: room.players,
+                    builder: (_, ps, _) => _Stack([
+                      for (final p in ps)
+                        if (!p.isBot) p,
+                    ]),
+                  ),
+                  if (room.chatFirst) ...[const SizedBox(width: 8), Dot(SolarIconsBold.userPlus, 'Invite', onTap: () => showInvite(context, room))],
+                ],
               ),
             ),
             Expanded(
@@ -297,7 +303,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 listenable: room.chat,
                 builder: (_, _) {
                   final items = room.chat.items;
-                  if (items.isEmpty) return const _Empty();
+                  if (items.isEmpty) return ListenableBuilder(listenable: Listenable.merge([room.players, room.net]), builder: (_, _) => _Empty(room));
                   return ChatList(
                     items: items,
                     me: room.me.id,
@@ -387,28 +393,45 @@ class _Stack extends StatelessWidget {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty();
+  const _Empty(this.room);
+  final Room room;
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      child: Column(
-        children: [
-          Buddy(store.profile!.look, size: 150, mood: Mood.wink, disc: false),
-          const SizedBox(height: 18),
-          Text('Start the trash talk', style: T.display(25)),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(SolarIconsBold.lockKeyhole, size: 16, color: C.dim),
-              const SizedBox(width: 6),
-              Text('Sealed between your phones', style: T.body(16, color: C.dim)),
+  Widget build(BuildContext context) {
+    final alone = !room.players.value.any((p) => p.id != room.me.id && !p.isBot);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          children: [
+            Buddy(store.profile!.look, size: 150, mood: Mood.wink, disc: false),
+            const SizedBox(height: 18),
+            if (room.chatFirst && alone) ...[
+              Text('Share this code', style: T.display(25)),
+              const SizedBox(height: 4),
+              FittedBox(child: Text(room.net.value == Net.live ? prettyCode(room.code) : '···· ····', style: T.display(52))),
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 260),
+                child: Pill('Invite', icon: SolarIconsBold.plain2, onTap: room.net.value == Net.live ? () => showInvite(context, room) : null),
+              ),
+              const SizedBox(height: 16),
+            ] else ...[
+              Text(room.chatFirst ? 'Say hello' : 'Start the trash talk', style: T.display(25)),
+              const SizedBox(height: 6),
             ],
-          ),
-        ],
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(SolarIconsBold.lockKeyhole, size: 16, color: C.dim),
+                const SizedBox(width: 6),
+                Text('Sealed between your phones', style: T.body(16, color: C.dim)),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// The message list, newest at the bottom. Builds only what is on screen.

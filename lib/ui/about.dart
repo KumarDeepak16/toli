@@ -56,7 +56,7 @@ class AboutScreen extends StatelessWidget {
                           children: [
                             Row(
                               children: [
-                                const Buddy([shapeCount + 1, 3, 0, 1, 0], size: 68, mood: Mood.happy),
+                                ClipOval(child: Image.asset('assets/brand/deepak.webp', width: 68, height: 68, semanticLabel: 'Deepak Kumar')),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
@@ -157,7 +157,7 @@ class _DedicationState extends State<_Dedication> {
   @override
   Widget build(BuildContext context) => Tap(
     sound: 'join',
-    label: 'Dedicated to Dumbo',
+    label: 'Dedicated to my Dumbo',
     onTap: () => setState(() {
       _mood = _mood == Mood.love ? Mood.cheer : Mood.love;
       _burst++;
@@ -176,7 +176,7 @@ class _DedicationState extends State<_Dedication> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Dedicated to', style: T.body(15, color: C.dim)),
-                      Text('Dumbo', style: T.display(38)),
+                      Text('my Dumbo', style: T.display(38)),
                     ],
                   ),
                 ),
