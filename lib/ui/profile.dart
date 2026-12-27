@@ -14,8 +14,8 @@ import 'kit.dart';
 import 'theme.dart';
 
 const _nicknames = [
-  'Captain Naps', 'Disco Potato', 'Sir Clicks', 'Turbo Toast', 'Sneaky Socks', 'Pixel Pickle', 'Lazy Rocket', //
-  'Boss Noodle', 'Loud Penguin', 'Mango Ninja', 'Wifi Wizard', 'Tiny Thunder', 'Late Again', 'Lucky Muffin',
+  'CaptainNap', 'DiscoPotato', 'SirClicks', 'TurboToast', 'SneakySocks', 'PixelPickle', 'LazyRocket', //
+  'BossNoodle', 'LoudPenguin', 'MangoNinja', 'WifiWizard', 'TinyThunder', 'LateAgain', 'LuckyMuffin',
 ];
 
 enum _Part { who, colour, eyes, mouth, top }
@@ -112,7 +112,7 @@ class _ProfileEditState extends State<ProfileEdit> {
       Buzz.bad();
       Sound.play('error');
       setState(() => _react(Mood.shock));
-      return toast('Give it a name first, or tap the dice', icon: SolarIconsBold.dangerCircle, color: C.coral);
+      return toast('Give it a name first, or tap the dice', icon: SolarIconsOutline.dangerCircle, color: C.coral);
     }
     store.saveProfile(name, _look);
     if (!widget.first) return Navigator.pop(context);
@@ -194,7 +194,10 @@ class _ProfileEditState extends State<ProfileEdit> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Text('$who, ${_look[0] + 1} of $bodyCount', style: T.body(15, weight: 600, color: C.deep(color, .6))),
                     ),
+                  // Keys, because rows above vanish while typing. Without them this box
+                  // is rebuilt, loses focus, and the keyboard shuts at once.
                   Padding(
+                    key: const ValueKey('panel'),
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                     child: Glass(
                       radius: 34,
@@ -206,6 +209,7 @@ class _ProfileEditState extends State<ProfileEdit> {
                           children: [
                             if (!typing) ...[_tabs(), const SizedBox(height: 12), SizedBox(height: 74, child: _options()), const SizedBox(height: 14)],
                             Row(
+                              key: const ValueKey('name'),
                               children: [
                                 Expanded(
                                   child: TextField(
@@ -213,7 +217,19 @@ class _ProfileEditState extends State<ProfileEdit> {
                                     maxLength: 14,
                                     textCapitalization: TextCapitalization.words,
                                     textInputAction: TextInputAction.done,
-                                    inputFormatters: [FilteringTextInputFormatter.deny(RegExp(r'[\n\t]'))],
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.deny(RegExp(r'[\n\t]')),
+                                      // One word: a space turns the next letter into a capital.
+                                      TextInputFormatter.withFunction((_, v) {
+                                        final t = v.text.replaceAllMapped(RegExp(r' +(\S)'), (m) => m[1]!.toUpperCase());
+                                        return t == v.text
+                                            ? v
+                                            : TextEditingValue(
+                                                text: t,
+                                                selection: TextSelection.collapsed(offset: t.length),
+                                              );
+                                      }),
+                                    ],
                                     style: T.body(18, weight: 650),
                                     decoration: InputDecoration(
                                       hintText: 'Your name',

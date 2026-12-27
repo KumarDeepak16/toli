@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
 import '../core/level.dart';
+import '../core/store.dart';
 import '../games/game.dart';
 import 'art.dart';
 import 'buddy.dart';
@@ -13,16 +13,18 @@ import 'join.dart';
 import 'kit.dart';
 import 'profile.dart';
 import 'room_screen.dart';
+import 'rooms.dart';
 import 'settings.dart';
 import 'setup.dart';
 import 'stats.dart';
 import 'theme.dart';
+import 'update.dart';
 
 /// CPU players, from kind to ruthless.
 const rivals = [
-  (name: 'Golu Glitch', look: [1, 1, 3, 3, 0], line: 'Easy. Runs on low battery.'),
-  (name: 'Pinky Pixel', look: [6, 2, 0, 1, 8], line: 'Medium. Smiles, then beats you.'),
-  (name: 'Chacha Chip', look: [7, 7, 0, 2, 7], line: 'Hard. Has seen every move since 1974.'),
+  (name: 'GoluGlitch', look: [1, 1, 3, 3, 0], line: 'Easy. Runs on low battery.'),
+  (name: 'PinkyPixel', look: [6, 2, 0, 1, 8], line: 'Medium. Smiles, then beats you.'),
+  (name: 'ChachaChip', look: [7, 7, 0, 2, 7], line: 'Hard. Has seen every move since 1974.'),
 ];
 
 class Home extends StatefulWidget {
@@ -33,6 +35,20 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int _tab = 0;
+  late final Timer _update;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the screen has settled.
+    _update = Timer(const Duration(seconds: 2), () => mounted ? offerUpdate(context) : null);
+  }
+
+  @override
+  void dispose() {
+    _update.cancel();
+    super.dispose();
+  }
 
   void refresh() => mounted ? setState(() {}) : null;
 
@@ -41,13 +57,22 @@ class _HomeState extends State<Home> {
     refresh();
   }
 
-  Future<void> _host({bool chat = false}) async {
+  Future<void> _host({bool chat = false, SavedRoom? saved}) async {
     Device.call<void>('ask');
-    final room = enter(newHost())..chatFirst = chat;
+    final room = (saved == null ? enter(newHost()) : await reopen(saved))..chatFirst = chat;
     room.open().then((ok) {
-      if (!ok && currentRoom.value == room) toast('No Wi-Fi or internet found. You can still play the CPU', icon: SolarIconsBold.dangerCircle, color: C.coral);
+      if (!ok && currentRoom.value == room) {
+        toast('No Wi-Fi or internet found. You can still play the CPU', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+      }
     });
-    await _go(const RoomScreen());
+    if (mounted) await _go(const RoomScreen());
+  }
+
+  /// The chat button and the row on home both lead here.
+  Future<void> _rooms() async {
+    final pick = await showRooms(context);
+    if (pick != null && mounted) return _host(chat: true, saved: pick.room);
+    refresh();
   }
 
   Future<void> _solo(GameInfo g) async {
@@ -81,7 +106,7 @@ class _HomeState extends State<Home> {
                     for (final (i, w) in [
                       _Play(
                         onHost: _host,
-                        onChat: () => _host(chat: true),
+                        onChat: _rooms,
                         onJoin: () => showJoin(context).then((_) => refresh()),
                         onSolo: _solo,
                         onMe: () => _go(const ProfileEdit()),
@@ -172,7 +197,7 @@ class _Play extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final me = store.profile!, last = store.lastRoom;
+    final me = store.profile!, last = store.lastRoom, rooms = store.rooms;
     final back = last != null && DateTime.now().difference(last.at) < const Duration(minutes: 15);
     return Fit(
       pad: const EdgeInsets.symmetric(horizontal: 16),
@@ -196,7 +221,7 @@ class _Play extends StatelessWidget {
                   ],
                 ),
               ),
-              Pill('Chat', icon: SolarIconsBold.chatRoundLine, color: C.paper, small: true, wide: false, onTap: onChat),
+              Dot(SolarIconsBold.chatRoundLine, 'Chat with friends', size: 50, bg: C.paper, onTap: onChat),
               const SizedBox(width: 10),
               Tap(
                 label: 'Change your player. Level ${Level.of(store.score)}, ${Level.title(Level.of(store.score))}',
@@ -247,89 +272,87 @@ class _Play extends StatelessWidget {
                 ],
               ),
             ),
+          if (rooms.isNotEmpty)
+            Rise(
+              index: 6,
+              child: Tap(
+                onTap: onChat,
+                label: 'Your rooms, ${rooms.length}',
+                child: Glass(
+                  radius: 26,
+                  pad: const EdgeInsets.fromLTRB(12, 9, 16, 9),
+                  child: Row(
+                    children: [
+                      Buddy(rooms.first.people.firstOrNull?.look ?? me.look, size: 42, alive: false),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Your rooms', style: T.body(16, weight: 680, height: 1.2)),
+                            Text(
+                              roomName(rooms.first),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: T.body(14.5, color: C.dim, height: 1.2),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Text('${rooms.length}', style: T.count(20)),
+                      const SizedBox(width: 6),
+                      const Icon(SolarIconsOutline.altArrowRight, size: 20),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Your face inside a ring of beads that fill up towards the next level. The
-/// level sits in a small gem below.
+/// Your face, a thin ring that fills towards the next level, and the level.
 class _Me extends StatelessWidget {
   const _Me(this.look, this.score);
   final List<int> look;
   final int score;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: Level.progress(score)),
-    duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 1100),
-    curve: Ease.out,
-    child: Center(child: Buddy(look, size: 58)),
-    builder: (_, v, child) => SizedBox.square(
-      dimension: 76,
-      child: CustomPaint(painter: _Beads(v), foregroundPainter: _Gem(Level.of(score)), child: child),
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 64,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: Level.progress(score)),
+            duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 900),
+            curve: Ease.out,
+            builder: (_, v, _) =>
+                CircularProgressIndicator(value: v, strokeWidth: 3.5, strokeCap: StrokeCap.round, color: C.sun, backgroundColor: const Color(0x1F15141B)),
+          ),
+        ),
+        Center(child: Buddy(look, size: 52)),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Container(
+            constraints: const BoxConstraints(minWidth: 22),
+            height: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: C.ink,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: C.paper, width: 2),
+            ),
+            child: Text('${Level.of(score)}', style: T.body(11.5, weight: 760, color: C.paper, height: 1)),
+          ),
+        ),
+      ],
     ),
   );
-}
-
-class _Beads extends CustomPainter {
-  _Beads(this.v);
-  final double v;
-  static const n = 21;
-
-  @override
-  void paint(Canvas c, Size s) {
-    final o = s.center(Offset.zero), r = s.width / 2 - 4;
-    // Clockwise from one side of the gem round to the other.
-    const gap = .52;
-    for (var i = 0; i < n; i++) {
-      final at = Offset.fromDirection(pi / 2 + gap + (2 * pi - 2 * gap) * i / (n - 1)), full = (v * n - i).clamp(0.0, 1.0);
-      c.drawCircle(o + at * r, 2.3 + full * 1.0, Paint()..color = Color.lerp(const Color(0x2615141B), C.sun, full)!);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Beads o) => o.v != v;
-}
-
-class _Gem extends CustomPainter {
-  _Gem(this.level);
-  final int level;
-
-  @override
-  void paint(Canvas c, Size s) {
-    c.translate(s.width / 2, s.height - 10);
-    Path shape(List<Offset> p) => Path()..addPolygon(p, true);
-    const l = Offset(-15, -3), tl = Offset(-9, -11), tr = Offset(9, -11), rr = Offset(15, -3), tip = Offset(0, 13);
-    final body = shape(const [l, tl, tr, rr, tip]);
-    c
-      ..drawPath(
-        body,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = 5
-          ..color = C.paper,
-      )
-      ..drawPath(body, Paint()..color = C.violet)
-      // Facets: lit on the left and top, darker on the right.
-      ..drawPath(shape(const [l, tl, Offset(-5, -3)]), Paint()..color = const Color(0xFFB79BFF))
-      ..drawPath(shape(const [tl, tr, Offset(5, -3), Offset(-5, -3)]), Paint()..color = const Color(0xFFA584FF))
-      ..drawPath(shape(const [rr, Offset(5, -3), tip]), Paint()..color = const Color(0xFF7147DD));
-    final t = TextPainter(
-      text: TextSpan(
-        text: '$level',
-        style: T.body(level > 99 ? 9 : 12.5, weight: 760, color: C.paper, height: 1),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    t.paint(c, Offset(-t.width / 2, -t.height / 2 - 1.5));
-    t.dispose();
-  }
-
-  @override
-  bool shouldRepaint(_Gem o) => o.level != level;
 }
 
 /// The gang, and the ways into a room.

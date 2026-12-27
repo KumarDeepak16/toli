@@ -13,6 +13,10 @@ only = set(sys.argv[4].split(",")) if len(sys.argv) > 4 else None
 F, M, HF, HM = "English (Female)", "English (Male)", "Hindi (Female)", "Hindi (Male)"
 LINES = {
     "oh_no": (F, "Oh no!"), "arre_yaar": (HM, "अरे यार!"), "shabash": (HM, "शाबाश!"), "wah": (HF, "वाह! क्या बात है!"), "welcome": (HF, "आओ, खेलते हैं!"),
+    # Everyday sayings for wins, losses and ties. Our own recordings, no film or meme clips.
+    "bhains": (HM, "गई भैंस पानी में!"), "khatam": (HM, "खेल खत्म!"), "baap_re": (HF, "अरे बाप रे!"), "kya_tha": (HM, "भाई, ये क्या था?"),
+    "aag": (HM, "आग लगा दी भाई!"), "maza": (HF, "मज़ा आ गया!"), "king": (HM, "भाई तो किंग निकला!"),
+    "barabar": (HF, "बराबर की टक्कर!"), "hosh": (HM, "होश उड़ा दिए!"), "phir_se": (HF, "चलो, फिर से!"), "kismat": (HM, "आज किस्मत खराब है!"),
     "your_turn": (F, "Your turn!"), "ready": (F, "Get ready!"), "draw_now": (F, "Start drawing!"), "times_up": (F, "Time's up!"), "vote": (F, "Pick your favourite!"),
     "you_win": (F, "You win!"), "tie": (F, "It's a tie!"), "bingo": (F, "Bingo!"), "stone": (M, "Stone!"), "paper": (M, "Paper!"), "scissors": (M, "Scissors!"),
     "higher": (F, "Higher!"), "lower": (F, "Lower!"), "last_round": (M, "Final round!"), "level_up": (F, "Level up!"),

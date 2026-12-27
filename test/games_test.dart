@@ -8,6 +8,7 @@ import 'package:toli/games/guess.dart';
 import 'package:toli/games/rps.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/games/tictactoe.dart';
+import 'package:toli/net/room.dart';
 
 void main() {
   test('match options are validated', () {
@@ -93,6 +94,47 @@ void main() {
     }
   });
 
+  test('names are always one word', () {
+    for (final (a, b) in [
+      ('golu glitch', 'goluGlitch'),
+      ('  Deepak   kumar ', 'DeepakKumar'),
+      ('Asha', 'Asha'),
+      ('a b c', 'aBC'),
+      ('   ', null),
+      ('x' * 15, null),
+    ]) {
+      expect(cleanName(a), b);
+    }
+  });
+  test('the next round starts as soon as every person has tapped', () {
+    Match ended(Map<String, int> bots) {
+      final m = Match(id: 'x', kind: 'guess', bestOf: 5, opts: {}, seats: ['a', 'b', 'c'], bots: bots, rng: Random(2))..begin(0);
+      m.wake(m.wakeAt!);
+      (m.game as Guess).winners = ['a'];
+      m.act('a', {'n': -1}, 5000);
+      m.wake(5000);
+      expect(m.phase, Phase.roundEnd);
+      return m;
+    }
+
+    final cpu = ended({'b': 1, 'c': 1});
+    expect(cpu.act('a', {'next': true}, 5100), isNull);
+    expect((cpu.phase, cpu.round), (Phase.intro, 2), reason: 'CPUs never keep you waiting');
+    expect(cpu.act('a', {'next': true}, 5150), isNull, reason: 'a second tap is harmless');
+    expect(cpu.round, 2);
+
+    final people = ended({'c': 1});
+    people.act('a', {'next': true}, 5100);
+    expect(people.phase, Phase.roundEnd);
+    expect(people.view('b', 5100)['ready'], ['a']);
+    expect(people.act('stranger', {'next': true}, 5100), isNotNull);
+    people.act('b', {'next': true}, 5200);
+    expect(people.phase, Phase.intro);
+
+    final gone = ended({'c': 1})..act('a', {'next': true}, 5100);
+    gone.remove('b', 5200);
+    expect(gone.phase, Phase.intro, reason: 'nobody waits for someone who left');
+  });
   test('doodle: against a CPU one vote settles it', () {
     for (final pick in ['me', 'cpu']) {
       final d = Doodle(['me', 'cpu'], Random(1), secs: 30, humans: 1)..start(0);
@@ -106,11 +148,13 @@ void main() {
       d.timeout(3);
       if (d.step != 'vote') d.timeout(4);
       expect(d.step, 'vote');
+      final places = [...d.shown];
       d.act('cpu', d.bot('cpu', 1)!, 5);
       expect(d.winners, isNull);
       d.act('me', {'vote': pick}, 6);
       expect(d.revote, isFalse);
       expect(d.winners, [pick]);
+      expect(d.view('me')['shown'], places, reason: 'cards stay where they were');
     }
   });
   test('doodle: word, strokes, voting and one revote', () {

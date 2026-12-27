@@ -72,7 +72,7 @@ Future<void> needPeople(BuildContext context, Room r) => sheet<void>(
         icon: SolarIconsBold.plain2,
         onTap: () async {
           Navigator.pop(c);
-          if (r is HostRoom && !await r.open()) return toast('No Wi-Fi or internet found', icon: SolarIconsBold.dangerCircle, color: C.coral);
+          if (r is HostRoom && !await r.open()) return toast('No Wi-Fi or internet found', icon: SolarIconsOutline.dangerCircle, color: C.coral);
           if (context.mounted) await showInvite(context, r);
         },
       ),
@@ -81,9 +81,10 @@ Future<void> needPeople(BuildContext context, Room r) => sheet<void>(
 );
 
 class ChatDot extends StatelessWidget {
-  const ChatDot(this.room, {super.key, this.size = 46});
+  const ChatDot(this.room, {super.key, this.size = 46, this.bg = const Color(0xB3FFFFFF)});
   final Room room;
   final double size;
+  final Color bg;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: room.chat,
@@ -91,6 +92,7 @@ class ChatDot extends StatelessWidget {
       SolarIconsBold.chatRoundLine,
       'Chat',
       size: size,
+      bg: bg,
       badge: room.chat.unread,
       onTap: () => alone(room) && room.chat.items.isEmpty ? needPeople(context, room) : openChat(context, room),
     ),
@@ -148,7 +150,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final x = await ImagePicker().pickImage(source: from, maxWidth: 1800, maxHeight: 1800, imageQuality: 84);
       if (x != null) await _attach(File(x.path), x.name, image: true);
     } on PlatformException {
-      toast('That photo could not be opened', icon: SolarIconsBold.dangerCircle, color: C.coral);
+      toast('That photo could not be opened', icon: SolarIconsOutline.dangerCircle, color: C.coral);
     }
   }
 
@@ -157,14 +159,14 @@ class _ChatScreenState extends State<ChatScreen> {
       final f = await FilePicker.pickFiles();
       if (f.isNotEmpty && f.first.path != null) await _attach(File(f.first.path!), f.first.name);
     } on PlatformException {
-      toast('That file could not be opened', icon: SolarIconsBold.dangerCircle, color: C.coral);
+      toast('That file could not be opened', icon: SolarIconsOutline.dangerCircle, color: C.coral);
     }
   }
 
   Future<void> _attach(File f, String name, {bool image = false}) async {
     final size = await f.length();
     if (size == 0 || size > maxFile) {
-      return toast(size == 0 ? 'That file is empty' : 'Files can be up to 1 GB', icon: SolarIconsBold.dangerCircle, color: C.coral);
+      return toast(size == 0 ? 'That file is empty' : 'Files can be up to 1 GB', icon: SolarIconsOutline.dangerCircle, color: C.coral);
     }
     final ext = name.split('.').last.toLowerCase();
     var w = 0, h = 0;
@@ -284,6 +286,7 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Bar(
               'Chat',
+              under: ServerLight(room),
               action: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [

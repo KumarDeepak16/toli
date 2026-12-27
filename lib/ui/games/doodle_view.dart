@@ -320,16 +320,13 @@ class _Gallery extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = m.g!, me = room.me.id;
     final options = (g['options'] as List).cast<String>(), mine = g['mine'] as String?, votes = (g['votes'] as Map?)?.cast<String, String>();
-    final over = m.winners != null, playing = m.seats.contains(me);
-    final list = over
-        ? [
-            for (final s in m.all)
-              if ((room.art[m.artKey(s)] ?? const []).isNotEmpty) s,
-          ]
-        : [...options];
-    // The winner comes first, clear of the result card.
-    if (over) list.sort((a, b) => (m.winners!.contains(a) ? 0 : 1) - (m.winners!.contains(b) ? 0 : 1));
-    final two = m.seats.length == 2;
+    final over = m.winners != null, playing = m.seats.contains(me), two = m.seats.length == 2;
+    // Same place from the first look to the result.
+    final list = (g['shown'] as List? ?? options).cast<String>();
+    bool canVote(String id) => !over && playing && options.contains(id) && (id != me || two);
+    String label(String id) => over ? nameOf(room, id) : (id == me ? 'Yours' : 'Drawing ${list.indexOf(id) + 1}');
+    void vote(String id) => room.act({'vote': id});
+
     return Column(
       children: [
         Status(
@@ -342,21 +339,16 @@ class _Gallery extends StatelessWidget {
               ? null
               : !playing
               ? '${(g['voted'] as List).length} of ${m.seats.length} voted'
-              : mine != null
-              ? 'Tap another to change your mind'
-              : two
-              ? m.seats.any((s) => room.player(s)?.isBot ?? false)
-                    ? 'One tap decides'
-                    : 'You both have to agree. Talk it out'
-              : 'Not your own, obviously',
+              : two && !m.seats.any((s) => room.player(s)?.isBot ?? false)
+              ? 'You both have to agree. Talk it out'
+              : 'Tap a drawing to see it big',
         ),
         const SizedBox(height: 10),
         Expanded(
           child: LayoutBuilder(
             builder: (_, b) {
-              final cols = list.length <= 2 && b.maxHeight > b.maxWidth * 1.25 ? 1 : 2;
-              final rows = max(1, (list.length / cols).ceil());
-              final side = min((b.maxWidth - (cols - 1) * 12) / cols, max((b.maxHeight - (rows - 1) * 12) / rows - 40, 130.0));
+              final rows = max(1, (list.length / 2).ceil());
+              final side = min((b.maxWidth - 12) / 2, max((b.maxHeight - (rows - 1) * 12) / rows - _Card.foot, 120.0));
               return Center(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.only(bottom: m.phase == Phase.roundEnd ? 110 : 0),
@@ -367,25 +359,19 @@ class _Gallery extends StatelessWidget {
                     children: [
                       for (final (i, id) in list.indexed)
                         SizedBox(
+                          key: ValueKey(id),
                           width: side,
                           child: Rise(
                             index: i,
                             child: _Card(
                               strokes: room.art[m.artKey(id)] ?? const [],
-                              label: over
-                                  ? nameOf(room, id)
-                                  : id == me
-                                  ? 'Yours'
-                                  : 'Drawing ${i + 1}',
+                              label: label(id),
                               picked: mine == id && !over,
                               won: over && m.winners!.contains(id),
+                              dim: !over && !options.contains(id),
                               count: votes?.values.where((v) => v == id).length,
-                              onTap: over || !playing
-                                  ? null
-                                  : () {
-                                      if (id == me && !two) return nope('Not your own drawing');
-                                      room.act({'vote': id});
-                                    },
+                              onOpen: () => _showBig(context, id, label(id), canVote(id) ? () => vote(id) : null),
+                              onVote: canVote(id) ? () => vote(id) : null,
                             ),
                           ),
                         ),
@@ -399,53 +385,127 @@ class _Gallery extends StatelessWidget {
       ],
     );
   }
+
+  /// One drawing as large as the phone allows. Closes by itself when voting ends.
+  Future<void> _showBig(BuildContext context, String id, String label, VoidCallback? onVote) => sheet<void>(
+    context,
+    (c) => ListenableBuilder(
+      listenable: room.match,
+      builder: (c, _) {
+        final now = room.match.value, open = now != null && now.id == m.id && now.round == m.round && now.winners == null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label, textAlign: TextAlign.center, style: T.display(24)),
+            const SizedBox(height: 12),
+            DecoratedBox(
+              decoration: BoxDecoration(color: C.mist, borderRadius: BorderRadius.circular(28)),
+              child: Padding(padding: const EdgeInsets.all(5), child: Sketch(room.art[m.artKey(id)] ?? const [], radius: 23)),
+            ),
+            const SizedBox(height: 16),
+            if (open && onVote != null) ...[
+              Pill(
+                'Vote for this one',
+                onTap: () {
+                  Navigator.pop(c);
+                  onVote();
+                },
+              ),
+              const SizedBox(height: 10),
+            ],
+            Pill('Close', color: C.paper, onTap: () => Navigator.pop(c)),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.strokes, required this.label, required this.picked, required this.won, required this.count, required this.onTap});
+  const _Card({
+    required this.strokes,
+    required this.label,
+    required this.picked,
+    required this.won,
+    required this.dim,
+    required this.count,
+    required this.onOpen,
+    required this.onVote,
+  });
   final Strokes strokes;
   final String label;
-  final bool picked, won;
+  final bool picked, won, dim;
   final int? count;
-  final VoidCallback? onTap;
+  final VoidCallback onOpen;
+  final VoidCallback? onVote;
+
+  /// Everything below the drawing, frame included.
+  static const foot = 92.0;
+
   @override
-  Widget build(BuildContext context) => Semantics(
-    selected: picked,
-    child: Tap(
-      sound: 'pop',
-      onTap: onTap,
-      label: '$label${count == null ? '' : ', $count votes'}',
-      child: AnimatedContainer(
-        duration: Ease.base,
-        curve: Ease.out,
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(color: picked || won ? C.ink : const Color(0x99FFFFFF), borderRadius: BorderRadius.circular(28)),
-        child: Column(
-          children: [
-            Sketch(strokes, replay: !Calm.on.value, radius: 23),
-            SizedBox(
-              height: 34,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (picked || won)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Icon(won ? SolarIconsBold.crownMinimalistic : SolarIconsBold.checkCircle, size: 18, color: C.sun),
-                    ),
-                  Flexible(
-                    child: Text(
-                      count == null ? label : '$label, ${count == 1 ? '1 vote' : '$count votes'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: T.body(15, weight: 700, color: picked || won ? C.paper : C.ink),
-                    ),
-                  ),
-                ],
-              ),
+  Widget build(BuildContext context) => AnimatedOpacity(
+    duration: Ease.base,
+    opacity: dim ? .4 : 1,
+    child: AnimatedContainer(
+      duration: Ease.base,
+      curve: Ease.out,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(color: picked || won ? C.ink : const Color(0x99FFFFFF), borderRadius: BorderRadius.circular(26)),
+      child: Column(
+        children: [
+          Tap(
+            sound: 'pop',
+            onTap: onOpen,
+            label: '$label${count == null ? '' : ', $count votes'}. See it big',
+            child: Stack(
+              children: [
+                Sketch(strokes, replay: !Calm.on.value, radius: 21),
+                const Positioned(right: 8, top: 8, child: Icon(SolarIconsOutline.maximizeSquareMinimalistic, size: 18, color: C.dim)),
+              ],
             ),
-          ],
-        ),
+          ),
+          SizedBox(
+            height: 32,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (won)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 6),
+                    child: Icon(SolarIconsBold.crownMinimalistic, size: 18, color: C.sun),
+                  ),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label, maxLines: 1, style: T.body(15, weight: 700, color: picked || won ? C.paper : C.ink)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (count != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(count == 1 ? '1 vote' : '$count votes', style: T.body(13.5, height: 1.1, color: won ? const Color(0xCCFFFFFF) : C.dim)),
+            ),
+          // Keeps its room when there is no button, so cards stay level.
+          if (count == null)
+            SizedBox(
+              height: 46,
+              child: onVote == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Pill(
+                        picked ? 'Voted' : 'Vote',
+                        icon: picked ? SolarIconsBold.checkCircle : null,
+                        small: true,
+                        color: picked ? C.paper : C.sun,
+                        onTap: onVote,
+                      ),
+                    ),
+            ),
+        ],
       ),
     ),
   );

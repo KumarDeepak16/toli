@@ -113,7 +113,7 @@ void main() {
   });
 
   test('profiles, files and chat from other phones are checked', () {
-    expect(cleanName('  Asha \u202e  K '), 'Asha K');
+    expect(cleanName('  Asha \u202e  K '), 'AshaK');
     for (final bad in [null, 5, '', '   ', 'x' * 15]) {
       expect(cleanName(bad), isNull);
     }

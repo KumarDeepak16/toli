@@ -43,6 +43,9 @@ Every game has a CPU at three strengths, a turn timer, spoken rules, and best of
 - **19 characters** with their own eyes, mouths, colours and headwear
 - **Levels and stats** that grow with every match
 - **Reconnect** after a lost signal. A room closes about two minutes after its host leaves the app
+- **Your rooms** stay in a list. Open one again and its code, friends and chat are still there
+- **Your own sounds** can play after a round. They stay on your phone
+- **Updates** from GitHub inside the app. Android asks before it installs, and only accepts files signed with the same key
 - **Lighter motion** in battery saver and on phones with little memory
 
 <div align="center"><img src="docs/media/crew.png" alt="Seven of the characters" width="80%"></div>
@@ -70,6 +73,7 @@ On the same Wi-Fi or hotspot, phones find each other directly. Over the internet
 - Names, chats, drawings and history stay on the phones in the room
 - Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
 - No analytics, no account, no tracking
+- On start, the app asks GitHub whether there is a newer version. GitHub sees your IP address, nothing about you
 - The relays and the public STUN server see your IP address when you play over the internet, but not what you send
 - The encryption uses standard parts but has not been audited
 

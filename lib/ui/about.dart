@@ -225,6 +225,12 @@ Future<void> showPrivacy(BuildContext context) => sheet<void>(
           'Microphone',
           'Only on while the button is red, and only for friends who say yes. It turns off when you leave the app.',
         ),
+        (
+          SolarIconsBold.downloadMinimalistic,
+          C.sky,
+          'Updates',
+          'On start, Toli asks GitHub if there is a newer version. GitHub sees your IP address, nothing about you.',
+        ),
         (SolarIconsBold.eyeClosed, C.ink, 'No tracking', 'No ads, no analytics, no crash reports.'),
       ])
         Padding(

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
 import 'package:toli/games/bingo.dart';
 import 'package:toli/games/doodle.dart';
@@ -9,6 +10,7 @@ import 'package:toli/games/guess.dart';
 import 'package:toli/games/rps.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/games/tictactoe.dart';
+import 'package:toli/net/room.dart';
 import 'package:toli/ui/game_screen.dart';
 import 'package:toli/ui/kit.dart';
 import 'package:toli/ui/room_screen.dart';
@@ -59,6 +61,29 @@ void main() {
   testWidgets('tic tac toe', (t) async {
     await show(t, '11-ttt', 'ttt', 1, (m) => playing(m) && (m.game as TicTacToe).board.where((x) => x >= 0).length == 4);
     await show(t, '11-ttt-end', 'ttt', 1, (m) => m.phase == Phase.roundEnd, on: ['phone', 'small']);
+  });
+  testWidgets('long names fit beside the clock', (t) async {
+    for (final (i, name) in ['GoluGlitch', 'Abhimanyusingh'].indexed) {
+      final h = StageHost(store.profile!, stageFiles())
+        ..put(
+          people: [
+            Player('long', name, const [1, 1, 3, 3, 0], level: 1),
+          ],
+        )
+        ..net.value = Net.live;
+      currentRoom.value = h;
+      h.put(m: play('ttt', [for (final p in h.players.value) p.id], playing));
+      await shoot(t, '11-names-$i', () => const RoomScreen(), on: ['small', 'phone'], then: (t) async => expect(find.text(name), findsOneWidget));
+    }
+  });
+  testWidgets('round over, and the menu', (t) async {
+    await show(t, '10-round-end', 'ttt', 1, (m) => m.phase == Phase.roundEnd, on: ['phone', 'small']);
+    final h = currentRoom.value!..net.value = Net.live;
+    expect(h.match.value, isNotNull);
+    await shoot(t, '10-menu', () => const RoomScreen(), on: ['phone'], then: (t) => t.tap(find.byIcon(SolarIconsBold.menuDots)));
+    Sound.extra = ['my-win-Boom_shaka', 'my-any-Aayein'];
+    await shoot(t, '10-board', () => const RoomScreen(), on: ['phone', 'small'], then: (t) => t.tap(find.byIcon(SolarIconsBold.musicNote)));
+    Sound.extra = const [];
   });
   testWidgets('bingo', (t) async {
     await show(t, '12-bingo-setup', 'bingo', 2, (m) => playing(m) && (m.game as Bingo).setup);

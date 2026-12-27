@@ -9,10 +9,11 @@ import 'theme.dart';
 
 /// Microphone switch. Red while you are live.
 class MicDot extends StatelessWidget {
-  const MicDot(this.room, this.talk, {super.key, this.size = 46});
+  const MicDot(this.room, this.talk, {super.key, this.size = 46, this.bg = const Color(0xB3FFFFFF)});
   final Room room;
   final Talk talk;
   final double size;
+  final Color bg;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -21,7 +22,7 @@ class MicDot extends StatelessWidget {
       talk.micOn ? SolarIconsBold.microphone : SolarIconsOutline.microphone,
       talk.micOn ? 'Turn your microphone off' : 'Talk live',
       size: size,
-      bg: talk.micOn ? C.coral : const Color(0xB3FFFFFF),
+      bg: talk.micOn ? C.coral : bg,
       fg: talk.micOn ? C.paper : C.ink,
       onTap: () async {
         if (!talk.micOn && alone(room)) return needPeople(context, room);

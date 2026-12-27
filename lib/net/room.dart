@@ -62,10 +62,14 @@ class Player {
   }
 }
 
-/// Names travel to other phones, so both sides check them.
+/// Names travel to other phones, so both sides check them. Always one word:
+/// "golu glitch" becomes "GoluGlitch", which fits beside a score.
 String? cleanName(Object? v) {
   if (v is! String) return null;
-  final s = v.replaceAll(RegExp(r'[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  final s = v
+      .replaceAll(RegExp(r'[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]'), '')
+      .trim()
+      .replaceAllMapped(RegExp(r'\s+(\S)'), (m) => m[1]!.toUpperCase());
   return s.isEmpty || s.runes.length > 14 ? null : s;
 }
 
@@ -240,6 +244,14 @@ abstract class Room {
 
   /// People who left, so old messages and scores keep their name.
   final Map<String, Player> _gone = {};
+
+  /// Puts back a saved chat, before the room opens.
+  void restore(List<(ChatMsg, Player)> old) {
+    for (final (m, p) in old) {
+      _gone[p.id] = p;
+      chat.put(m, mine: true);
+    }
+  }
 
   void act(Json a);
   void say(String kind, Object body);

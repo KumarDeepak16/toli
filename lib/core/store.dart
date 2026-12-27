@@ -85,6 +85,52 @@ class Store {
     _save();
   }
 
+  // --- rooms made on this phone ---
+
+  List<SavedRoom> get rooms => [for (final r in _j['rooms'] as List? ?? const []) ?SavedRoom.parse(r)];
+
+  /// Newest first. Old ones past the limit go, together with their chats.
+  void keepRoom(SavedRoom r) {
+    final all = [r, ...rooms.where((x) => x.code != r.code)];
+    _j['rooms'] = [for (final x in all.take(20)) x.toJson()];
+    _save();
+    all.skip(20).forEach(_dropLog);
+  }
+
+  void dropRoom(SavedRoom r) {
+    _j['rooms'] = [for (final x in rooms.where((x) => x.code != r.code)) x.toJson()];
+    _save();
+    _dropLog(r);
+  }
+
+  void _dropLog(SavedRoom r) {
+    // Past matches may still show this chat.
+    if (history.any((h) => h.log == r.log)) return;
+    _writing = _writing
+        .then((_) async {
+          if (await _log(r.log).exists()) await _log(r.log).delete();
+        })
+        .catchError((_) {});
+  }
+
+  // --- sounds the player added; they never leave this phone ---
+
+  static const soundKinds = ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav'], maxSounds = 30, maxSoundBytes = 3 << 20;
+  Directory get _sounds => Directory('${dir.path}/sounds');
+  List<File> get sounds => _sounds.existsSync() ? (_sounds.listSync().whereType<File>().toList()..sort((a, b) => a.path.compareTo(b.path))) : const [];
+
+  /// Copies a sound in. Returns a reason when it cannot.
+  String? addSound(File f, String name) {
+    final dot = name.lastIndexOf('.'), kind = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+    if (!soundKinds.contains(kind)) return 'That is not a sound file';
+    if (f.lengthSync() > maxSoundBytes) return 'Keep it short: up to 3 MB';
+    if (sounds.length >= maxSounds) return '$maxSounds sounds is the limit';
+    final clean = name.substring(0, dot).replaceAll(RegExp(r'[^\p{L}\p{N} _-]', unicode: true), '').trim();
+    _sounds.createSync(recursive: true);
+    f.copySync('${_sounds.path}/${clean.isEmpty ? 'Sound' : clean}.$kind');
+    return null;
+  }
+
   // --- history ---
 
   List<PastMatch> get history => [for (final h in _j['history'] as List? ?? const []) ?PastMatch.parse(h)];
@@ -127,7 +173,7 @@ class Store {
   }
 
   void clearHistory() {
-    for (final k in ['history', 'score', 'played', 'won']) {
+    for (final k in ['history', 'score', 'played', 'won', 'rooms']) {
       _j[k] = null;
     }
     _save();
@@ -170,6 +216,29 @@ class Store {
       }
     }
     return out;
+  }
+}
+
+/// A room this phone made. Opening it again brings back its code and its chat.
+class SavedRoom {
+  const SavedRoom(this.code, this.log, this.at, this.people, this.last);
+  final String code, log, last;
+  final DateTime at;
+  final List<Player> people;
+
+  Map<String, dynamic> toJson() => {
+    'code': code,
+    'log': log,
+    'at': at.millisecondsSinceEpoch,
+    'people': [for (final p in people) p.toJson()],
+    'last': last,
+  };
+
+  static SavedRoom? parse(Object? j) {
+    if (j case {'code': final String c, 'log': final String l, 'at': final int at, 'people': final List ps, 'last': final String last}) {
+      return SavedRoom(c, l, DateTime.fromMillisecondsSinceEpoch(at), [for (final p in ps) ?Player.parse(p)], last);
+    }
+    return null;
   }
 }
 

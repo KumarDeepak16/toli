@@ -55,6 +55,20 @@ def pad(notes, d):
     return y / len(notes) * np.sin(np.clip(x / d, 0, 1) * np.pi) ** 1.5
 
 
+def wah(f, d, drop=0.):
+    """A muted trombone, sad about something."""
+    x = t(d); p = f * (1 - drop * x / d) * (1 + .012 * np.sin(2 * np.pi * 5.5 * x) * np.clip(x * 4, 0, 1))
+    ph = 2 * np.pi * np.cumsum(p) / SR; mute = .35 + .65 * np.sin(np.clip(x / d, 0, 1) * np.pi)
+    y = sum(np.sin(k * ph) / k * mute ** (k * .55) for k in range(1, 9))
+    return soften(y * np.exp(-x / (d * 1.6)), .03)
+
+
+def boing(d=.75):
+    """A spring let go."""
+    x = t(d); wob = np.sin(2 * np.pi * (15 - 6 * x / d) * x) * np.exp(-x * 3)
+    return soften(np.sin(2 * np.pi * np.cumsum(210 + 260 * x / d + 120 * wob) / SR) * np.exp(-x * 4.5), .004)
+
+
 def mix(*parts):
     z = np.zeros(max(int(SR * at) + len(y) for at, y in parts))
     for at, y in parts: i = int(SR * at); z[i:i + len(y)] += y
@@ -93,6 +107,8 @@ SFX = {  # sound, loudness, reverb, room size
                 (.50, pad(["D3", "A3", "D4", "F#4"], 1.9) * .30)), .78, .3, .9),
     "lose": (mix((0, bar(hz("A4"), .7, .2)), (.17, bar(hz("G4"), .7, .2)), (.34, bar(hz("F4"), .8, .2)), (.54, bar(hz("D4"), 1.5, .2)), (.5, pad(["D3", "F3"], 1.5) * .18)), .58, .28, .8),
     "draw": (mix((0, bar(hz("F#4"), .7, .3)), (.15, bar(hz("F#4"), .9, .3)), (.15, bar(hz("B4"), .9, .2) * .5)), .55, .22, .5),
+    "boing": (boing(), .50, .12, .3),
+    "trombone": (mix((0, wah(hz("D4"), .34)), (.36, wah(hz("C#4"), .34)), (.72, wah(hz("C4"), .34)), (1.08, wah(hz("B3"), 1.1, .06))), .55, .22, .6),
     "roll": (mix(*[(i * .055 + .0012 * i * i, tock(260 + 26 * i, .09, .75, .022) * (.45 + .06 * i)) for i in range(9)]), .50, .14, .3),
 }
 

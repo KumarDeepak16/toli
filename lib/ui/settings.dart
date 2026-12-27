@@ -1,5 +1,9 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' show basenameWithoutExtension;
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
@@ -8,6 +12,7 @@ import 'buddy.dart';
 import 'kit.dart';
 import 'profile.dart';
 import 'theme.dart';
+import 'update.dart';
 
 class SettingsTab extends StatefulWidget {
   const SettingsTab({super.key, required this.onChanged});
@@ -17,6 +22,8 @@ class SettingsTab extends StatefulWidget {
 }
 
 class _SettingsTabState extends State<SettingsTab> {
+  bool _checking = false;
+
   Widget _switch(IconData icon, Color c, String key, String title, String text, {bool or = true, VoidCallback? after}) => SettingRow(
     icon: icon,
     color: c,
@@ -79,6 +86,47 @@ class _SettingsTabState extends State<SettingsTab> {
           ),
           const SizedBox(height: 12),
           Tap(
+            onTap: () async {
+              await sheet<void>(context, (_) => const _Sounds());
+              if (mounted) setState(() {});
+            },
+            child: Glass(
+              radius: 30,
+              pad: const EdgeInsets.fromLTRB(14, 6, 18, 6),
+              child: SettingRow(
+                icon: SolarIconsBold.musicNote,
+                color: C.violet,
+                title: 'My sounds',
+                text: store.sounds.isEmpty ? 'Add your own for wins and losses' : '${store.sounds.length} added',
+                end: const Icon(SolarIconsOutline.altArrowRight, size: 20),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Tap(
+            onTap: _checking
+                ? null
+                : () async {
+                    setState(() => _checking = true);
+                    await checkUpdate(context);
+                    if (mounted) setState(() => _checking = false);
+                  },
+            child: Glass(
+              radius: 30,
+              pad: const EdgeInsets.fromLTRB(14, 6, 18, 6),
+              child: SettingRow(
+                icon: SolarIconsBold.downloadMinimalistic,
+                color: C.sky,
+                title: 'Check for updates',
+                text: 'You have $appVersion',
+                end: _checking
+                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.6, color: C.ink))
+                    : const Icon(SolarIconsOutline.altArrowRight, size: 20),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Tap(
             onTap: () => Navigator.push(context, screen<void>(const AboutScreen())),
             child: const Glass(
               radius: 30,
@@ -99,10 +147,71 @@ class _SettingsTabState extends State<SettingsTab> {
 }
 
 /// Title bar shared by pushed screens.
+/// Sounds from this phone that play now and then after a round.
+class _Sounds extends StatefulWidget {
+  const _Sounds();
+  @override
+  State<_Sounds> createState() => _SoundsState();
+}
+
+class _SoundsState extends State<_Sounds> {
+  Future<void> _add() async {
+    try {
+      for (final f in await FilePicker.pickFiles(type: FileType.audio)) {
+        if (f.path == null) continue;
+        final err = store.addSound(File(f.path!), f.name);
+        if (err != null) toast(err, title: f.name, icon: SolarIconsOutline.dangerCircle, color: C.coral);
+      }
+    } on PlatformException {
+      toast('That file could not be opened', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    Sound.hush();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('My sounds', style: T.display(28)),
+      const SizedBox(height: 2),
+      Text('They play now and then after a round, on this phone only. Friends do not hear them.', style: T.body(16, color: C.dim)),
+      const SizedBox(height: 10),
+      for (final f in store.sounds)
+        Row(
+          children: [
+            Dot(SolarIconsBold.play, 'Play', size: 42, bg: C.mist, onTap: () => Sound.play1(f.path)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(basenameWithoutExtension(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(17, weight: 620)),
+            ),
+            Dot(
+              SolarIconsOutline.trashBinMinimalistic,
+              'Remove',
+              size: 48,
+              onTap: () {
+                Sound.hush();
+                f.deleteSync();
+                setState(() {});
+              },
+            ),
+          ],
+        ),
+      const SizedBox(height: 14),
+      Pill('Add a sound', icon: SolarIconsBold.addCircle, onTap: _add),
+    ],
+  );
+}
+
 class Bar extends StatelessWidget {
-  const Bar(this.title, {super.key, this.action});
+  const Bar(this.title, {super.key, this.action, this.under});
   final String title;
-  final Widget? action;
+  final Widget? action, under;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
@@ -110,7 +219,15 @@ class Bar extends StatelessWidget {
       children: [
         Dot(SolarIconsOutline.altArrowLeft, 'Back', onTap: () => Navigator.pop(context)),
         const SizedBox(width: 12),
-        Expanded(child: Text(title, style: T.display(23))),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: T.display(23)),
+              ?under,
+            ],
+          ),
+        ),
         ?action,
       ],
     ),

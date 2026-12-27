@@ -57,7 +57,8 @@ class HostRoom extends Room {
   Future<bool> open() async {
     if (net.value == Net.live || net.value == Net.opening) return true;
     net.value = Net.opening;
-    code = newCode();
+    // A saved room keeps its code, so old invites and friends find it again.
+    if (code.isEmpty) code = newCode();
     final keys = _keys = await RoomKeys.derive(code);
     try {
       _lan = await LanServer.start(keys, _onLink, port: port);
@@ -221,10 +222,10 @@ class HostRoom extends Room {
     if (!taken.contains(name.toLowerCase())) return name;
     final base = String.fromCharCodes(name.runes.take(12));
     var i = 2;
-    while (taken.contains('$base $i'.toLowerCase())) {
+    while (taken.contains('$base$i'.toLowerCase())) {
       i++;
     }
-    return '$base $i';
+    return '$base$i';
   }
 
   void _onGone(_Peer peer) {
@@ -353,6 +354,12 @@ class HostRoom extends Room {
     _match = Match(id: randomId(8), kind: kind, bestOf: bestOf, opts: opts, seats: seats, bots: bots)..begin(_now);
     _push();
     return null;
+  }
+
+  @override
+  void restore(List<(ChatMsg, Player)> old) {
+    super.restore(old);
+    _seq = chat.lastSeq;
   }
 
   void rematch() {

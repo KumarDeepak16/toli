@@ -87,7 +87,7 @@ class Match {
       rng = rng ?? Random.secure(),
       wins = {for (final s in seats) s: 0};
 
-  static const introMs = 2000, roundEndMs = 5000;
+  static const introMs = 2000, nextIntroMs = 1200, roundEndMs = 5000;
 
   final String id, kind;
   final int bestOf;
@@ -105,6 +105,9 @@ class Match {
   int? _phaseEnds;
   final Map<String, int> _botAt = {};
   List<String> matchWinners = [];
+
+  /// People who tapped to go on after a round.
+  final Set<String> ready = {};
 
   static String? validate(String kind, int bestOf, Json opts, int seats) {
     final info = games.where((g) => g.kind == kind).firstOrNull;
@@ -134,8 +137,9 @@ class Match {
       _ => Guess(order, rng, max: opt('max')),
     };
     phase = Phase.intro;
-    _phaseEnds = now + introMs;
+    _phaseEnds = now + (round == 1 ? introMs : nextIntroMs);
     _botAt.clear();
+    ready.clear();
   }
 
   /// The next moment [wake] has something to do.
@@ -171,10 +175,22 @@ class Match {
 
   String? act(String pid, Json a, int now) {
     if (!seats.contains(pid)) return 'You are watching this one';
+    if (phase == Phase.roundEnd && a['next'] == true) {
+      ready.add(pid);
+      _hurry(now);
+      return null;
+    }
+    // A tap that comes a moment late is no mistake.
+    if (a['next'] == true) return null;
     if (phase != Phase.play) return 'Hold on';
     final err = game.act(pid, a, now);
     if (err == null) _settle(now);
     return err;
+  }
+
+  /// No need to wait once every person has tapped.
+  void _hurry(int now) {
+    if (phase == Phase.roundEnd && ready.isNotEmpty && seats.every((s) => bots.containsKey(s) || ready.contains(s))) _newRound(now);
   }
 
   void _settle(int now) {
@@ -224,6 +240,7 @@ class Match {
       return;
     }
     if (phase == Phase.intro || phase == Phase.play) game.remove(pid, now);
+    _hurry(now);
     _settle(now);
   }
 
@@ -233,6 +250,7 @@ class Match {
       'id': id,
       'kind': kind,
       'bestOf': bestOf,
+      if (phase == Phase.roundEnd) 'ready': [...ready],
       'opts': opts,
       'seats': seats,
       'all': all,

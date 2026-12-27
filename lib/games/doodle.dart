@@ -14,7 +14,7 @@ class Doodle extends Game {
     }
   }
 
-  static const pickMs = 25000, readyMs = 3000, collectMs = 900, voteMs = 30000;
+  static const pickMs = 25000, readyMs = 3000, collectMs = 900, voteMs = 45000;
   static const colours = 10, maxStrokes = 400, maxPoints = 30000;
 
   final int secs, humans;
@@ -30,6 +30,9 @@ class Doodle extends Game {
   String step = 'pick';
   String? word;
   List<String> options = [];
+
+  /// Every drawing in the order it was first shown, so cards never move.
+  List<String> shown = [];
   bool revote = false;
 
   String get picker => seats.first;
@@ -46,6 +49,7 @@ class Doodle extends Game {
     'secs': secs,
     'done': [...done],
     'options': options,
+    'shown': shown,
     'revote': revote,
     'voted': [...votes.keys],
     'mine': votes[pid],
@@ -123,6 +127,7 @@ class Doodle extends Game {
       for (final s in seats)
         if (art[s]!.isNotEmpty) s,
     ]..shuffle(rng);
+    shown = [...options];
     if (options.length < 2) return finish(options);
     timer(now, voteMs);
   }
@@ -210,6 +215,7 @@ class Doodle extends Game {
     if (step == 'draw' && done.length == seats.length) timer(now, collectMs);
     if (step == 'vote') {
       options.remove(pid);
+      shown.remove(pid);
       votes.removeWhere((_, v) => v == pid);
       if (options.length < 2) return finish([...options]);
       if (votes.length == seats.length) _count(now);

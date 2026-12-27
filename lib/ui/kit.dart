@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../net/room.dart';
 import 'buddy.dart';
 import 'theme.dart';
 
@@ -144,6 +145,63 @@ class _PillState extends State<Pill> {
       ),
     );
   }
+}
+
+/// Small round buttons joined into one pill, for tight headers.
+class Group extends StatelessWidget {
+  const Group(this.children, {super.key});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(color: const Color(0xB3FFFFFF), borderRadius: BorderRadius.circular(22)),
+    child: Padding(
+      padding: const EdgeInsets.all(2),
+      child: Row(mainAxisSize: MainAxisSize.min, children: children),
+    ),
+  );
+}
+
+/// Buttons inside a [Group] have no circle of their own.
+const bare = Color(0x00FFFFFF);
+
+/// A small light: is the room up, and in whose phone. Nothing in a CPU game,
+/// where no server runs.
+class ServerLight extends StatelessWidget {
+  const ServerLight(this.room, {super.key});
+  final Room room;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: room.net,
+    builder: (_, net, _) {
+      final (color, text) = switch (net) {
+        Net.live => (C.green, room.isHost ? 'Server on' : 'Connected'),
+        Net.opening || Net.joining => (C.sun, 'Connecting'),
+        Net.reconnecting => (C.sun, 'Reconnecting'),
+        Net.off => (null, ''),
+        Net.lost || Net.closed => (C.coral, 'Server off'),
+      };
+      if (color == null) return const SizedBox();
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: T.body(12.5, weight: 560, color: C.dim, height: 1.15),
+            ),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// Round icon button, 48 across so it is easy to hit.
@@ -347,7 +405,7 @@ final toastKey = GlobalKey<ToasterState>();
 void toast(
   String text, {
   String? title,
-  IconData icon = SolarIconsBold.infoCircle,
+  IconData icon = SolarIconsOutline.infoCircle,
   Color color = C.ink,
   List<int>? look,
   VoidCallback? onTap,
@@ -379,7 +437,7 @@ class Toaster extends StatefulWidget {
 }
 
 class ToasterState extends State<Toaster> {
-  _Note _n = const _Note('', null, SolarIconsBold.infoCircle, C.ink, null, null, null, null, null);
+  _Note _n = const _Note('', null, SolarIconsOutline.infoCircle, C.ink, null, null, null, null, null);
   bool _up = false;
   Timer? _hide;
 

@@ -91,17 +91,19 @@ class Fx {
     if (m.kind == 'bingo' && (m.winners?.isNotEmpty ?? false)) Sound.say('bingo');
     final after = m.kind == 'bingo' ? 900 : 350;
     if (w.isEmpty) {
-      Sound.play('draw');
-      Sound.say('tie', after: after);
+      Sound.play('boing');
+      if (!Sound.own('any', after: after)) Sound.sayOne(['tie', 'barabar', if (!last) 'phir_se'], after: after);
     } else if (w.contains(me)) {
       Sound.play('win');
       Buzz.solid();
       last && leveledUp.value != null ? Sound.say('level_up', after: after + 900) : null;
-      last ? Sound.say('you_win', after: after) : Sound.sayOne(['shabash', 'wah'], after: after);
+      if (!Sound.own('win', after: after)) Sound.sayOne(last ? ['you_win', 'king', 'aag'] : ['shabash', 'wah', 'maza', 'hosh', 'aag'], after: after);
     } else if (playing) {
-      Sound.play('lose');
+      Sound.play(last ? 'trombone' : 'lose');
       Buzz.bad();
-      Sound.sayOne(['oh_no', 'arre_yaar'], after: after);
+      if (!Sound.own('lose', after: last ? 1500 : after)) {
+        Sound.sayOne(last ? ['khatam', 'bhains', 'kismat'] : ['oh_no', 'arre_yaar', 'baap_re', 'kya_tha'], after: last ? 1500 : after);
+      }
     } else {
       Sound.play('win');
     }

@@ -131,13 +131,18 @@ class MainActivity : FlutterActivity() {
     private fun speak(path: String?, result: MethodChannel.Result) {
         hush()
         spoken = result
-        speaker = MediaPlayer().apply {
-            assets.openFd(asset(path!!)).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-            setOnCompletionListener { hush() }
-            setOnErrorListener { _, _, _ -> hush(); true }
-            prepare()
-            start()
-        }
+        speaker = MediaPlayer()
+        // A sound the player added may be broken: then it is simply over at once.
+        runCatching {
+            speaker!!.apply {
+                if (path!!.startsWith("/")) setDataSource(path)
+                else assets.openFd(asset(path)).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                setOnCompletionListener { hush() }
+                setOnErrorListener { _, _, _ -> hush(); true }
+                prepare()
+                start()
+            }
+        }.onFailure { hush() }
     }
 
     private fun hush() {

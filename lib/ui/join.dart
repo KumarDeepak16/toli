@@ -50,7 +50,7 @@ class _JoinSheetState extends State<_JoinSheet> {
     if (!mounted) return;
     if (code == null) {
       Buzz.bad();
-      return toast('No room code in what you copied', icon: SolarIconsBold.dangerCircle, color: C.coral);
+      return toast('No room code in what you copied', icon: SolarIconsOutline.dangerCircle, color: C.coral);
     }
     _c.text = code;
   }

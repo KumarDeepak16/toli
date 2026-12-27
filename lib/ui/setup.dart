@@ -79,7 +79,7 @@ class _SetupSheetState extends State<SetupSheet> {
                   const SizedBox(height: 4),
                   Text(g.tagline, style: T.body(15, color: C.dim)),
                   const SizedBox(height: 8),
-                  Pill('Rules', icon: SolarIconsBold.infoCircle, small: true, wide: false, color: C.paper, onTap: () => showRules(context, g.kind)),
+                  Pill('Rules', icon: SolarIconsOutline.questionCircle, small: true, wide: false, color: C.paper, onTap: () => showRules(context, g.kind)),
                 ],
               ),
             ),

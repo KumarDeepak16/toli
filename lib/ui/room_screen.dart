@@ -9,6 +9,7 @@ import '../net/code.dart';
 import '../net/room.dart';
 import '../net/talk.dart';
 import 'art.dart';
+import 'board.dart';
 import 'buddy.dart';
 import 'chat.dart';
 import 'fx.dart';
@@ -37,6 +38,8 @@ class _RoomScreenState extends State<RoomScreen> {
   late final _life = AppLifecycleListener(onHide: _talk.quiet);
   String? _asked;
   StreamSubscription<Notice>? _sub;
+  StreamSubscription<(String, Map<String, dynamic>)>? _sounds;
+  final Map<String, DateTime> _heard = {};
   bool _leaving = false;
 
   @override
@@ -46,6 +49,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _fx.start();
     _life;
     _sub = room.notices.listen(_onNotice);
+    _sounds = room.signals.listen((s) => s.$2['k'] == 'snd' ? hearSound(room, s.$1, s.$2['s'], _heard) : null);
     room.net.addListener(_toChat);
     _toChat();
   }
@@ -73,13 +77,13 @@ class _RoomScreenState extends State<RoomScreen> {
       case 'error':
         Sound.play('error', .6);
         Buzz.bad();
-        toast(n.text, icon: SolarIconsBold.dangerCircle, color: C.coral);
+        toast(n.text, icon: SolarIconsOutline.dangerCircle, color: C.coral);
       case 'join':
         Sound.play('join');
         toast(n.text, icon: SolarIconsBold.checkCircle, color: C.green);
       case 'leave':
         Sound.play('leave');
-        toast(n.text, icon: SolarIconsBold.logout);
+        toast(n.text, icon: SolarIconsOutline.logout);
       case 'chat':
         final m = room.chat.items.where((m) => m.id == n.text).firstOrNull;
         final p = m == null ? null : room.player(m.from);
@@ -95,6 +99,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void dispose() {
     room.net.removeListener(_toChat);
     _sub?.cancel();
+    _sounds?.cancel();
     _fx.stop();
     _life.dispose();
     _talk
@@ -237,7 +242,7 @@ class _Lobby extends StatelessWidget {
     final s = await sheet<Setup>(context, (_) => SetupSheet(g, players: room.players.value, me: room.me.id));
     if (s == null) return;
     final err = host.start(g.kind, s.bestOf, s.opts, s.seats);
-    if (err != null) toast(err, icon: SolarIconsBold.dangerCircle, color: C.coral);
+    if (err != null) toast(err, icon: SolarIconsOutline.dangerCircle, color: C.coral);
   }
 
   @override
@@ -264,9 +269,7 @@ class _Lobby extends StatelessWidget {
                         style: T.display(23),
                       ),
                     ),
-                    MicDot(room, talk),
-                    const SizedBox(width: 6),
-                    ChatDot(room),
+                    Group([ChatDot(room, size: 42, bg: bare), SoundDot(room, size: 42), MicDot(room, talk, size: 42, bg: bare)]),
                   ],
                 ),
               ),
@@ -373,7 +376,7 @@ class _Ticket extends StatelessWidget {
                 if (room case final HostRoom h)
                   Toggle(live || opening, label: 'Room server', (on) async {
                     if (on) {
-                      if (!await h.open()) toast('No Wi-Fi or internet found', icon: SolarIconsBold.dangerCircle, color: C.coral);
+                      if (!await h.open()) toast('No Wi-Fi or internet found', icon: SolarIconsOutline.dangerCircle, color: C.coral);
                     } else if (alone(h) || await confirm(context, 'Turn the server off?', 'Everyone who joined drops out.', 'Turn it off')) {
                       await h.shut('The host closed the room');
                     }

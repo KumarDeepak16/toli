@@ -11,7 +11,7 @@ import 'level.dart';
 import 'store.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.0.0';
+const appVersion = '1.0.1';
 
 late Store store;
 
@@ -62,17 +62,77 @@ abstract final class Calm {
 }
 
 abstract final class Sound {
-  static const _sfx = ['intro', 'tap', 'pop', 'place', 'tick', 'send', 'receive', 'turn', 'join', 'leave', 'error', 'win', 'lose', 'draw', 'roll'];
+  static const _sfx = [
+    'intro',
+    'boing',
+    'trombone',
+    'tap',
+    'pop',
+    'place',
+    'tick',
+    'send',
+    'receive',
+    'turn',
+    'join',
+    'leave',
+    'error',
+    'win',
+    'lose',
+    'draw',
+    'roll',
+  ];
   static const _voices = [
     'oh_no', 'arre_yaar', 'shabash', 'wah', 'your_turn', 'ready', 'draw_now', 'times_up', 'vote', 'you_win', 'tie', //
-    'bingo', 'stone', 'paper', 'scissors', 'higher', 'lower', 'last_round', 'welcome', 'level_up',
+    'bingo', 'stone', 'paper', 'scissors', 'higher', 'lower', 'last_round', 'welcome', 'level_up', //
+    'bhains', 'khatam', 'baap_re', 'kya_tha', 'aag', 'maza', 'king', 'barabar', 'hosh', 'phir_se', 'kismat',
   ];
 
-  static void init() => Device.call<void>('load', [
+  /// Every clip kept ready. A test checks that each one is in the app.
+  static final files = [
     for (final s in _sfx) 'assets/sfx/$s.mp3',
     for (final v in _voices) 'assets/voice/$v.mp3',
     for (var i = 1; i <= 25; i++) 'assets/voice/n$i.mp3',
-  ]);
+  ];
+
+  static void init() {
+    Device.call<void>('load', files);
+    AssetManifest.loadFromAssetBundle(rootBundle).then((m) {
+      extra = [
+        for (final a in m.listAssets())
+          if (_extra.firstMatch(a) case final x?) x[1]!,
+      ];
+    }, onError: (_) {});
+  }
+
+  /// Clips a private build may carry, named my-win-Some_name.mp3 (or lose, any).
+  /// The public app has none.
+  static List<String> extra = const [];
+  static final _extra = RegExp(r'^assets/voice/(my-(?:win|lose|any)-\w+)\.mp3$');
+
+  /// Sounds players can send each other.
+  static Map<String, String> get board => {
+    for (final e in extra) e: e.split('-').last.replaceAll('_', ' '),
+    'bhains': 'Gayi bhains',
+    'khatam': 'Khel khatam',
+    'baap_re': 'Baap re',
+    'kya_tha': 'Ye kya tha?',
+    'aag': 'Aag laga di',
+    'maza': 'Maza aa gaya',
+    'king': 'King',
+    'hosh': 'Hosh uda diye',
+    'kismat': 'Kismat kharab',
+    'shabash': 'Shabash',
+    'arre_yaar': 'Arre yaar',
+    'boing': 'Boing',
+    'trombone': 'Sad trombone',
+  };
+
+  /// Plays one of [board]. A name this build does not know gives a plain boing.
+  static void send(String key) {
+    if (extra.contains(key)) return play1('assets/voice/$key.mp3');
+    if (_voices.contains(key)) return say(key);
+    play(_sfx.contains(key) ? key : 'boing');
+  }
 
   static void play(String name, [double volume = .8]) {
     if (store.flag('sound')) Device.call<void>('play', {'path': 'assets/sfx/$name.mp3', 'volume': volume});
@@ -82,6 +142,31 @@ abstract final class Sound {
     if (!store.flag('voice')) return;
     void go() => Device.call<void>('play', {'path': 'assets/voice/$name.mp3', 'volume': 1.0});
     after == 0 ? go() : Timer(Duration(milliseconds: after), go);
+  }
+
+  /// After a round: a clip of a private build, or now and then one of the
+  /// player's own sounds, takes the place of a voice line. [mood] is win, lose or any.
+  static bool own(String mood, {int after = 0}) {
+    if (!store.flag('voice')) return false;
+    final mine = [for (final f in store.sounds) f.path];
+    final all = [
+      ...mine,
+      for (final e in extra)
+        if (e.startsWith('my-any') || e.startsWith('my-$mood')) 'assets/voice/$e.mp3',
+    ];
+    if (all.isEmpty || extra.isEmpty && Random().nextInt(5) < 2) return false;
+    final pick = all[Random().nextInt(all.length)];
+    Timer(Duration(milliseconds: after), () => play1(pick));
+    return true;
+  }
+
+  static Timer? _cut;
+
+  /// One longer clip, cut after eight seconds so it never runs into the next round.
+  static void play1(String path) {
+    _cut?.cancel();
+    Device.call<void>('speak', path);
+    _cut = Timer(const Duration(seconds: 8), hush);
   }
 
   /// Longer speech, one at a time. Completes when it ends or is hushed.
@@ -102,8 +187,29 @@ final earned = ValueNotifier(0);
 final ValueNotifier<int?> leveledUp = ValueNotifier(null);
 
 /// Saves history and chat for a room, and tells Android it is open.
-T enter<T extends Room>(T room, {bool shared = true}) {
-  final log = '${DateTime.now().millisecondsSinceEpoch}';
+T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
+  final log = saved?.log ?? '${DateTime.now().millisecondsSinceEpoch}';
+
+  /// Rooms made here stay in the list, with who came and what was said last.
+  void keep() {
+    if (room is! HostRoom || room.net.value != Net.live) return;
+    final old = store.rooms.where((r) => r.code == room.code).firstOrNull;
+    final people = {
+      for (final p in [...?old?.people, ...room.players.value])
+        if (p.id != room.me.id && !p.isBot) p.id: p,
+    };
+    final said = room.chat.items.lastOrNull;
+    store.keepRoom(
+      SavedRoom(
+        room.code,
+        log,
+        DateTime.now(),
+        people.values.take(8).toList(),
+        said == null ? '' : (said.kind == 'text' ? said.body as String : 'Sent a ${said.kind}'),
+      ),
+    );
+  }
+
   room
     ..onMatchEnd = (m, players) {
       if (!m.all.contains(room.me.id)) return;
@@ -115,6 +221,7 @@ T enter<T extends Room>(T room, {bool shared = true}) {
     ..onChatSaved = (c) {
       final p = room.player(c.from);
       if (p != null) store.logChat(log, c, p.name, p.look);
+      keep();
     };
   if (shared) {
     room.net.addListener(() {
@@ -124,10 +231,19 @@ T enter<T extends Room>(T room, {bool shared = true}) {
         if (room.net.value == Net.live) store.saveRoom(room.code, room.token);
         if (room.net.value == Net.closed) store.saveRoom(null, null);
       }
+      keep();
     });
+    room.players.addListener(keep);
   }
   currentRoom.value = room;
   return room;
+}
+
+/// Opens a room from the list again: same code, same chat.
+Future<HostRoom> reopen(SavedRoom r) async {
+  final room = newHost()..code = r.code;
+  if (store.hasLog(r.log)) room.restore(await store.readLog(r.log));
+  return enter(room, saved: r);
 }
 
 HostRoom newHost() {

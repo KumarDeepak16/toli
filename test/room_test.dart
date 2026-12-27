@@ -14,7 +14,7 @@ void main() {
     final g = GuestRoom(person('Host'), hub(), h.code, dials: [dialTo(48101)]);
     expect(await g.join(), isTrue);
     await until(() => g.players.value.length == 2);
-    expect(g.players.value.last.name, 'Host 2', reason: 'same names are told apart');
+    expect(g.players.value.last.name, 'Host2', reason: 'same names are told apart');
     expect(g.chatFirst, isTrue, reason: 'a room made for talking opens on the chat for guests too');
 
     expect(h.start('ttt', 1, {}, [h.me.id, g.me.id]), isNull);
@@ -39,9 +39,46 @@ void main() {
     await until(() => h.chat.items.length == 3 && g.chat.items.length == 3 && !g.chat.items.any((m) => m.pending));
     expect([for (final m in g.chat.items) m.id], [for (final m in h.chat.items) m.id]);
 
+    final heard = <String>[];
+    h.signals.listen((s) => heard.add('host ${s.$1 == g.me.id} ${s.$2['s']}'));
+    g.signals.listen((s) => heard.add('guest ${s.$1 == h.me.id} ${s.$2['s']}'));
+    g.signal('*', {'k': 'snd', 's': 'bhains'});
+    h.signal('*', {'k': 'snd', 's': 'king'});
+    await until(() => heard.length == 2);
+    expect(heard.toSet(), {'host true bhains', 'guest true king'}, reason: 'a sound reaches the others once');
+
     await g.leave();
     await until(() => h.players.value.length == 1, 'leaving frees the seat at once');
     await h.leave();
+  });
+
+  test('a room opened again keeps its code, its chat and its people', () async {
+    final h = await hostOn(48107);
+    final g = GuestRoom(person('Asha'), hub(), h.code, dials: [dialTo(48107)]);
+    expect(await g.join(), isTrue);
+    h.say('text', 'one');
+    await until(() => g.chat.items.length == 1);
+    g.say('text', 'two');
+    await until(() => h.chat.items.length == 2);
+    final saved = [for (final m in h.chat.items) (ChatMsg.parse(m.toJson())!, h.player(m.from)!)];
+    final code = h.code;
+    await g.leave();
+    await h.leave();
+
+    final again = HostRoom(h.me, hub(), port: 48107)..code = code;
+    again.restore(saved);
+    expect(await again.open(), isTrue);
+    expect(again.code, code, reason: 'old invites still work');
+    expect(again.player(g.me.id)?.name, 'Asha', reason: 'old messages keep their name');
+    final back = GuestRoom(g.me, hub(), code, dials: [dialTo(48107)]);
+    expect(await back.join(), isTrue);
+    await until(() => back.chat.items.length == 2);
+    back.say('text', 'three');
+    await until(() => again.chat.items.length == 3 && !back.chat.items.any((m) => m.pending));
+    expect([for (final m in again.chat.items) m.body], ['one', 'two', 'three']);
+    expect(again.chat.items.last.seq, greaterThan(again.chat.items[1].seq));
+    await back.leave();
+    await again.leave();
   });
 
   test('dropped guest gets the same seat, the game and missed chat back', () async {

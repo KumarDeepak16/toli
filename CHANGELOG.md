@@ -2,6 +2,18 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.0.1
+
+- Fixed: the keyboard closed by itself while typing your name
+- Your rooms: open one again with the same code and chat
+- Updates: Toli tells you about a new version and downloads it
+- Drawing votes: cards stay in place, tap one to see it big, then vote
+- Tap to start the next round instead of waiting
+- New funny voice lines, and your own sounds after a round
+- A light shows whether your server is on
+- Names are one word and always fit; chat, mic and menu share one button group
+- Clearer help, warning and leave icons
+
 ## 1.0.0
 
 First release.
