@@ -14,7 +14,7 @@ bool splashDone = false;
 /// Also the native launch colour, in res/values/colors.xml.
 const splashColor = Color(0xFF191824);
 
-/// The gang rises into place, then the name. Everything is painted once and
+/// The three friends of the icon rise from below and hug, then the name. Everything is painted once and
 /// only moved after that, so slow phones keep up.
 class Splash extends StatefulWidget {
   const Splash({super.key});
@@ -35,6 +35,10 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     parent: _c,
     curve: const Interval(.42, .76, curve: Ease.out),
   );
+  late final _hug = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(.50, .66, curve: Ease.out),
+  );
   late final _hills = CurvedAnimation(
     parent: _c,
     curve: const Interval(0, .30, curve: Ease.out),
@@ -47,7 +51,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   }
 
   Future<void> _play() async {
-    // Pictures first, then two quiet frames, so nothing loads during the motion.
+    // Home's pictures first, then two quiet frames, so nothing loads during the motion.
     await Gang.load();
     for (var i = 0; i < 2 && mounted; i++) {
       setState(() {});
@@ -67,6 +71,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     _name.dispose();
     _line.dispose();
     _hills.dispose();
+    _hug.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -79,15 +84,25 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     ),
   );
 
-  Widget _hill(BoxConstraints b, double top, double late, CustomPainter painter) => Positioned(
-    left: 0,
-    right: 0,
-    top: top,
-    height: b.maxHeight - top,
-    child: SlideTransition(
-      position: Tween(begin: Offset(0, late), end: Offset.zero).animate(_hills),
-      child: RepaintBoundary(child: CustomPaint(painter: painter)),
+  /// A soft spring: past the mark once by a few percent, then still.
+  static double _spring(double p) => p >= 1 ? 1 : 1 - exp(-6 * p) * cos(6.5 * p);
+
+  /// Moves a finished picture. [from] is when it starts, 0..1.
+  Widget _pop(double from, double side, double lean, CustomPainter painter) => AnimatedBuilder(
+    animation: _c,
+    child: RepaintBoundary(
+      child: CustomPaint(size: Size.square(side), painter: painter),
     ),
+    builder: (_, child) {
+      final s = Calm.on.value ? 1.0 : _spring(((_c.value - from) / .52).clamp(0, 1));
+      return Transform(
+        alignment: Alignment.bottomCenter,
+        transform: Matrix4.translationValues(0, (1 - s) * side * 1.15, 0)
+          ..rotateZ((1 - s) * lean)
+          ..scaleByDouble(1 - (s - 1).clamp(0, 1) * .5, 1, 1, 1),
+        child: child,
+      );
+    },
   );
 
   @override
@@ -95,20 +110,22 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     backgroundColor: splashColor,
     body: LayoutBuilder(
       builder: (_, b) {
-        final w = min(b.maxWidth, 520.0), crest = b.maxHeight * .73;
-        final beat = Calm.on.value ? kAlwaysCompleteAnimation : _c;
-        Widget gang({required bool front}) => Positioned(
-          left: (b.maxWidth - w) / 2,
-          width: w,
-          // The crest crosses the hoodies just above where their pictures end.
-          top: crest - w * .385,
-          child: Gang(beat, entrance: true, front: front),
-        );
+        // Lifted a little, so the version line sits below the front smile.
+        final side = min(b.maxWidth * 1.06, b.maxHeight * .54), lift = MediaQuery.paddingOf(context).bottom + 44;
         return Stack(
           children: [
-            _hill(b, b.maxHeight * .60, .5, const _Wave(Color(0xFF26243A))),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: side + lift,
+              child: SlideTransition(
+                position: Tween(begin: const Offset(0, .6), end: Offset.zero).animate(_hills),
+                child: RepaintBoundary(child: CustomPaint(painter: _Glow(side))),
+              ),
+            ),
             Align(
-              alignment: const Alignment(0, -.46),
+              alignment: const Alignment(0, -.54),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -117,9 +134,29 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                 ],
               ),
             ),
-            gang(front: false),
-            _hill(b, crest, .3, _Dome(const Color(0xFF343150), w * .05)),
-            gang(front: true),
+            Positioned(
+              left: (b.maxWidth - side) / 2,
+              bottom: lift,
+              width: side,
+              height: side,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  _pop(.06, side, -.10, const _Friend(0)),
+                  _pop(.13, side, .10, const _Friend(1)),
+                  _pop(.21, side, 0, const _Friend(2)),
+                  ScaleTransition(
+                    scale: Tween(begin: .92, end: 1.0).animate(_hug),
+                    child: FadeTransition(
+                      opacity: _hug,
+                      child: RepaintBoundary(
+                        child: CustomPaint(size: Size.square(side), painter: const _Hands()),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             Positioned(
               left: 0,
               right: 0,
@@ -129,7 +166,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                 child: Text(
                   'Version $appVersion\nby 1619.in',
                   textAlign: TextAlign.center,
-                  style: T.body(14.5, weight: 540, color: const Color(0xFFB9B5D0)),
+                  style: T.body(14.5, weight: 620, color: const Color(0xD915141B)),
                 ),
               ),
             ),
@@ -140,42 +177,50 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   );
 }
 
-class _Wave extends CustomPainter {
-  const _Wave(this.color);
-  final Color color;
+/// The dark round ground of the icon.
+class _Glow extends CustomPainter {
+  const _Glow(this.side);
+  final double side;
+  @override
+  void paint(Canvas c, Size s) => c.drawCircle(Offset(s.width / 2, side * 1.02), side * .62, Paint()..color = const Color(0xFF2B2940));
+
+  @override
+  bool shouldRepaint(_Glow o) => o.side != side;
+}
+
+/// One friend of the icon, longer at the foot so rising never shows an end.
+class _Friend extends CustomPainter {
+  const _Friend(this.i);
+  final int i;
   @override
   void paint(Canvas c, Size s) {
-    c.drawPath(
-      Path()
-        ..moveTo(0, 34)
-        ..cubicTo(s.width * .30, -40, s.width * .58, 62, s.width, 0)
-        ..lineTo(s.width, s.height + 2)
-        ..lineTo(0, s.height + 2)
-        ..close(),
-      Paint()..color = color,
-    );
+    final (at, w, h, lean, color, faceY, k) = trio[i];
+    c
+      ..scale(s.width / 100)
+      ..translate(at.dx, at.dy)
+      ..rotate(lean)
+      ..drawRRect(
+        RRect.fromRectAndCorners(Rect.fromLTWH(-w / 2, -h / 2, w, h + 40), topLeft: Radius.circular(w / 2), topRight: Radius.circular(w / 2)),
+        Paint()..color = color,
+      );
+    drawFace(c, Offset(0, faceY), k);
   }
 
   @override
-  bool shouldRepaint(_Wave o) => false;
+  bool shouldRepaint(_Friend o) => o.i != i;
 }
 
-/// A wide, even hill: highest in the middle, [drop] lower at the sides.
-class _Dome extends CustomPainter {
-  const _Dome(this.color, this.drop);
-  final Color color;
-  final double drop;
+/// The hug: a hand from each side on the front friend's shoulders.
+class _Hands extends CustomPainter {
+  const _Hands();
   @override
-  void paint(Canvas c, Size s) => c.drawPath(
-    Path()
-      ..moveTo(0, drop)
-      ..quadraticBezierTo(s.width / 2, -drop, s.width, drop)
-      ..lineTo(s.width, s.height + 2)
-      ..lineTo(0, s.height + 2)
-      ..close(),
-    Paint()..color = color,
-  );
+  void paint(Canvas c, Size s) {
+    c.scale(s.width / 100);
+    for (final (x, i) in const [(26.0, 0), (74.0, 1)]) {
+      c.drawOval(Rect.fromCenter(center: Offset(x, 69), width: 15, height: 12), Paint()..color = trio[i].$5);
+    }
+  }
 
   @override
-  bool shouldRepaint(_Dome o) => o.drop != drop;
+  bool shouldRepaint(_Hands o) => false;
 }

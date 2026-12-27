@@ -50,17 +50,10 @@ class GameArt extends StatelessWidget {
   };
 }
 
-/// Dumbo and four friends, shoulder to shoulder. Same group on the splash and
-/// on the home card, so one leads into the other.
+/// Dumbo and four friends, shoulder to shoulder, who hop one after another.
 class Gang extends StatelessWidget {
-  const Gang(this.beat, {super.key, this.entrance = false, this.front});
-
-  /// 0..1: they hop one after another, or, with [entrance], rise into place.
+  const Gang(this.beat, {super.key});
   final Animation<double> beat;
-  final bool entrance;
-
-  /// Only Dumbo (true) or only the four behind him (false), to put a hill between.
-  final bool? front;
 
   /// Look, width, x from the middle, y from the top; all relative.
   static const _crew = [
@@ -71,9 +64,6 @@ class Gang extends StatelessWidget {
     ([dumbo, 3, 0, 1, 0], .46, 0.0, .24),
   ];
   static Future<void> load() => Art.forLooks([for (final (look, _, _, _) in _crew) look]);
-
-  /// A soft spring: past the mark once, by a few percent, then still.
-  static double spring(double p) => p >= 1 ? 1 : 1 - exp(-6 * p) * cos(6.5 * p);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -86,56 +76,48 @@ class Gang extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             for (final (i, (look, size, x, y)) in _crew.indexed)
-              if (front == null || front == (look[0] == dumbo))
-                Positioned(
-                  left: w / 2 + x * w * .46 - size * w / 2,
-                  top: y * h - 4,
-                  child: AnimatedBuilder(
-                    animation: beat,
-                    // The picture is painted once; only its layer moves.
-                    child: RepaintBoundary(
-                      child: Buddy(look, size: size * w, disc: false, mood: Mood.happy, alive: !entrance),
-                    ),
-                    builder: (_, child) {
-                      double dy, turn, sx = 1, sy = 1, fade = 1;
-                      if (entrance) {
-                        final p = ((beat.value - .10 - i * .07) / .56).clamp(0.0, 1.0), s = spring(p);
-                        // The overshoot is a stretch from the feet, never a lift, so no cut edge shows.
-                        final over = s - 1;
-                        if (look[0] == dumbo) {
-                          dy = 0;
-                          turn = 0;
-                          sx = sy = p == 0 ? 0 : .55 + .45 * s;
-                          fade = (p * 5).clamp(0, 1);
-                        } else {
-                          dy = max(0, -over) * h * 1.5;
-                          turn = max(0, -over) * (i.isEven ? .14 : -.14);
-                        }
-                        if (over > 0) {
-                          sy += over * 1.1;
-                          sx -= over * .6;
-                        }
-                      } else {
-                        final p = (beat.value * 1.5 - i * .125).clamp(0.0, 1.0), up = sin(p * pi);
-                        dy = -up * up * h * .13;
-                        turn = sin(p * 2 * pi) * .035;
-                        final squash = sin(p * 2 * pi) * .035;
-                        sx = 1 - squash;
-                        sy = 1 + squash;
-                      }
-                      return Transform(
-                        alignment: Alignment.bottomCenter,
-                        transform: Matrix4.translationValues(0, dy, 0)
-                          ..rotateZ(turn)
-                          ..scaleByDouble(sx, sy, 1, 1),
-                        child: fade == 1 ? child : Opacity(opacity: fade, child: child),
-                      );
-                    },
+              Positioned(
+                left: w / 2 + x * w * .46 - size * w / 2,
+                top: y * h - 4,
+                child: AnimatedBuilder(
+                  animation: beat,
+                  // The picture is painted once; only its layer moves.
+                  child: RepaintBoundary(
+                    child: Buddy(look, size: size * w, disc: false, mood: Mood.happy),
                   ),
+                  builder: (_, child) {
+                    final p = (beat.value * 1.5 - i * .125).clamp(0.0, 1.0), up = sin(p * pi), lean = sin(p * 2 * pi) * .035;
+                    return Transform(
+                      alignment: Alignment.bottomCenter,
+                      transform: Matrix4.translationValues(0, -up * up * h * .13, 0)
+                        ..rotateZ(lean)
+                        ..scaleByDouble(1 - lean, 1 + lean, 1, 1),
+                      child: child,
+                    );
+                  },
                 ),
+              ),
           ],
         ),
       );
     },
   );
+}
+
+/// The three friends of the app icon, on the icon's own 100 x 100 field:
+/// middle, width, height, lean, colour, face height and size.
+const trio = [
+  (Offset(32, 58), 35.0, 74.0, -.12, Color(0xFFFF5E9A), -19.0, .82),
+  (Offset(68, 54), 35.0, 78.0, .12, Color(0xFF4A86FF), -21.0, .82),
+  (Offset(50, 99), 64.0, 92.0, 0.0, Color(0xFFFFB92E), -20.0, 1.25),
+];
+
+/// Two glossy oval eyes and a smile.
+void drawFace(Canvas c, Offset o, double k) {
+  for (final d in const [-1.0, 1.0]) {
+    final e = Rect.fromCenter(center: o + Offset(d * 7.2 * k, 0), width: 5.4 * k, height: 8 * k);
+    c.drawOval(e, Paint()..color = BuddyPainter.ink);
+    c.drawCircle(e.center + Offset(-.7 * k, -1.8 * k), 1.35 * k, Paint()..color = const Color(0xFFFFFFFF));
+  }
+  c.drawArc(Rect.fromCenter(center: o + Offset(0, 4.6 * k), width: 9.4 * k, height: 7.6 * k), .3, pi - .6, false, BuddyPainter.line(2.1 * k));
 }
