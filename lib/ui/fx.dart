@@ -46,7 +46,7 @@ class Fx {
         final a = (was?['called'] as List?)?.length ?? 0, called = g['called'] as List;
         if (called.length > a) {
           Sound.play('pop');
-          Sound.say('n${called.last}');
+          Sound.number(called.last as int);
         }
       case 'guess':
         final a = (was?['tries'] as List?)?.length ?? 0, tries = g['tries'] as List;

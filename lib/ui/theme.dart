@@ -23,6 +23,10 @@ abstract final class C {
     _ => green,
   };
 
+  /// Bingo changes its colour every round, the same on every phone.
+  static Color round(String kind, String id, int round) =>
+      kind != 'bingo' ? game(kind) : const [pink, violet, blue, Color(0xFF0FA396), coral, green][(id.codeUnits.fold(0, (a, b) => a + b) + round) % 6];
+
   /// Doodle pens, in the order strokes refer to them.
   static const pens = [ink, Color(0xFFE5342B), sun, Color(0xFF1FA45B), Color(0xFF2563EB), pink, violet, Color(0xFF8A5530), sky, paper];
 

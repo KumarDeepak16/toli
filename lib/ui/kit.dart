@@ -606,6 +606,111 @@ class _Bit {
 }
 
 /// One burst, then it is gone. Skipped with calm motion.
+/// One big word that slams onto the screen, stays a moment and fades.
+class Slam extends StatefulWidget {
+  const Slam(this.word, this.color, {super.key});
+  final String word;
+  final Color color;
+  @override
+  State<Slam> createState() => _SlamState();
+}
+
+class _SlamState extends State<Slam> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700))..forward();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _c,
+      child: RepaintBoundary(
+        child: Transform.rotate(
+          angle: -.09,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
+            decoration: lit(widget.color, radius: 30, depth: 7),
+            child: Text(widget.word, style: T.display(66, color: C.paper)),
+          ),
+        ),
+      ),
+      builder: (_, child) {
+        final t = _c.value, land = (t / .16).clamp(0.0, 1.0), gone = ((t - .72) / .28).clamp(0.0, 1.0);
+        final wob = t > .16 && t < .5 && !Calm.on.value ? sin((t - .16) * 70) * (.5 - t) * .16 : 0.0;
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            if (land == 1 && t < .5 && !Calm.on.value) Positioned.fill(child: CustomPaint(painter: _Rays((t - .16) / .34, widget.color))),
+            Opacity(
+              opacity: land * (1 - gone),
+              child: Transform.rotate(
+                angle: wob,
+                child: Transform.scale(scale: Calm.on.value ? 1 : 2.2 - 1.2 * Curves.easeInCubic.transform(land) - gone * .15, child: child),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _Rays extends CustomPainter {
+  _Rays(this.t, this.color);
+  final double t;
+  final Color color;
+  @override
+  void paint(Canvas c, Size s) {
+    final o = s.center(Offset.zero),
+        p = Curves.easeOutCubic.transform(t.clamp(0, 1)),
+        ink = Paint()
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 9 * (1 - t)
+          ..color = color;
+    for (var i = 0; i < 14; i++) {
+      final d = Offset.fromDirection(i * pi / 7 + .2);
+      c.drawLine(o + Offset(d.dx * 1.35, d.dy) * (90 + 60 * p), o + Offset(d.dx * 1.35, d.dy) * (110 + 120 * p), ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rays o) => o.t != t;
+}
+
+/// Shakes its child once whenever [on] turns true.
+class Shake extends StatefulWidget {
+  const Shake({super.key, required this.on, required this.child});
+  final bool on;
+  final Widget child;
+  @override
+  State<Shake> createState() => _ShakeState();
+}
+
+class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520), value: 1);
+  @override
+  void didUpdateWidget(Shake old) {
+    super.didUpdateWidget(old);
+    if (widget.on && !old.on && !Calm.on.value) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _c,
+    child: widget.child,
+    builder: (_, child) => Transform.translate(offset: Offset(sin(_c.value * pi * 7) * (1 - _c.value) * 11, 0), child: child),
+  );
+}
+
 class Confetti extends StatefulWidget {
   const Confetti({super.key});
   @override
@@ -673,19 +778,10 @@ class _ConfettiPainter extends CustomPainter {
 
 /// Time left as a shrinking ring with seconds inside. Ticks for the last five.
 class Countdown extends StatefulWidget {
-  const Countdown({
-    super.key,
-    required this.endsAt,
-    required this.span,
-    this.size = 48,
-    this.color = C.ink,
-    this.track = const Color(0x22000000),
-    this.loud = true,
-  });
+  const Countdown({super.key, required this.endsAt, required this.span, this.size = 48, this.loud = true});
   final DateTime endsAt;
   final Duration span;
   final double size;
-  final Color color, track;
   final bool loud;
   @override
   State<Countdown> createState() => _CountdownState();
@@ -735,7 +831,7 @@ class _CountdownState extends State<Countdown> {
       label: '$_secs seconds left',
       excludeSemantics: true,
       child: AnimatedScale(
-        scale: hot && _secs.isOdd ? 1.08 : 1,
+        scale: hot && _secs > 0 && _secs.isOdd ? 1.12 : 1,
         duration: Ease.base,
         curve: Ease.out,
         child: SizedBox.square(
@@ -743,9 +839,12 @@ class _CountdownState extends State<Countdown> {
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: part.clamp(0, 1)),
             duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 950),
-            builder: (_, v, child) => CustomPaint(painter: _Ring(v, hot ? C.coral : widget.color, widget.track), child: child),
+            builder: (_, v, child) => CustomPaint(
+              painter: _Dial(v, hot: hot),
+              child: child,
+            ),
             child: Center(
-              child: Text('$_secs', style: T.count(widget.size * .36, color: hot ? C.coral : widget.color)),
+              child: Text('$_secs', style: T.count(widget.size * .38, color: C.paper)),
             ),
           ),
         ),
@@ -754,24 +853,33 @@ class _CountdownState extends State<Countdown> {
   }
 }
 
-class _Ring extends CustomPainter {
-  _Ring(this.v, this.color, this.track);
-  final double v;
-  final Color color, track;
+/// A dark dial with a bright band that runs out; it turns red for the last seconds.
+class _Dial extends CustomPainter {
+  _Dial(this.left, {required this.hot});
+  final double left;
+  final bool hot;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width * .09, r = Rect.fromLTWH(0, 0, size.width, size.height).deflate(w / 2);
-    final p = Paint()
+  void paint(Canvas c, Size s) {
+    final o = s.center(Offset.zero), r = s.width / 2, w = r * .17, ring = Rect.fromCircle(center: o, radius: r - w * 1.15);
+    Paint band(Color x) => Paint()
       ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
       ..strokeWidth = w
-      ..strokeCap = StrokeCap.round;
-    canvas
-      ..drawArc(r, 0, 2 * pi, false, p..color = track)
-      ..drawArc(r, -pi / 2, -2 * pi * v, false, p..color = color);
+      ..color = x;
+    c
+      ..drawCircle(o + Offset(0, r * .08), r, Paint()..color = const Color(0x26000000))
+      ..drawCircle(o, r, Paint()..color = hot ? C.coral : C.ink)
+      ..drawArc(ring, 0, 2 * pi, false, band(const Color(0x2EFFFFFF)));
+    if (left <= 0) return;
+    final end = -pi / 2 + 2 * pi * left;
+    c
+      ..drawArc(ring, -pi / 2, 2 * pi * left, false, band(hot ? C.paper : C.sun))
+      ..drawCircle(o + Offset.fromDirection(end, ring.width / 2), w * .82, Paint()..color = C.paper);
   }
 
   @override
-  bool shouldRepaint(_Ring o) => o.v != v || o.color != color;
+  bool shouldRepaint(_Dial o) => o.left != left || o.hot != hot;
 }
 
 /// Lets a small phone scroll while a big one stays centred.

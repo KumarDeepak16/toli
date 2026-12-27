@@ -79,6 +79,7 @@ class _SettingsTabState extends State<SettingsTab> {
               children: [
                 _switch(SolarIconsBold.volumeLoud, C.blue, 'sound', 'Sounds', 'Taps, wins and warnings'),
                 _switch(SolarIconsBold.soundwave, C.pink, 'voice', 'Voices', 'Oh no, shabash and the rest', after: () => Sound.say('shabash')),
+                _switch(SolarIconsBold.hashtagSquare, C.violet, 'numbers', 'Bingo numbers', 'Read out loud as they are called'),
                 _switch(SolarIconsBold.smartphoneVibration, C.coral, 'haptics', 'Vibration', 'A small buzz on moves'),
                 _switch(SolarIconsBold.batteryHalf, C.green, 'calm', 'Less motion', 'Turns on by itself in battery saver', or: false, after: Calm.refresh),
               ],

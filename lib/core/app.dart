@@ -144,6 +144,21 @@ abstract final class Sound {
     after == 0 ? go() : Timer(Duration(milliseconds: after), go);
   }
 
+  static Timer? _number;
+  static DateTime _numberAt = DateTime(0);
+
+  /// A Bingo number. Can be switched off alone. When calls come quickly, each
+  /// waits for the one before, and only the newest is still said.
+  static void number(int n) {
+    if (!store.flag('numbers')) return;
+    _number?.cancel();
+    final wait = 1250 - DateTime.now().difference(_numberAt).inMilliseconds;
+    _number = Timer(Duration(milliseconds: max(0, wait)), () {
+      _numberAt = DateTime.now();
+      say('n$n');
+    });
+  }
+
   /// After a round: a clip of a private build, or now and then one of the
   /// player's own sounds, takes the place of a voice line. [mood] is win, lose or any.
   static bool own(String mood, {int after = 0}) {

@@ -17,6 +17,7 @@ import 'game_screen.dart';
 import 'home.dart';
 import 'invite.dart';
 import 'kit.dart';
+import 'more.dart';
 import 'player_card.dart';
 import 'setup.dart';
 import 'theme.dart';
@@ -269,7 +270,12 @@ class _Lobby extends StatelessWidget {
                         style: T.display(23),
                       ),
                     ),
-                    Group([ChatDot(room, size: 42, bg: bare), SoundDot(room, size: 42), MicDot(room, talk, size: 42, bg: bare)]),
+                    Group([
+                      ChatDot(room, size: 42, bg: bare),
+                      SoundDot(room, size: 42),
+                      MicDot(room, talk, size: 42, bg: bare),
+                      MoreDot(room, size: 42, onLeave: onLeave),
+                    ]),
                   ],
                 ),
               ),

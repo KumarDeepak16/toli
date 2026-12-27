@@ -81,6 +81,7 @@ void main() {
     final h = currentRoom.value!..net.value = Net.live;
     expect(h.match.value, isNotNull);
     await shoot(t, '10-menu', () => const RoomScreen(), on: ['phone'], then: (t) => t.tap(find.byIcon(SolarIconsBold.menuDots)));
+    await shoot(t, '10-slam', () => const RoomScreen(), on: ['phone'], ms: 600);
     Sound.extra = ['my-win-Boom_shaka', 'my-any-Aayein'];
     await shoot(t, '10-board', () => const RoomScreen(), on: ['phone', 'small'], then: (t) => t.tap(find.byIcon(SolarIconsBold.musicNote)));
     Sound.extra = const [];

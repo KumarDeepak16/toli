@@ -199,7 +199,8 @@ class Match {
     if (w == null) {
       for (final b in bots.keys) {
         if (!_botAt.containsKey(b) && seats.contains(b) && game.bot(b, bots[b]!) != null) {
-          _botAt[b] = now + 700 + rng.nextInt(1100);
+          // In Bingo a number is read out first, so CPUs take a breath.
+          _botAt[b] = now + (kind == 'bingo' && game.view(b)['turn'] != null ? 1700 : 700) + rng.nextInt(1100);
         }
       }
       return;

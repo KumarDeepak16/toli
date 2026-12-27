@@ -6,11 +6,11 @@ import 'package:solar_icons/solar_icons.dart';
 import '../core/app.dart';
 import '../core/level.dart';
 import '../games/game.dart';
-import '../net/code.dart';
 import '../net/room.dart';
 import '../net/talk.dart';
 import 'art.dart';
 import 'board.dart';
+import 'more.dart';
 import 'buddy.dart';
 import 'chat.dart';
 import 'games/bingo_view.dart';
@@ -19,10 +19,7 @@ import 'games/guess_view.dart';
 import 'games/rps_view.dart';
 import 'games/ttt_view.dart';
 import 'kit.dart';
-import 'settings.dart';
-import 'invite.dart';
 import 'player_card.dart';
-import 'rules.dart';
 import 'theme.dart';
 import 'voice.dart';
 
@@ -47,44 +44,56 @@ class GameScreen extends StatelessWidget {
       }
       return Scaffold(
         body: Backdrop(
-          C.game(m.kind),
+          C.round(m.kind, m.id, m.round),
           strong: true,
           child: Stack(
             children: [
               SafeArea(
-                child: Fit(
-                  pad: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 4),
-                      _Header(m, room, talk, onLeave: onLeave),
-                      const SizedBox(height: 8),
-                      Seats(m, room, talk),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: Ease.base,
-                          switchInCurve: Ease.out,
-                          child: m.phase == Phase.intro || g == null
-                              ? _Intro(m, key: ValueKey('intro${m.id}${m.round}'))
-                              : KeyedSubtree(
-                                  key: ValueKey('${m.id}/${m.round}'),
-                                  child: switch (m.kind) {
-                                    'ttt' => TttView(m, room),
-                                    'bingo' => BingoView(m, room),
-                                    'guess' => GuessView(m, room),
-                                    'rps' => RpsView(m, room),
-                                    _ => DoodleView(m, room),
-                                  },
-                                ),
+                child: Shake(
+                  on: _lost(m),
+                  child: Fit(
+                    pad: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 4),
+                        _Header(m, room, talk, onLeave: onLeave),
+                        const SizedBox(height: 8),
+                        Seats(m, room, talk),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: Ease.base,
+                            switchInCurve: Ease.out,
+                            child: m.phase == Phase.intro || g == null
+                                ? _Intro(m, key: ValueKey('intro${m.id}${m.round}'))
+                                : KeyedSubtree(
+                                    key: ValueKey('${m.id}/${m.round}'),
+                                    child: switch (m.kind) {
+                                      'ttt' => TttView(m, room),
+                                      'bingo' => BingoView(m, room),
+                                      'guess' => GuessView(m, room),
+                                      'rps' => RpsView(m, room),
+                                      _ => DoodleView(m, room),
+                                    },
+                                  ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
+                        const SizedBox(height: 10),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              if (m.phase == Phase.roundEnd) _RoundEnd(m, room, key: ValueKey('end${m.round}')),
+              if (m.phase == Phase.roundEnd) ...[
+                if (_word(m) case (final word, final color)?)
+                  Positioned.fill(
+                    child: Align(
+                      alignment: const Alignment(0, -.12),
+                      child: Slam(word, color, key: ValueKey('slam${m.round}')),
+                    ),
+                  ),
+                _RoundEnd(m, room, key: ValueKey('end${m.round}')),
+              ],
               if (m.phase == Phase.matchEnd) _MatchEnd(m, room, talk, solo: solo, onLeave: onLeave),
             ],
           ),
@@ -92,6 +101,20 @@ class GameScreen extends StatelessWidget {
       );
     },
   );
+}
+
+extension on GameScreen {
+  bool _lost(MatchView m) => m.phase == Phase.roundEnd && m.seats.contains(room.me.id) && (m.winners?.isNotEmpty ?? false) && !m.winners!.contains(room.me.id);
+
+  /// What slams onto the screen when a round is over. Watchers get nothing.
+  (String, Color)? _word(MatchView m) {
+    final w = m.winners ?? const <String>[];
+    if (!m.seats.contains(room.me.id)) return null;
+    String of(List<String> all) => all[m.round % all.length];
+    if (w.isEmpty) return (of(const ['Tie!', 'Nobody!']), C.violet);
+    if (_lost(m)) return (of(const ['Oof!', 'Ouch!', 'Arre!', 'Nope!']), C.coral);
+    return (of(const ['Yes!', 'Boom!', 'Shabash!', 'Easy!']), const Color(0xFF17995E));
+  }
 }
 
 String nameOf(Room r, String id) => id == r.me.id ? 'You' : r.player(id)?.name ?? 'Someone';
@@ -125,64 +148,67 @@ class _Header extends StatelessWidget {
   final Talk talk;
   final VoidCallback onLeave;
 
-  Future<void> _more(BuildContext context) async {
-    final pick = await sheet<String>(
-      context,
-      (c) => Column(
-        children: [
-          for (final (key, icon, color, title, text) in [
-            ('rules', SolarIconsOutline.questionCircle, C.blue, 'How to play', 'Short rules, read out loud if you like'),
-            if (room.net.value == Net.live) ('invite', SolarIconsBold.userPlus, C.green, 'Invite friends', 'Link, QR or code ${prettyCode(room.code)}'),
-            ('leave', SolarIconsOutline.logout, C.coral, 'Leave the game', room.isHost ? 'Your phone runs this room' : 'The others play on'),
-          ])
-            Tap(
-              onTap: () => Navigator.pop(c, key),
-              child: SettingRow(icon: icon, color: color, title: title, text: text, end: const Icon(SolarIconsOutline.altArrowRight, size: 20)),
-            ),
-        ],
-      ),
-    );
-    if (!context.mounted) return;
-    switch (pick) {
-      case 'rules':
-        showRules(context, m.kind);
-      case 'invite':
-        showInvite(context, room);
-      case 'leave':
-        onLeave();
-    }
-  }
-
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 42,
+    height: 40,
     child: Row(
       children: [
         Dot(SolarIconsOutline.altArrowLeft, 'Leave game', size: 40, onTap: onLeave),
         const SizedBox(width: 10),
         Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                m.bestOf == 1 ? 'One round' : (m.round > m.bestOf ? 'Decider' : 'Round ${m.round} of ${m.bestOf}'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: T.body(15, weight: 650, height: 1.15),
-              ),
-              ServerLight(room),
-            ],
+          child: ValueListenableBuilder(
+            valueListenable: room.net,
+            builder: (_, net, _) =>
+                net == Net.off ? Text(infoOf(m.kind).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 650)) : ServerLight(room),
           ),
         ),
         Group([
           ChatDot(room, size: 36, bg: bare),
           SoundDot(room, size: 36),
           MicDot(room, talk, size: 36, bg: bare),
-          Dot(SolarIconsBold.menuDots, 'More', size: 36, bg: bare, onTap: () => _more(context)),
+          MoreDot(room, kind: m.kind, size: 36, onLeave: onLeave),
         ]),
       ],
     ),
+  );
+}
+
+/// The timer, and under it one dot for each round: done, now, still to come.
+class _Clock extends StatelessWidget {
+  const _Clock(this.m);
+  final MatchView m;
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      clock(m, size: 48),
+      const SizedBox(height: 6),
+      Semantics(
+        label: 'Round ${m.round} of ${m.bestOf}',
+        excludeSemantics: true,
+        child: SizedBox(
+          height: 8,
+          child: m.bestOf == 1
+              ? null
+              : m.round > m.bestOf
+              ? FittedBox(child: Text('Decider', style: T.body(12, weight: 700, height: 1)))
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 1; i <= m.bestOf; i++)
+                      AnimatedContainer(
+                        duration: Ease.slow,
+                        curve: Ease.out,
+                        width: i == m.round ? 15 : 7,
+                        height: 7,
+                        margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                        decoration: BoxDecoration(color: i <= m.round ? C.ink : const Color(0x3315141B), borderRadius: BorderRadius.circular(4)),
+                      ),
+                  ],
+                ),
+        ),
+      ),
+    ],
   );
 }
 
@@ -198,7 +224,7 @@ class Seats extends StatelessWidget {
   final Room room;
   final Talk talk;
 
-  static const height = 52.0;
+  static const height = 64.0, pill = 50.0;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -295,7 +321,7 @@ class Seats extends StatelessWidget {
     return Row(
       children: [
         side(context, m.all[0], flip: false),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: clock(m)),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _Clock(m)),
         side(context, m.all[1], flip: true),
       ],
     );
@@ -307,7 +333,7 @@ class Seats extends StatelessWidget {
         child: _Strip(ids: m.all, active: _turn, label: _label, face: (id) => _face(id, 42), name: (id) => nameOf(room, id), onTap: (c, id) => _open(c, id)),
       ),
       const SizedBox(width: 8),
-      clock(m),
+      _Clock(m),
     ],
   );
 
@@ -385,7 +411,7 @@ class _StripState extends State<_Strip> {
                     duration: Ease.base,
                     curve: Ease.out,
                     width: _slot + (widget.active == id ? _open : 0),
-                    height: Seats.height - 2,
+                    height: Seats.pill,
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
                       color: widget.active == id ? C.paper : const Color(0x00FFFFFF),

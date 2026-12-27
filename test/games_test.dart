@@ -9,6 +9,7 @@ import 'package:toli/games/rps.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/games/tictactoe.dart';
 import 'package:toli/net/room.dart';
+import 'package:toli/ui/theme.dart';
 
 void main() {
   test('match options are validated', () {
@@ -94,6 +95,12 @@ void main() {
     }
   });
 
+  test('bingo has a new colour every round, the same on every phone', () {
+    final seen = [for (var r = 1; r <= 6; r++) C.round('bingo', 'abc123', r)];
+    expect(seen.toSet().length, 6);
+    expect(C.round('bingo', 'abc123', 1), seen.first);
+    expect(C.round('ttt', 'abc123', 1), C.round('ttt', 'zzz', 5));
+  });
   test('names are always one word', () {
     for (final (a, b) in [
       ('golu glitch', 'goluGlitch'),

@@ -63,20 +63,21 @@ class _BingoViewState extends State<BingoView> {
     };
     final mine = isMyTurn(m, room);
 
+    final tone = C.round(m.kind, m.id, m.round);
     if (board == null) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Status('Watching', sub: 'Numbers called so far'),
           const SizedBox(height: 16),
-          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [for (final n in called) _Ball(n, 48)]),
+          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [for (final n in called) _Ball(n, 48, tone)]),
         ],
       );
     }
     return LayoutBuilder(
       builder: (_, box) {
         // The board takes what the short rows above and below leave over.
-        final side = min(box.maxWidth, box.maxHeight - (setup ? 130 : 178));
+        final side = min(box.maxWidth, box.maxHeight - (setup ? 122 : 167));
         return Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -93,7 +94,7 @@ class _BingoViewState extends State<BingoView> {
                             scale: Tween(begin: .6, end: 1.0).animate(CurvedAnimation(parent: a, curve: Ease.pop)),
                             child: FadeTransition(opacity: a, child: c),
                           ),
-                          child: called.isEmpty ? const GameArt('bingo', key: ValueKey(0), size: 58) : _Ball(called.last, 60, key: ValueKey(called.last)),
+                          child: called.isEmpty ? const GameArt('bingo', key: ValueKey(0), size: 58) : _Ball(called.last, 60, tone, key: ValueKey(called.last)),
                         ),
                         const SizedBox(width: 12),
                         Flexible(
@@ -127,6 +128,7 @@ class _BingoViewState extends State<BingoView> {
                               Expanded(
                                 child: _Num(
                                   board[r * 5 + c],
+                                  color: tone,
                                   marked: marks.contains(board[r * 5 + c]),
                                   line: done.contains(r * 5 + c),
                                   picked: _first == r * 5 + c,
@@ -224,7 +226,8 @@ class _Letters extends StatelessWidget {
 }
 
 class _Ball extends StatelessWidget {
-  const _Ball(this.n, this.size, {super.key});
+  const _Ball(this.n, this.size, this.color, {super.key});
+  final Color color;
   final int n;
   final double size;
   @override
@@ -232,7 +235,7 @@ class _Ball extends StatelessWidget {
     width: size,
     height: size,
     alignment: Alignment.center,
-    decoration: const BoxDecoration(shape: BoxShape.circle, color: C.pink),
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color),
     child: Container(
       width: size * .62,
       height: size * .62,
@@ -244,9 +247,19 @@ class _Ball extends StatelessWidget {
 }
 
 class _Num extends StatelessWidget {
-  const _Num(this.n, {required this.marked, required this.line, required this.picked, required this.hot, required this.awake, required this.onTap});
+  const _Num(
+    this.n, {
+    required this.color,
+    required this.marked,
+    required this.line,
+    required this.picked,
+    required this.hot,
+    required this.awake,
+    required this.onTap,
+  });
   final int n;
   final bool marked, line, picked, hot;
+  final Color color;
 
   /// False while someone else is calling: open numbers go quiet.
   final bool awake;
@@ -258,7 +271,7 @@ class _Num extends StatelessWidget {
     if (line) {
       (bg, fg) = (C.sun, C.ink);
     } else if (marked) {
-      (bg, fg) = (C.pink, C.paper);
+      (bg, fg) = (color, C.paper);
     } else {
       (bg, fg) = awake ? (C.paper, C.ink) : (const Color(0x80FFFFFF), const Color(0x8015141B));
     }
