@@ -80,6 +80,12 @@ void main() {
     await shoot(t, '06-stats', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.chart)));
     await shoot(t, '07-settings', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.settings)));
     await shoot(t, '08-about', () => const AboutScreen());
+    await shoot(
+      t,
+      '08-about-dumbo',
+      () => const AboutScreen(),
+      then: (t) => t.scrollUntilVisible(find.text('my Dumbo'), 120, scrollable: find.byType(Scrollable).first),
+    );
     await shoot(t, '08-about-end', () => const AboutScreen(), on: ['phone'], then: (t) => t.drag(find.byType(ListView), const Offset(0, -900)));
     await shoot(
       t,

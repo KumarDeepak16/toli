@@ -80,8 +80,10 @@ class AboutScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    const Rise(index: 2, child: _Dedication()),
+                    const SizedBox(height: 12),
                     Rise(
-                      index: 2,
+                      index: 3,
                       child: Glass(
                         radius: 30,
                         pad: const EdgeInsets.fromLTRB(14, 6, 18, 6),
@@ -176,7 +178,10 @@ class _DedicationState extends State<_Dedication> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Dedicated to', style: T.body(15, color: C.dim)),
-                      Text('my Dumbo', style: T.display(38)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('my Dumbo', style: T.display(38)),
+                      ),
                     ],
                   ),
                 ),
