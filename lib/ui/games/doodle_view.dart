@@ -346,7 +346,7 @@ class _Gallery extends StatelessWidget {
               ? 'Tap another to change your mind'
               : two
               ? m.seats.any((s) => room.player(s)?.isBot ?? false)
-                    ? 'The CPU votes too'
+                    ? 'One tap decides'
                     : 'You both have to agree. Talk it out'
               : 'Not your own, obviously',
         ),

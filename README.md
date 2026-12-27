@@ -37,7 +37,7 @@ Every game has a CPU at three strengths, a turn timer, spoken rules, and best of
 
 ## More than games
 
-- **Chat** with stickers, drawings, photos and files, saved on your phone. **Just chat** opens a room for talking, no game needed
+- **Chat** with stickers, drawings, photos and files, saved on your phone. The **Chat** button on the home screen opens a room just for talking
 - **Live voice** that starts only after the other side says yes
 - **Invites** by link, QR code or an 8 letter code
 - **19 characters** with their own eyes, mouths, colours and headwear

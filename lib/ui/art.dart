@@ -69,9 +69,10 @@ class Gang extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, b) {
       final w = b.maxWidth, h = w * .43;
+      // Shorter than the pictures, so whatever comes below hides where they end.
       return SizedBox(
         width: w,
-        height: h,
+        height: w * .39,
         child: Stack(
           clipBehavior: Clip.none,
           children: [

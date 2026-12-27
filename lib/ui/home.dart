@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
@@ -6,7 +7,6 @@ import 'package:solar_icons/solar_icons.dart';
 import '../core/app.dart';
 import '../core/level.dart';
 import '../games/game.dart';
-import 'game_screen.dart';
 import 'art.dart';
 import 'buddy.dart';
 import 'join.dart';
@@ -84,7 +84,6 @@ class _HomeState extends State<Home> {
                         onChat: () => _host(chat: true),
                         onJoin: () => showJoin(context).then((_) => refresh()),
                         onSolo: _solo,
-                        onStats: () => setState(() => _tab = 1),
                         onMe: () => _go(const ProfileEdit()),
                       ),
                       StatsTab(key: ValueKey('stats${store.history.length}')),
@@ -167,16 +166,14 @@ class _Nav extends StatelessWidget {
 }
 
 class _Play extends StatelessWidget {
-  const _Play({required this.onHost, required this.onChat, required this.onJoin, required this.onSolo, required this.onStats, required this.onMe});
-  final VoidCallback onHost, onChat, onJoin, onStats, onMe;
+  const _Play({required this.onHost, required this.onChat, required this.onJoin, required this.onSolo, required this.onMe});
+  final VoidCallback onHost, onChat, onJoin, onMe;
   final void Function(GameInfo) onSolo;
 
   @override
   Widget build(BuildContext context) {
     final me = store.profile!, last = store.lastRoom;
     final back = last != null && DateTime.now().difference(last.at) < const Duration(minutes: 15);
-    final s = Stats.of(store.history, me.id);
-    final party = games.where((g) => g.max > 2).toList(), duel = games.where((g) => g.max == 2).toList();
     return Fit(
       pad: const EdgeInsets.symmetric(horizontal: 16),
       child: ListView(
@@ -188,17 +185,29 @@ class _Play extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Hey ${me.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.display(27)),
-                    Text('Who are we beating today?', style: T.body(16, color: C.dim)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Hey ${me.name}', maxLines: 1, style: T.display(27)),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('Who are we beating today?', maxLines: 1, style: T.body(16, color: C.dim)),
+                    ),
                   ],
                 ),
               ),
-              Tap(label: 'Change your player', onTap: onMe, child: Buddy(me.look, size: 64)),
+              Pill('Chat', icon: SolarIconsBold.chatRoundLine, color: C.paper, small: true, wide: false, onTap: onChat),
+              const SizedBox(width: 10),
+              Tap(
+                label: 'Change your player. Level ${Level.of(store.score)}, ${Level.title(Level.of(store.score))}',
+                onTap: onMe,
+                child: _Me(me.look, store.score),
+              ),
             ],
           ),
           const SizedBox(height: 14),
           Rise(
-            child: _Hero(onHost: onHost, onChat: onChat, onJoin: onJoin),
+            child: _Hero(onHost: onHost, onJoin: onJoin),
           ),
           if (back) ...[
             const SizedBox(height: 10),
@@ -209,87 +218,124 @@ class _Play extends StatelessWidget {
               onTap: () => joinRoom(Navigator.of(context), last.code, token: last.token),
             ),
           ],
-          const SizedBox(height: 10),
-          Rise(
-            index: 1,
-            child: Tap(
-              onTap: onStats,
-              label: 'Stats. ${s.played} played, ${s.won} won, streak ${s.streak}',
-              child: Glass(
-                radius: 24,
-                pad: const EdgeInsets.fromLTRB(16, 13, 16, 15),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Text('Level ${Level.of(store.score)}', style: T.display(21)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            Level.title(Level.of(store.score)),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: T.body(15, color: C.dim),
-                          ),
-                        ),
-                        Text('${s.won} won', style: T.body(15, weight: 650)),
-                        if (s.streak > 1) ...[
-                          const SizedBox(width: 10),
-                          const Icon(SolarIconsBold.fire, size: 18, color: C.coral),
-                          Text(' ${s.streak}', style: T.body(15, weight: 650)),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 9),
-                    LevelBar(store.score),
-                  ],
-                ),
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 18, 4, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(child: Text('Quick play', style: T.display(22))),
+                Text('You and the CPU', style: T.body(15, color: C.dim)),
+              ],
             ),
           ),
-          _title('Party games', 'Up to 8 players, or you and the CPU'),
-          LayoutBuilder(
-            builder: (_, b) {
-              final n = b.maxWidth > 520 ? 4 : 2, w = (b.maxWidth - (n - 1) * 10) / n;
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
+          // Short names in a row of three, long ones get the wide tiles.
+          for (final (row, wide) in [(games.where((g) => g.name.length < 12).toList(), false), (games.where((g) => g.name.length >= 12).toList(), true)])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(
                 children: [
-                  for (final (i, g) in party.indexed)
-                    Rise(
-                      index: i + 2,
-                      child: SizedBox(
-                        width: w,
-                        child: _Tile(g, onTap: () => onSolo(g)),
+                  for (final (i, g) in row.indexed) ...[
+                    if (i > 0) const SizedBox(width: 9),
+                    Expanded(
+                      child: Rise(
+                        index: i + (wide ? 4 : 1),
+                        child: _Tile(g, wide: wide, onTap: () => onSolo(g)),
                       ),
                     ),
+                  ],
                 ],
-              );
-            },
-          ),
-          _title('Head to head', 'Two players, winner takes it'),
-          for (final g in duel) Rise(index: 6, child: _Tile(g, wide: true, onTap: () => onSolo(g))),
+              ),
+            ),
         ],
       ),
     );
   }
+}
 
-  Widget _title(String a, String b) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 24, 4, 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(a, style: T.display(22)),
-        Text(b, style: T.body(15, color: C.dim)),
-      ],
+/// Your face inside a ring of beads that fill up towards the next level. The
+/// level sits in a small gem below.
+class _Me extends StatelessWidget {
+  const _Me(this.look, this.score);
+  final List<int> look;
+  final int score;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: Level.progress(score)),
+    duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 1100),
+    curve: Ease.out,
+    child: Center(child: Buddy(look, size: 58)),
+    builder: (_, v, child) => SizedBox.square(
+      dimension: 76,
+      child: CustomPaint(painter: _Beads(v), foregroundPainter: _Gem(Level.of(score)), child: child),
     ),
   );
 }
 
+class _Beads extends CustomPainter {
+  _Beads(this.v);
+  final double v;
+  static const n = 21;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final o = s.center(Offset.zero), r = s.width / 2 - 4;
+    // Clockwise from one side of the gem round to the other.
+    const gap = .52;
+    for (var i = 0; i < n; i++) {
+      final at = Offset.fromDirection(pi / 2 + gap + (2 * pi - 2 * gap) * i / (n - 1)), full = (v * n - i).clamp(0.0, 1.0);
+      c.drawCircle(o + at * r, 2.3 + full * 1.0, Paint()..color = Color.lerp(const Color(0x2615141B), C.sun, full)!);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Beads o) => o.v != v;
+}
+
+class _Gem extends CustomPainter {
+  _Gem(this.level);
+  final int level;
+
+  @override
+  void paint(Canvas c, Size s) {
+    c.translate(s.width / 2, s.height - 10);
+    Path shape(List<Offset> p) => Path()..addPolygon(p, true);
+    const l = Offset(-15, -3), tl = Offset(-9, -11), tr = Offset(9, -11), rr = Offset(15, -3), tip = Offset(0, 13);
+    final body = shape(const [l, tl, tr, rr, tip]);
+    c
+      ..drawPath(
+        body,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 5
+          ..color = C.paper,
+      )
+      ..drawPath(body, Paint()..color = C.violet)
+      // Facets: lit on the left and top, darker on the right.
+      ..drawPath(shape(const [l, tl, Offset(-5, -3)]), Paint()..color = const Color(0xFFB79BFF))
+      ..drawPath(shape(const [tl, tr, Offset(5, -3), Offset(-5, -3)]), Paint()..color = const Color(0xFFA584FF))
+      ..drawPath(shape(const [rr, Offset(5, -3), tip]), Paint()..color = const Color(0xFF7147DD));
+    final t = TextPainter(
+      text: TextSpan(
+        text: '$level',
+        style: T.body(level > 99 ? 9 : 12.5, weight: 760, color: C.paper, height: 1),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    t.paint(c, Offset(-t.width / 2, -t.height / 2 - 1.5));
+    t.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_Gem o) => o.level != level;
+}
+
 /// The gang, and the ways into a room.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.onHost, required this.onChat, required this.onJoin});
-  final VoidCallback onHost, onChat, onJoin;
+  const _Hero({required this.onHost, required this.onJoin});
+  final VoidCallback onHost, onJoin;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -297,28 +343,21 @@ class _Hero extends StatelessWidget {
     decoration: BoxDecoration(color: const Color(0xFFFFE3A6), borderRadius: BorderRadius.circular(34)),
     child: Column(
       children: [
-        const SizedBox(height: 20),
-        Text('Get the gang in', style: T.display(34)),
-        const SizedBox(height: 2),
+        const SizedBox(height: 16),
+        Text('Get the gang in', style: T.display(31)),
         Text('Your phone is the server', style: T.body(15, weight: 560)),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         const _Gang(),
         Container(
           padding: const EdgeInsets.fromLTRB(12, 13, 12, 12),
-          color: const Color(0xF2FFFFFF),
-          child: Column(
+          color: C.paper,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  Expanded(child: Pill('Open a room', onTap: onHost)),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Pill('Join', color: C.paper, onTap: onJoin),
-                  ),
-                ],
+              Expanded(child: Pill('Open a room', onTap: onHost)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Pill('Join', color: C.paper, onTap: onJoin),
               ),
-              const SizedBox(height: 10),
-              Pill('Just chat', icon: SolarIconsBold.chatRoundLine, color: const Color(0xFFD8CBFF), onTap: onChat),
             ],
           ),
         ),
@@ -369,44 +408,30 @@ class _Tile extends StatelessWidget {
   final bool wide;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(17, weight: 700, height: 1.15)),
-        const SizedBox(height: 1),
-        Text(
-          g.tagline,
-          maxLines: wide ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-          style: T.body(14, color: C.dim, height: 1.2),
-        ),
-      ],
-    );
-    return Tap(
-      onTap: onTap,
-      label: '${g.name}. ${g.tagline}',
-      child: Glass(
-        radius: 28,
-        glow: C.game(g.kind),
-        pad: const EdgeInsets.fromLTRB(16, 12, 14, 14),
-        child: wide
-            ? Row(
-                children: [
-                  Expanded(child: text),
-                  GameArt(g.kind, size: 96),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(child: GameArt(g.kind, size: 104)),
-                  const SizedBox(height: 8),
-                  text,
-                ],
-              ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Tap(
+    onTap: onTap,
+    label: '${g.name}. ${g.tagline}',
+    child: Glass(
+      radius: 26,
+      glow: C.game(g.kind),
+      pad: wide ? const EdgeInsets.fromLTRB(14, 8, 6, 8) : const EdgeInsets.fromLTRB(6, 10, 6, 11),
+      child: wide
+          ? Row(
+              children: [
+                Expanded(child: Text(g.name, maxLines: 3, style: T.body(16, weight: 700, height: 1.15))),
+                GameArt(g.kind, size: 70),
+              ],
+            )
+          : Column(
+              children: [
+                GameArt(g.kind, size: 76),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(g.name, style: T.body(16, weight: 700, height: 1.15)),
+                ),
+              ],
+            ),
+    ),
+  );
 }

@@ -93,6 +93,26 @@ void main() {
     }
   });
 
+  test('doodle: against a CPU one vote settles it', () {
+    for (final pick in ['me', 'cpu']) {
+      final d = Doodle(['me', 'cpu'], Random(1), secs: 30, humans: 1)..start(0);
+      d.act('me', {'word': 'Cat'}, 1);
+      for (final p in ['me', 'cpu']) {
+        d.act(p, {
+          's': [0, 10, 1, 1, 50, 50],
+        }, 2);
+        d.act(p, {'done': true}, 2);
+      }
+      d.timeout(3);
+      if (d.step != 'vote') d.timeout(4);
+      expect(d.step, 'vote');
+      d.act('cpu', d.bot('cpu', 1)!, 5);
+      expect(d.winners, isNull);
+      d.act('me', {'vote': pick}, 6);
+      expect(d.revote, isFalse);
+      expect(d.winners, [pick]);
+    }
+  });
   test('doodle: word, strokes, voting and one revote', () {
     final d = Doodle(['a', 'b'], Random(1), secs: 30, humans: 2)..start(0);
     expect(d.view('b').containsKey('ideas'), isFalse);

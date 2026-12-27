@@ -23,6 +23,9 @@ class Doodle extends Game {
   final Map<String, String> votes = {};
   final Set<String> done = {};
 
+  /// Seats the CPU voted from.
+  final Set<String> _cpus = {};
+
   /// pick -> draw -> collect (late strokes still in flight) -> vote
   String step = 'pick';
   String? word;
@@ -131,10 +134,17 @@ class Doodle extends Game {
     }
     if (tally.isEmpty) return finish([]);
     final top = tally.values.reduce(max);
-    final best = [
+    var best = [
       for (final o in options)
         if (tally[o] == top) o,
     ];
+    // People outrank CPUs: on a tie the drawings people chose go through. So
+    // against one CPU, your single vote settles it.
+    if (best.length > 1 && _cpus.isNotEmpty) {
+      int people(String o) => votes.entries.where((v) => v.value == o && !_cpus.contains(v.key)).length;
+      final most = best.map(people).reduce(max);
+      best = best.where((o) => people(o) == most).toList();
+    }
     // One more vote between the tied drawings, then they share the round.
     if (best.length > 1 && !revote) {
       revote = true;
@@ -173,6 +183,7 @@ class Doodle extends Game {
         return n < plan.length ? {'s': plan[n]} : {'done': true};
       case 'vote':
         if (votes.containsKey(pid)) return null;
+        _cpus.add(pid);
         // CPUs like effort: more ink, more chance. Never their own when others qualify.
         final others = [
           for (final o in options)
