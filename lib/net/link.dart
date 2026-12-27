@@ -156,12 +156,14 @@ class SecureLink {
       final theirs = await openOnce(sealed, psk, about);
       if (theirs == null || theirs.length != 32) throw const HandshakeException('Wrong room code');
       if (host) raw.send(await sealOnce(myPub, psk, 'toli reply v1 ${hex2(theirs)}'));
-      final shared = await x.sharedSecretKey(keyPair: mine, remotePublicKey: SimplePublicKey(theirs, type: KeyPairType.x25519));
-      final keys = await Hkdf(hmac: Hmac.sha256(), outputLength: 64).deriveKey(
-        secretKey: shared,
-        nonce: psk,
-        info: [...utf8.encode('toli link v1'), ...(host ? theirs : myPub), ...(host ? myPub : theirs)],
+      final shared = await x.sharedSecretKey(
+        keyPair: mine,
+        remotePublicKey: SimplePublicKey(theirs, type: KeyPairType.x25519),
       );
+      final keys = await Hkdf(
+        hmac: Hmac.sha256(),
+        outputLength: 64,
+      ).deriveKey(secretKey: shared, nonce: psk, info: [...utf8.encode('toli link v1'), ...(host ? theirs : myPub), ...(host ? myPub : theirs)]);
       final k = Uint8List.fromList(await keys.extractBytes());
       final guest = k.sublist(0, 32), server = k.sublist(32);
       link = SecureLink._(raw, vault, host ? server : guest, host ? guest : server).._sub = sub;

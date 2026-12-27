@@ -81,20 +81,22 @@ class Relay {
     final about = '${keys.topic}-$channel';
     final plain = gzip.encode(utf8.encode(jsonEncode({...note, 'at': DateTime.now().millisecondsSinceEpoch})));
     final body = utf8.encode(base64Url.encode(await sealOnce(Uint8List.fromList(plain), keys.psk, about)));
-    final sent = await Future.wait(relays.map((server) async {
-      try {
-        final req = await _http.postUrl(Uri.https(server, '/$about'));
-        req.headers
-          ..set('Cache', 'no')
-          ..set('Firebase', 'no');
-        req.add(body);
-        final res = await req.close().timeout(const Duration(seconds: 8));
-        await res.drain<void>();
-        return res.statusCode == 200;
-      } on Exception {
-        return false;
-      }
-    }));
+    final sent = await Future.wait(
+      relays.map((server) async {
+        try {
+          final req = await _http.postUrl(Uri.https(server, '/$about'));
+          req.headers
+            ..set('Cache', 'no')
+            ..set('Firebase', 'no');
+          req.add(body);
+          final res = await req.close().timeout(const Duration(seconds: 8));
+          await res.drain<void>();
+          return res.statusCode == 200;
+        } on Exception {
+          return false;
+        }
+      }),
+    );
     return sent.contains(true);
   }
 

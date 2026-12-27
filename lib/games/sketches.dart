@@ -11,11 +11,7 @@ const words = [
 
 /// Words a CPU knows how to draw, with the strokes for each.
 final Map<String, List<List<int>> Function()> sketches = {
-  'Sun': () => [
-    _oval(2, 40, 500, 500, 170, 170),
-    for (var i = 0; i < 10; i++) _ray(2, 26, 500, 500, 230, 340, i * pi / 5),
-    ..._face(500, 500, 1),
-  ],
+  'Sun': () => [_oval(2, 40, 500, 500, 170, 170), for (var i = 0; i < 10; i++) _ray(2, 26, 500, 500, 230, 340, i * pi / 5), ..._face(500, 500, 1)],
   'House': () => [
     _poly(0, 18, [250, 480, 250, 820, 750, 820, 750, 480]),
     _poly(1, 26, [190, 490, 500, 220, 810, 490, 190, 490]),
@@ -33,7 +29,10 @@ final Map<String, List<List<int>> Function()> sketches = {
     _poly(0, 18, [310, 420, 300, 230, 430, 350]),
     _poly(0, 18, [690, 420, 700, 230, 570, 350]),
     ..._face(500, 540, 1.2),
-    for (final d in [-20, 20]) ...[_poly(0, 8, [330, 570 + d, 180, 560 + d * 2]), _poly(0, 8, [670, 570 + d, 820, 560 + d * 2])],
+    for (final d in [-20, 20]) ...[
+      _poly(0, 8, [330, 570 + d, 180, 560 + d * 2]),
+      _poly(0, 8, [670, 570 + d, 820, 560 + d * 2]),
+    ],
   ],
   'Fish': () => [
     _oval(4, 24, 450, 500, 240, 150),
@@ -128,9 +127,9 @@ List<List<int>> sketchOf(String word, Random rng, int level) {
   return [
     for (final s in base)
       [
-        s[0], s[1],
-        for (var i = 2; i < s.length; i++)
-          (s[i] + (i.isEven ? dx : dy) + (s.length > 6 ? rng.nextInt(wobble + 1) - wobble ~/ 2 : 0)).clamp(0, 1000),
+        s[0],
+        s[1],
+        for (var i = 2; i < s.length; i++) (s[i] + (i.isEven ? dx : dy) + (s.length > 6 ? rng.nextInt(wobble + 1) - wobble ~/ 2 : 0)).clamp(0, 1000),
       ],
   ];
 }
@@ -155,21 +154,26 @@ List<List<int>> _face(int x, int y, double k) => [
 List<int> _arc(int c, int w, int x, int y, int rx, int ry, double from, double to) {
   final n = max(8, (max(rx, ry) * (to - from).abs() / 30).round());
   return [
-    c, w,
-    for (var i = 0; i <= n; i++) ...[
-      (x + rx * cos(from + (to - from) * i / n)).round(),
-      (y + ry * sin(from + (to - from) * i / n)).round(),
-    ],
+    c,
+    w,
+    for (var i = 0; i <= n; i++) ...[(x + rx * cos(from + (to - from) * i / n)).round(), (y + ry * sin(from + (to - from) * i / n)).round()],
   ];
 }
 
 List<int> _oval(int c, int w, int x, int y, int rx, int ry) => _arc(c, w, x, y, rx, ry, 0, 2 * pi + .1);
 
-List<int> _ray(int c, int w, int x, int y, int r1, int r2, double a) =>
-    [c, w, (x + r1 * cos(a)).round(), (y + r1 * sin(a)).round(), (x + r2 * cos(a)).round(), (y + r2 * sin(a)).round()];
+List<int> _ray(int c, int w, int x, int y, int r1, int r2, double a) => [
+  c,
+  w,
+  (x + r1 * cos(a)).round(),
+  (y + r1 * sin(a)).round(),
+  (x + r2 * cos(a)).round(),
+  (y + r2 * sin(a)).round(),
+];
 
 List<int> _wave(int c, int w, int x0, int y0, int x1, int y1, int amp) => [
-  c, w,
+  c,
+  w,
   for (var i = 0; i <= 24; i++) ...[
     (x0 + (x1 - x0) * i / 24 + ((y1 - y0).abs() > (x1 - x0).abs() ? amp * sin(i * .8) : 0)).round(),
     (y0 + (y1 - y0) * i / 24 + ((y1 - y0).abs() > (x1 - x0).abs() ? 0 : amp * sin(i * .8))).round(),
@@ -178,10 +182,10 @@ List<int> _wave(int c, int w, int x0, int y0, int x1, int y1, int amp) => [
 
 /// Straight segments, split so the hand-drawn wobble shows.
 List<int> _poly(int c, int w, List<int> p) => [
-  c, w, p[0], p[1],
+  c,
+  w,
+  p[0],
+  p[1],
   for (var i = 2; i < p.length; i += 2)
-    for (var k = 1; k <= 5; k++) ...[
-      p[i - 2] + (p[i] - p[i - 2]) * k ~/ 5,
-      p[i - 1] + (p[i + 1] - p[i - 1]) * k ~/ 5,
-    ],
+    for (var k = 1; k <= 5; k++) ...[p[i - 2] + (p[i] - p[i - 2]) * k ~/ 5, p[i - 1] + (p[i + 1] - p[i - 1]) * k ~/ 5],
 ];

@@ -47,7 +47,10 @@ class TicTacToe extends Game {
     return null;
   }
 
-  List<int> get _free => [for (var i = 0; i < 9; i++) if (board[i] < 0) i];
+  List<int> get _free => [
+    for (var i = 0; i < 9; i++)
+      if (board[i] < 0) i,
+  ];
 
   @override
   void timeout(int now) => act(seats[turn], {'i': _free[rng.nextInt(_free.length)]}, now);
@@ -59,7 +62,10 @@ class TicTacToe extends Game {
     if (rng.nextDouble() > const [.4, .8, 1.0][level]) return {'i': free[rng.nextInt(free.length)]};
     final scores = {for (final i in free) i: _score(i, turn, turn, 0)};
     final best = scores.values.reduce(max);
-    final top = [for (final e in scores.entries) if (e.value == best) e.key];
+    final top = [
+      for (final e in scores.entries)
+        if (e.value == best) e.key,
+    ];
     return {'i': top[rng.nextInt(top.length)]};
   }
 

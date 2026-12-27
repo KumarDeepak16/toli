@@ -5,3 +5,6 @@ analyzer:
     - build/**
     - android/**
     - windows/**
+
+formatter:
+  page_width: 160

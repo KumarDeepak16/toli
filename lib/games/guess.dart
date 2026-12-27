@@ -17,14 +17,7 @@ class Guess extends Game {
   void start(int now) => timer(now, turnMs);
 
   @override
-  Json view(String pid) => {
-    'low': low,
-    'high': high,
-    'max': max,
-    'turn': seats[turn],
-    'tries': tries,
-    if (winners != null) 'secret': secret,
-  };
+  Json view(String pid) => {'low': low, 'high': high, 'max': max, 'turn': seats[turn], 'tries': tries, if (winners != null) 'secret': secret};
 
   @override
   String? act(String pid, Json a, int now) {

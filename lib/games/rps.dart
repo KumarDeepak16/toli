@@ -62,8 +62,7 @@ class Rps extends Game {
   }
 
   @override
-  Json? bot(String pid, int level) =>
-      show || !alive.contains(pid) || hands.containsKey(pid) ? null : {'h': rng.nextInt(3)};
+  Json? bot(String pid, int level) => show || !alive.contains(pid) || hands.containsKey(pid) ? null : {'h': rng.nextInt(3)};
 
   @override
   void remove(String pid, int now) {

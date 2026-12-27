@@ -10,7 +10,9 @@ import 'relay.dart';
 // STUN only tells a phone its own public address. No TURN: data never takes a detour through a server.
 const _config = {
   'iceServers': [
-    {'urls': ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478']},
+    {
+      'urls': ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'],
+    },
   ],
   'sdpSemantics': 'unified-plan',
 };

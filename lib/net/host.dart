@@ -144,7 +144,10 @@ class HostRoom extends Room {
         if (!peer.allow(5)) return peer.link.send({'t': 'err', 'text': 'Slow down a little'});
         if (chat.has(msg.id)) {
           // Sent again after a reconnect: just confirm it.
-          return peer.link.send({'t': 'chat', 'items': [chat.items.firstWhere((x) => x.id == msg.id).toJson()]});
+          return peer.link.send({
+            't': 'chat',
+            'items': [chat.items.firstWhere((x) => x.id == msg.id).toJson()],
+          });
         }
         _accept(msg);
         if (msg.file case final f? when f.size <= autoFetch) files.fetch(peer.link, f);
@@ -190,7 +193,10 @@ class HostRoom extends Room {
     peer.link.send({'t': 'welcome', 'token': _tokens[p.id] ??= randomId(), 'host': me.id, 'code': code});
     _sendPlayers();
     final from = intOf(m['seq']) ?? 0;
-    final missed = [for (final c in chat.items) if (c.seq > from) c];
+    final missed = [
+      for (final c in chat.items)
+        if (c.seq > from) c,
+    ];
     _sendChat(peer, missed.length > 300 ? missed.sublist(missed.length - 300) : missed);
     // Someone who dropped while drawing gets their own canvas back.
     if (_match case final m? when m.phase == Phase.play) {
@@ -229,7 +235,10 @@ class HostRoom extends Room {
     final p = players.value.where((x) => x.id == id).firstOrNull;
     if (p == null) return;
     _holds.remove(id)?.cancel();
-    _setPlayers([for (final x in players.value) if (x.id != id) x]);
+    _setPlayers([
+      for (final x in players.value)
+        if (x.id != id) x,
+    ]);
     if (!quiet) _notify('leave', '${p.name} left');
     _sendPlayers();
     if (_match case final m?) {
@@ -255,7 +264,10 @@ class HostRoom extends Room {
     return null;
   }
 
-  void _sendPlayers() => _all({'t': 'room', 'players': [for (final p in players.value) p.toJson()]});
+  void _sendPlayers() => _all({
+    't': 'room',
+    'players': [for (final p in players.value) p.toJson()],
+  });
 
   void _all(Json m) {
     for (final p in _peers) {
@@ -289,7 +301,10 @@ class HostRoom extends Room {
     p.link.send({
       't': 'chat',
       'items': [for (final m in items) m.toJson()],
-      'have': [for (final m in items) if (m.file case final f? when files.has(f.id)) f.id],
+      'have': [
+        for (final m in items)
+          if (m.file case final f? when files.has(f.id)) f.id,
+      ],
     });
   }
 
@@ -311,7 +326,10 @@ class HostRoom extends Room {
     }
     final err = Match.validate(kind, bestOf, opts, seats.length);
     if (err != null) return err;
-    final bots = {for (final p in players.value) if (seats.contains(p.id)) p.id: ?p.level};
+    final bots = {
+      for (final p in players.value)
+        if (seats.contains(p.id)) p.id: ?p.level,
+    };
     _match = Match(id: randomId(8), kind: kind, bestOf: bestOf, opts: opts, seats: seats, bots: bots)..begin(_now);
     _push();
     return null;
@@ -320,7 +338,10 @@ class HostRoom extends Room {
   void rematch() {
     final m = _match;
     if (m == null) return;
-    final seats = [for (final s in m.all) if (players.value.any((p) => p.id == s && p.online)) s];
+    final seats = [
+      for (final s in m.all)
+        if (players.value.any((p) => p.id == s && p.online)) s,
+    ];
     final err = start(m.kind, m.bestOf, m.opts, seats);
     if (err != null) _notify('error', err);
   }

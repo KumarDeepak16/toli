@@ -1,0 +1,663 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:solar_icons/solar_icons.dart';
+
+import '../core/app.dart';
+import 'theme.dart';
+
+/// Anything that can be pressed: shrinks a little at once, clicks, buzzes.
+class Tap extends StatefulWidget {
+  const Tap({super.key, required this.child, this.onTap, this.onLong, this.sound = 'tap', this.label, this.scale = .96});
+  final Widget child;
+  final VoidCallback? onTap, onLong;
+  final String? sound, label;
+  final double scale;
+  @override
+  State<Tap> createState() => _TapState();
+}
+
+class _TapState extends State<Tap> {
+  bool _down = false;
+  void _set(bool v) {
+    if (mounted && _down != v) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.onTap != null || widget.onLong != null;
+    return Semantics(
+      button: true,
+      enabled: on,
+      label: widget.label,
+      excludeSemantics: widget.label != null,
+      onTap: widget.onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTapDown: on ? (_) => _set(true) : null,
+        onTapCancel: () => _set(false),
+        onTapUp: (_) => _set(false),
+        onLongPress: widget.onLong,
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                if (widget.sound != null) Sound.play(widget.sound!, .5);
+                Buzz.light();
+                widget.onTap!();
+              },
+        child: AnimatedScale(
+          scale: _down ? widget.scale : 1,
+          duration: _down ? const Duration(milliseconds: 90) : Ease.fast,
+          curve: Ease.out,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// The one button shape. Ink by default, any pigment on request.
+class Pill extends StatelessWidget {
+  const Pill(this.label, {super.key, this.icon, this.onTap, this.color = C.ink, this.busy = false, this.small = false, this.wide = true});
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onTap;
+  final Color color;
+  final bool busy, small, wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final off = onTap == null && !busy;
+    final fg = color.computeLuminance() > .45 ? C.ink : C.paper;
+    return Tap(
+      onTap: busy ? null : onTap,
+      label: label,
+      child: AnimatedOpacity(
+        duration: Ease.fast,
+        opacity: off ? .35 : 1,
+        child: Container(
+          height: small ? 44 : 60,
+          width: wide ? double.infinity : null,
+          padding: EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(40),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color.lerp(color, C.paper, color == C.paper ? 0 : .13)!, color],
+            ),
+            boxShadow: color == C.paper || off ? null : [BoxShadow(color: color.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 8))],
+          ),
+          child: Row(
+            mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (busy)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.6, color: fg)),
+                )
+              else if (icon != null)
+                Padding(
+                  padding: EdgeInsets.only(right: small ? 8 : 10),
+                  child: Icon(icon, size: small ? 18 : 22, color: fg),
+                ),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label, maxLines: 1, style: T.body(small ? 15 : 18, color: fg, weight: 700, height: 1.1)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Round icon button, 48 across so it is easy to hit.
+class Dot extends StatelessWidget {
+  const Dot(this.icon, this.label, {super.key, this.onTap, this.bg = C.mist, this.fg = C.ink, this.badge = 0, this.size = 48});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color bg, fg;
+  final int badge;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    onTap: onTap,
+    label: badge > 0 ? '$label, $badge new' : label,
+    scale: .92,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(icon, size: size * .46, color: fg),
+        ),
+        Positioned(
+          right: -2,
+          top: -2,
+          child: AnimatedScale(
+            scale: badge > 0 ? 1 : 0,
+            duration: Ease.base,
+            curve: Ease.pop,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 20),
+              height: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 5),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: C.mirch,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: C.paper, width: 2),
+              ),
+              child: Text(badge > 99 ? '99' : '$badge', style: T.body(11, color: C.paper, weight: 800, height: 1)),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// A row of choices where the ink marker slides to the picked one.
+class Choice extends StatelessWidget {
+  const Choice(this.labels, this.picked, this.onPick, {super.key});
+  final List<String> labels;
+  final int picked;
+  final ValueChanged<int> onPick;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 52,
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(color: C.mist, borderRadius: BorderRadius.circular(26)),
+    child: Stack(
+      children: [
+        AnimatedAlign(
+          alignment: Alignment(labels.length == 1 ? 0 : -1 + 2 * picked / (labels.length - 1), 0),
+          duration: Ease.base,
+          curve: Ease.out,
+          child: FractionallySizedBox(
+            widthFactor: 1 / labels.length,
+            child: Container(
+              decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(22)),
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            for (final (i, l) in labels.indexed)
+              Expanded(
+                child: Semantics(
+                  selected: i == picked,
+                  child: Tap(
+                    onTap: () => onPick(i),
+                    child: SizedBox.expand(
+                      child: Center(
+                        child: AnimatedDefaultTextStyle(
+                          duration: Ease.fast,
+                          style: T.body(15, color: i == picked ? C.paper : C.ink, weight: 650, height: 1.1),
+                          child: Text(l, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class Toggle extends StatelessWidget {
+  const Toggle(this.on, this.onChange, {super.key, required this.label});
+  final bool on;
+  final ValueChanged<bool> onChange;
+  final String label;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    toggled: on,
+    child: Tap(
+      onTap: () => onChange(!on),
+      label: label,
+      child: AnimatedContainer(
+        duration: Ease.base,
+        curve: Ease.out,
+        width: 58,
+        height: 34,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: on ? C.tota : C.line, borderRadius: BorderRadius.circular(17)),
+        child: AnimatedAlign(
+          duration: Ease.base,
+          curve: Ease.out,
+          alignment: on ? Alignment.centerRight : Alignment.centerLeft,
+          child: Container(
+            width: 26,
+            height: 26,
+            decoration: const BoxDecoration(
+              color: C.paper,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1))],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Bottom sheet with a grabber. Content decides its own height.
+Future<R?> sheet<R>(BuildContext context, Widget Function(BuildContext) build, {Color color = C.paper}) => showModalBottomSheet<R>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.transparent,
+  barrierColor: const Color(0x73101014),
+  sheetAnimationStyle: const AnimationStyle(duration: Duration(milliseconds: 340), reverseDuration: Duration(milliseconds: 200), curve: Cubic(.32, .72, 0, 1)),
+  builder: (c) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
+    child: Container(
+      constraints: const BoxConstraints(maxWidth: 560),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 5,
+              margin: const EdgeInsets.only(top: 10, bottom: 6),
+              decoration: BoxDecoration(color: C.line, borderRadius: BorderRadius.circular(3)),
+            ),
+            Flexible(
+              child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 14, 24, 20), child: build(c)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+/// Asks before something that cannot be undone. True only on a clear yes.
+Future<bool> confirm(BuildContext context, String title, String text, String yes, {Color color = C.mirch}) async =>
+    await sheet<bool>(
+      context,
+      (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: T.display(28)),
+          const SizedBox(height: 8),
+          Text(text, style: T.body(17, color: C.dim)),
+          const SizedBox(height: 24),
+          Pill(yes, color: color, onTap: () => Navigator.pop(c, true)),
+          const SizedBox(height: 10),
+          Pill('Stay', color: C.mist, onTap: () => Navigator.pop(c, false)),
+        ],
+      ),
+    ) ??
+    false;
+
+final toastKey = GlobalKey<ToasterState>();
+void toast(String text, {IconData icon = SolarIconsBold.infoCircle, Color color = C.ink, VoidCallback? onTap}) =>
+    toastKey.currentState?.show(text, icon, color, onTap);
+
+/// One message at a time, dropping in from the top. A new one replaces the old in place.
+class Toaster extends StatefulWidget {
+  const Toaster({super.key, required this.child});
+  final Widget child;
+  @override
+  State<Toaster> createState() => ToasterState();
+}
+
+class ToasterState extends State<Toaster> {
+  String _text = '';
+  IconData _icon = SolarIconsBold.infoCircle;
+  Color _color = C.ink;
+  VoidCallback? _onTap;
+  bool _up = false;
+  Timer? _hide;
+
+  void show(String text, IconData icon, Color color, VoidCallback? onTap) {
+    _hide?.cancel();
+    setState(() {
+      _text = text;
+      _icon = icon;
+      _color = color;
+      _onTap = onTap;
+      _up = true;
+    });
+    _hide = Timer(Duration(milliseconds: 1900 + text.length * 32), close);
+  }
+
+  void close() {
+    if (mounted) setState(() => _up = false);
+  }
+
+  @override
+  void dispose() {
+    _hide?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = _color.computeLuminance() > .45 ? C.ink : C.paper;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned(
+          top: MediaQuery.paddingOf(context).top + 8,
+          left: 16,
+          right: 16,
+          child: IgnorePointer(
+            ignoring: !_up,
+            child: AnimatedSlide(
+              offset: Offset(0, _up ? 0 : -1.6),
+              duration: _up ? const Duration(milliseconds: 380) : Ease.base,
+              curve: Ease.out,
+              child: AnimatedOpacity(
+                opacity: _up ? 1 : 0,
+                duration: Ease.base,
+                child: Center(
+                  child: GestureDetector(
+                    onVerticalDragEnd: (d) => (d.primaryVelocity ?? 0) < 0 ? close() : null,
+                    onTap: () {
+                      close();
+                      _onTap?.call();
+                    },
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 13, 20, 13),
+                        decoration: BoxDecoration(
+                          color: _color,
+                          borderRadius: BorderRadius.circular(26),
+                          boxShadow: const [BoxShadow(color: Color(0x33101014), blurRadius: 24, offset: Offset(0, 10))],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(_icon, size: 20, color: fg),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                _text,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: T.body(16, color: fg, weight: 600, height: 1.2),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Slides and fades in once, a little later for each [index].
+class Rise extends StatefulWidget {
+  const Rise({super.key, required this.child, this.index = 0});
+  final Widget child;
+  final int index;
+  @override
+  State<Rise> createState() => _RiseState();
+}
+
+class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
+  late final _wait = min(widget.index, 8) * 45;
+  late final _c = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 380 + _wait),
+  )..forward();
+  late final _t = CurvedAnimation(
+    parent: _c,
+    curve: Interval(_wait / (380 + _wait), 1, curve: Ease.out),
+  );
+  @override
+  void dispose() {
+    _t.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _t,
+    child: Calm.on.value
+        ? widget.child
+        : SlideTransition(
+            position: Tween(begin: const Offset(0, .12), end: Offset.zero).animate(_t),
+            child: widget.child,
+          ),
+  );
+}
+
+class _Bit {
+  _Bit(Random r)
+    : x = r.nextDouble(),
+      dx = (r.nextDouble() - .5) * .7,
+      up = .55 + r.nextDouble() * .6,
+      spin = (r.nextDouble() - .5) * 16,
+      size = 6 + r.nextDouble() * 9,
+      shape = r.nextInt(3),
+      color = C.looks[r.nextInt(7)];
+  final double x, dx, up, spin, size;
+  final int shape;
+  final Color color;
+}
+
+/// One burst, then it is gone. Skipped with calm motion.
+class Confetti extends StatefulWidget {
+  const Confetti({super.key});
+  @override
+  State<Confetti> createState() => _ConfettiState();
+}
+
+class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  final _bits = [for (var i = 0; i < 54; i++) _Bit(Random())];
+  @override
+  void initState() {
+    super.initState();
+    if (!Calm.on.value) _c.forward();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: RepaintBoundary(
+      child: CustomPaint(size: Size.infinite, painter: _ConfettiPainter(_c, _bits)),
+    ),
+  );
+}
+
+class _ConfettiPainter extends CustomPainter {
+  _ConfettiPainter(this.t, this.bits) : super(repaint: t);
+  final Animation<double> t;
+  final List<_Bit> bits;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t.value == 0 || t.value == 1) return;
+    final s = t.value * 2.4;
+    final p = Paint();
+    for (final b in bits) {
+      final y = 1.02 - b.up * s * 1.15 + .62 * s * s;
+      if (y > 1.1) continue;
+      p.color = b.color.withValues(alpha: ((1 - t.value) * 4).clamp(0, 1));
+      canvas
+        ..save()
+        ..translate((b.x + b.dx * s * .5) * size.width, y * size.height)
+        ..rotate(b.spin * s * .5);
+      switch (b.shape) {
+        case 0:
+          canvas.drawCircle(Offset.zero, b.size / 2, p);
+        case 1:
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: b.size * 1.5, height: b.size * .6), const Radius.circular(3)),
+            p,
+          );
+        default:
+          canvas.drawArc(Rect.fromCircle(center: Offset.zero, radius: b.size * .6), 0, pi, true, p);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ConfettiPainter old) => false;
+}
+
+/// Time left as a shrinking ring with seconds inside. Ticks for the last five.
+class Countdown extends StatefulWidget {
+  const Countdown({
+    super.key,
+    required this.endsAt,
+    required this.span,
+    this.size = 48,
+    this.color = C.ink,
+    this.track = const Color(0x22000000),
+    this.loud = true,
+  });
+  final DateTime endsAt;
+  final Duration span;
+  final double size;
+  final Color color, track;
+  final bool loud;
+  @override
+  State<Countdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends State<Countdown> {
+  Timer? _t;
+  int _secs = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick();
+  }
+
+  @override
+  void didUpdateWidget(Countdown old) {
+    super.didUpdateWidget(old);
+    if (old.endsAt != widget.endsAt) _tick();
+  }
+
+  void _tick() {
+    _t?.cancel();
+    final ms = widget.endsAt.difference(DateTime.now()).inMilliseconds;
+    final s = max(0, (ms / 1000).ceil());
+    if (s != _secs) {
+      if (widget.loud && _secs > 0 && s <= 5 && s > 0) {
+        Sound.play('tick', .7);
+        Buzz.light();
+      }
+      setState(() => _secs = s);
+    }
+    if (ms > 0) _t = Timer(Duration(milliseconds: ms % 1000 + 5), _tick);
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final part = widget.span.inMilliseconds == 0 ? 0.0 : _secs * 1000 / widget.span.inMilliseconds;
+    final hot = _secs <= 5;
+    return Semantics(
+      label: '$_secs seconds left',
+      excludeSemantics: true,
+      child: AnimatedScale(
+        scale: hot && _secs.isOdd ? 1.08 : 1,
+        duration: Ease.base,
+        curve: Ease.out,
+        child: SizedBox.square(
+          dimension: widget.size,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: part.clamp(0, 1)),
+            duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 950),
+            builder: (_, v, child) => CustomPaint(painter: _Ring(v, hot ? C.mirch : widget.color, widget.track), child: child),
+            child: Center(
+              child: Text('$_secs', style: T.count(widget.size * .36, color: hot ? C.mirch : widget.color)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Ring extends CustomPainter {
+  _Ring(this.v, this.color, this.track);
+  final double v;
+  final Color color, track;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width * .09, r = Rect.fromLTWH(0, 0, size.width, size.height).deflate(w / 2);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawArc(r, 0, 2 * pi, false, p..color = track)
+      ..drawArc(r, -pi / 2, -2 * pi * v, false, p..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Ring o) => o.v != v || o.color != color;
+}
+
+/// Lets a small phone scroll while a big one stays centred.
+class Fit extends StatelessWidget {
+  const Fit({super.key, required this.child, this.pad = const EdgeInsets.symmetric(horizontal: 24)});
+  final Widget child;
+  final EdgeInsets pad;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: Padding(padding: pad, child: child),
+    ),
+  );
+}
+
+const darkBars = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  systemNavigationBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  systemNavigationBarIconBrightness: Brightness.dark,
+  systemNavigationBarContrastEnforced: false,
+);

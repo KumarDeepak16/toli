@@ -115,7 +115,10 @@ class Doodle extends Game {
 
   void _vote(int now) {
     step = 'vote';
-    options = [for (final s in seats) if (art[s]!.isNotEmpty) s]..shuffle(rng);
+    options = [
+      for (final s in seats)
+        if (art[s]!.isNotEmpty) s,
+    ]..shuffle(rng);
     if (options.length < 2) return finish(options);
     timer(now, voteMs);
   }
@@ -127,7 +130,10 @@ class Doodle extends Game {
     }
     if (tally.isEmpty) return finish([]);
     final top = tally.values.reduce(max);
-    final best = [for (final o in options) if (tally[o] == top) o];
+    final best = [
+      for (final o in options)
+        if (tally[o] == top) o,
+    ];
     // One more vote between the tied drawings, then they share the round.
     if (best.length > 1 && !revote) {
       revote = true;
@@ -167,7 +173,10 @@ class Doodle extends Game {
       case 'vote':
         if (votes.containsKey(pid)) return null;
         // CPUs like effort: more ink, more chance. Never their own when others qualify.
-        final others = [for (final o in options) if (o != pid) o];
+        final others = [
+          for (final o in options)
+            if (o != pid) o,
+        ];
         if (others.isEmpty) return {'vote': options.first};
         double ink(String p) => sqrt(art[p]!.fold(0, (n, s) => n + s.length)) + 1;
         var r = rng.nextDouble() * others.fold(0.0, (n, o) => n + ink(o));

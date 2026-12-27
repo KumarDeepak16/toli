@@ -81,18 +81,11 @@ enum Phase { intro, play, roundEnd, matchEnd }
 /// Best-of-N around a [Game]: rounds, scores, CPU moves and timers.
 /// Time is always passed in, so tests can run a whole match instantly.
 class Match {
-  Match({
-    required this.id,
-    required this.kind,
-    required this.bestOf,
-    required this.opts,
-    required List<String> seats,
-    required this.bots,
-    Random? rng,
-  }) : seats = [...seats],
-       all = [...seats],
-       rng = rng ?? Random.secure(),
-       wins = {for (final s in seats) s: 0};
+  Match({required this.id, required this.kind, required this.bestOf, required this.opts, required List<String> seats, required this.bots, Random? rng})
+    : seats = [...seats],
+      all = [...seats],
+      rng = rng ?? Random.secure(),
+      wins = {for (final s in seats) s: 0};
 
   static const introMs = 2000, roundEndMs = 5000;
 
@@ -147,7 +140,10 @@ class Match {
 
   /// The next moment [wake] has something to do.
   int? get wakeAt {
-    final t = [?_phaseEnds, if (phase == Phase.play) ...[?game.deadline, ..._botAt.values]];
+    final t = [
+      ?_phaseEnds,
+      if (phase == Phase.play) ...[?game.deadline, ..._botAt.values],
+    ];
     return t.isEmpty ? null : t.reduce(min);
   }
 
@@ -197,7 +193,10 @@ class Match {
       wins[p] = (wins[p] ?? 0) + 1;
     }
     final top = seats.map((s) => wins[s]!).reduce(max);
-    final leaders = [for (final s in seats) if (wins[s] == top) s];
+    final leaders = [
+      for (final s in seats)
+        if (wins[s] == top) s,
+    ];
     // Majority ends it early. A tie after the last round gets two deciders at most.
     final done = leaders.length == 1 ? (top > bestOf ~/ 2 || round >= bestOf) : round >= bestOf + (bestOf == 1 ? 0 : 2);
     if (done) {

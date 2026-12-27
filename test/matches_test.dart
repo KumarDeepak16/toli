@@ -21,12 +21,30 @@ Match run(Match m, {void Function(Match, int)? each}) {
 void main() {
   test('every game finishes: CPUs, idle people, mixes, all lengths', () {
     for (final g in games) {
-      for (final n in [2, if (g.max > 2) ...[3, 8]]) {
+      for (final n in [
+        2,
+        if (g.max > 2) ...[3, 8],
+      ]) {
         for (final best in [1, 3, 5, 7]) {
           for (var bots = 0; bots <= n; bots++) {
-            for (final o in g.options.isEmpty ? [<String, dynamic>{}] : [for (final v in g.options.values.first.$2) {g.options.keys.first: v}]) {
+            for (final o
+                in g.options.isEmpty
+                    ? [<String, dynamic>{}]
+                    : [
+                        for (final v in g.options.values.first.$2) {g.options.keys.first: v},
+                      ]) {
               final seats = [for (var i = 0; i < n; i++) 'p$i'];
-              final m = run(Match(id: 'x', kind: g.kind, bestOf: best, opts: o, seats: seats, bots: {for (var i = 0; i < bots; i++) 'p$i': i % 3}, rng: Random(n * best + bots)));
+              final m = run(
+                Match(
+                  id: 'x',
+                  kind: g.kind,
+                  bestOf: best,
+                  opts: o,
+                  seats: seats,
+                  bots: {for (var i = 0; i < bots; i++) 'p$i': i % 3},
+                  rng: Random(n * best + bots),
+                ),
+              );
               expect(m.round, lessThanOrEqualTo(best + 2));
               expect(m.matchWinners.every(seats.contains), isTrue);
             }
@@ -41,9 +59,12 @@ void main() {
       for (var seed = 0; seed < 60; seed++) {
         final r = Random(seed);
         final m = Match(id: 'x', kind: g.kind, bestOf: 3, opts: {}, seats: ['a', 'b', 'c', 'd'], bots: {'b': 1, 'd': 2}, rng: r);
-        run(m, each: (m, now) {
-          if (m.phase != Phase.matchEnd && r.nextInt(12) == 0) m.remove(m.seats[r.nextInt(m.seats.length)], now);
-        });
+        run(
+          m,
+          each: (m, now) {
+            if (m.phase != Phase.matchEnd && r.nextInt(12) == 0) m.remove(m.seats[r.nextInt(m.seats.length)], now);
+          },
+        );
       }
     }
   });

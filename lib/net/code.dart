@@ -37,8 +37,12 @@ class RoomKeys {
   final Uint8List psk;
 
   static Future<RoomKeys> derive(String code) => Isolate.run(() async {
-    final key = await DartArgon2id(memory: 19456, iterations: 2, parallelism: 1, hashLength: 64)
-        .deriveKeyFromPassword(password: code, nonce: 'toli room key v1'.codeUnits);
+    final key = await DartArgon2id(
+      memory: 19456,
+      iterations: 2,
+      parallelism: 1,
+      hashLength: 64,
+    ).deriveKeyFromPassword(password: code, nonce: 'toli room key v1'.codeUnits);
     final b = Uint8List.fromList(await key.extractBytes());
     return RoomKeys(hex(b.sublist(0, 16)), hex(b.sublist(16, 32)), b.sublist(32));
   });

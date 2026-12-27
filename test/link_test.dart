@@ -39,7 +39,14 @@ void main() {
   setUpAll(() async => [keys, wrong] = await Future.wait([RoomKeys.derive('K7M29QXA'), RoomKeys.derive('K7M29QXB')]));
 
   test('codes: links, spaces, pasted messages, bad input', () {
-    for (final ok in ['K7M29QXA', 'k7m2 9qxa', ' K7M2-9QXA ', 'https://toli.1619.in/#K7M29QXA', 'toli://join/K7M29QXA', 'Come play! https://toli.1619.in/#K7M29QXA now']) {
+    for (final ok in [
+      'K7M29QXA',
+      'k7m2 9qxa',
+      ' K7M2-9QXA ',
+      'https://toli.1619.in/#K7M29QXA',
+      'toli://join/K7M29QXA',
+      'Come play! https://toli.1619.in/#K7M29QXA now',
+    ]) {
       expect(parseCode(ok), 'K7M29QXA', reason: ok);
     }
     for (final bad in ['', 'K7M2', 'K7M29QX0', 'hello friends', 'https://evil.example/#K7M29QXA']) {
@@ -116,7 +123,19 @@ void main() {
     expect(FileMeta.parse({'id': '../../etc', 'name': 'a', 'size': 1, 'mime': 'x'}), isNull);
     expect(FileMeta.parse({'id': id, 'name': 'a', 'size': -1, 'mime': 'x'}), isNull);
     expect(FileMeta.parse({'id': id, 'name': '../../a/b.txt', 'size': 1, 'mime': 'x'})!.name, isNot(contains('/')));
-    for (final (k, b) in [('text', ''), ('text', 'x' * 2001), ('sticker', 99), ('doodle', <int>[]), ('doodle', [[1]]), ('nope', 'x')]) {
+    for (final (k, b) in [
+      ('text', ''),
+      ('text', 'x' * 2001),
+      ('sticker', 99),
+      ('doodle', <int>[]),
+      (
+        'doodle',
+        [
+          [1],
+        ],
+      ),
+      ('nope', 'x'),
+    ]) {
       expect(ChatMsg.parse({'id': id, 'from': 'a', 'k': k, 'b': b}), isNull, reason: '$k');
     }
   });

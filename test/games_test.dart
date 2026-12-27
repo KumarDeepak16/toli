@@ -100,12 +100,26 @@ void main() {
     expect(d.act('a', {'word': 'x' * 31}, 0), isNotNull);
     expect(d.act('a', {'word': ' big   cat '}, 0), isNull);
     expect(d.word, 'big cat');
-    for (final bad in [null, [1, 2], [99, 10, 1, 1], [1, 10, 1, 1, 1], [1, 10, 'x', 1], List.filled(9000, 1)]) {
+    for (final bad in [
+      null,
+      [1, 2],
+      [99, 10, 1, 1],
+      [1, 10, 1, 1, 1],
+      [1, 10, 'x', 1],
+      List.filled(9000, 1),
+    ]) {
       expect(d.act('a', {'s': bad}, 0), isNotNull);
     }
-    expect(d.act('a', {'s': [1, 10, -50, 5000]}, 0), isNull);
+    expect(
+      d.act('a', {
+        's': [1, 10, -50, 5000],
+      }, 0),
+      isNull,
+    );
     expect(d.art['a']!.single, [1, 10, 0, 1000]);
-    d.act('b', {'s': [1, 10, 5, 5]}, 0);
+    d.act('b', {
+      's': [1, 10, 5, 5],
+    }, 0);
     expect(d.gallery, isEmpty);
     d.timeout(1);
     d.timeout(2);
@@ -119,7 +133,9 @@ void main() {
     final t = Doodle(['a', 'b', 'c'], Random(1), secs: 30, humans: 3)..start(0);
     t.act('a', {'word': 'cat'}, 0);
     for (final p in t.seats) {
-      t.act(p, {'s': [1, 10, 5, 5]}, 0);
+      t.act(p, {
+        's': [1, 10, 5, 5],
+      }, 0);
     }
     t.timeout(1);
     t.timeout(2);

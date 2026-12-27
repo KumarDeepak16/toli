@@ -89,13 +89,19 @@ class Bingo extends Game {
     for (final s in seats) {
       marks[s]!.add(n);
     }
-    final done = [for (final s in seats) if (linesOf(s) >= 5) s];
+    final done = [
+      for (final s in seats)
+        if (linesOf(s) >= 5) s,
+    ];
     if (done.isNotEmpty) return finish(done);
     turn = (turn + 1) % seats.length;
     timer(now, turnMs);
   }
 
-  List<int> get _left => [for (var n = 1; n <= 25; n++) if (!called.contains(n)) n];
+  List<int> get _left => [
+    for (var n = 1; n <= 25; n++)
+      if (!called.contains(n)) n,
+  ];
 
   @override
   void timeout(int now) {
@@ -104,7 +110,10 @@ class Bingo extends Game {
     if (!fast) return _call(left[rng.nextInt(left.length)], now);
     if (left.isEmpty) {
       final best = seats.map(linesOf).reduce((a, b) => a > b ? a : b);
-      return finish([for (final s in seats) if (linesOf(s) == best) s]);
+      return finish([
+        for (final s in seats)
+          if (linesOf(s) == best) s,
+      ]);
     }
     called.add(left[rng.nextInt(left.length)]);
     // After the last number, players get longer to catch up.
@@ -115,7 +124,10 @@ class Bingo extends Game {
   Json? bot(String pid, int level) {
     if (setup) return ready.contains(pid) ? null : {'ready': true};
     if (fast) {
-      final open = [for (final n in called) if (!marks[pid]!.contains(n)) n];
+      final open = [
+        for (final n in called)
+          if (!marks[pid]!.contains(n)) n,
+      ];
       return open.isEmpty ? null : {'n': open.first};
     }
     if (pid != seats[turn]) return null;

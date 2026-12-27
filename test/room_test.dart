@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/net/link.dart';
 import 'package:toli/net/room.dart';
+
 import 'net_util.dart';
 
 void main() {
@@ -105,7 +106,9 @@ void main() {
 
   test('eight at a doodle table: everyone sees every drawing', () async {
     final h = await hostOn(48105);
-    final gs = [for (var i = 0; i < 4; i++) GuestRoom(person('P$i'), hub(), h.code, dials: [dialTo(48105)])];
+    final gs = [
+      for (var i = 0; i < 4; i++) GuestRoom(person('P$i'), hub(), h.code, dials: [dialTo(48105)]),
+    ];
     expect(await Future.wait(gs.map((g) => g.join())), everyElement(isTrue));
     final all = <Room>[h, ...gs];
     h.start('doodle', 1, {'secs': 30}, [for (final r in all) r.me.id]);
@@ -114,12 +117,16 @@ void main() {
     h.act({'word': 'Mango'});
     await until(() => all.every((r) => r.match.value?.g?['word'] == 'Mango'));
     for (final (i, r) in all.indexed) {
-      r.act({'s': [i, 16, 10, 10, 900, 100 * i]});
+      r.act({
+        's': [i, 16, 10, 10, 900, 100 * i],
+      });
       r.act({'done': true});
     }
     await until(() => all.every((r) => r.match.value?.g?['step'] == 'vote'));
     await until(() => all.every((r) => r.art.length == 5));
-    expect(gs.last.art[gs.last.match.value!.artKey(h.me.id)], [[0, 16, 10, 10, 900, 0]]);
+    expect(gs.last.art[gs.last.match.value!.artKey(h.me.id)], [
+      [0, 16, 10, 10, 900, 0],
+    ]);
     for (final r in all) {
       r.act({'vote': r == h ? gs.first.me.id : h.me.id});
     }
@@ -128,5 +135,22 @@ void main() {
     for (final r in all.reversed) {
       await r.leave();
     }
+  });
+
+  test('Wi-Fi coming back is noticed while the internet route still hangs', () async {
+    final h = await hostOn(48106);
+    var tries = 0;
+    final near = dialTo(48106);
+    final g = GuestRoom(
+      person('Asha'),
+      hub(),
+      h.code,
+      dials: [(k) => ++tries < 3 ? Future<Link?>.value() : near(k), (k) => Future<Link?>.delayed(const Duration(seconds: 20))],
+    );
+    final sw = Stopwatch()..start();
+    expect(await g.join(), isTrue);
+    expect(sw.elapsed, lessThan(const Duration(seconds: 6)));
+    await g.leave();
+    await h.leave();
   });
 }

@@ -34,12 +34,14 @@ class Store {
 
   void _save() {
     final text = jsonEncode(_j);
-    _writing = _writing.then((_) async {
-      final f = File('${dir.path}/toli.json'), tmp = File('${dir.path}/toli.json.tmp');
-      await tmp.writeAsString(text, flush: true);
-      if (await f.exists()) await f.rename('${f.path}.bak');
-      await tmp.rename(f.path);
-    }).catchError((_) {});
+    _writing = _writing
+        .then((_) async {
+          final f = File('${dir.path}/toli.json'), tmp = File('${dir.path}/toli.json.tmp');
+          await tmp.writeAsString(text, flush: true);
+          if (await f.exists()) await f.rename('${f.path}.bak');
+          await tmp.rename(f.path);
+        })
+        .catchError((_) {});
   }
 
   /// Waits until everything is on disk.
@@ -86,7 +88,9 @@ class Store {
       'bestOf': m.bestOf,
       'log': log,
       'champs': m.champs,
-      'players': [for (final p in players) {...p.toJson(), 'wins': m.wins[p.id] ?? 0}],
+      'players': [
+        for (final p in players) {...p.toJson(), 'wins': m.wins[p.id] ?? 0},
+      ],
     });
     _j['history'] = list.take(200).toList();
     _save();
@@ -95,12 +99,14 @@ class Store {
   void clearHistory() {
     _j['history'] = null;
     _save();
-    _writing = _writing.then((_) async {
-      for (final d in ['chats', 'files']) {
-        final x = Directory('${dir.path}/$d');
-        if (await x.exists()) await x.delete(recursive: true);
-      }
-    }).catchError((_) {});
+    _writing = _writing
+        .then((_) async {
+          for (final d in ['chats', 'files']) {
+            final x = Directory('${dir.path}/$d');
+            if (await x.exists()) await x.delete(recursive: true);
+          }
+        })
+        .catchError((_) {});
   }
 
   // --- chat logs: append only, so a long chat never gets slower to save ---
@@ -109,10 +115,12 @@ class Store {
 
   void logChat(String id, ChatMsg m, String name, List<int> look) {
     final line = '${jsonEncode({...m.toJson(), 'name': name, 'look': look})}\n';
-    _writing = _writing.then((_) async {
-      await Directory('${dir.path}/chats').create(recursive: true);
-      await _log(id).writeAsString(line, mode: FileMode.append);
-    }).catchError((_) {});
+    _writing = _writing
+        .then((_) async {
+          await Directory('${dir.path}/chats').create(recursive: true);
+          await _log(id).writeAsString(line, mode: FileMode.append);
+        })
+        .catchError((_) {});
   }
 
   bool hasLog(String id) => id.isNotEmpty && _log(id).existsSync();

@@ -16,7 +16,9 @@ class GuestRoom extends Room {
 
   RoomKeys? _keys;
   SecureLink? _link;
-  String? _token;
+
+  /// Proves this is the same player after a drop. Saved so a closed app can return.
+  String? token;
   String hostId = '';
   bool _left = false, _trying = false;
 
@@ -40,16 +42,27 @@ class GuestRoom extends Room {
     return false;
   }
 
+  /// First route to answer wins. The nearby route is quick to fail, so it is
+  /// tried again and again while the slower ones are still working.
   Future<Link?> _dial() {
     final out = Completer<Link?>();
     var left = dials.length;
-    for (final (i, d) in dials.indexed) {
-      Future<Link?>.delayed(Duration(milliseconds: 900 * i), () => out.isCompleted || _left ? null : d(_keys!)).then((l) {
-        if (l != null && out.isCompleted) l.close();
-        if (l != null && !out.isCompleted) out.complete(l);
-      }, onError: (_) {}).whenComplete(() {
-        if (--left == 0 && !out.isCompleted) out.complete(null);
-      });
+    Future<void> run(int i) async {
+      await Future<void>.delayed(Duration(milliseconds: 900 * i));
+      do {
+        if (out.isCompleted || _left) break;
+        final l = await dials[i](_keys!).catchError((_) => null);
+        if (l != null) {
+          out.isCompleted || _left ? unawaited(l.close()) : out.complete(l);
+          break;
+        }
+        if (i == 0 && left > 1) await Future<void>.delayed(const Duration(milliseconds: 1200));
+      } while (i == 0 && left > 1);
+      if (--left == 0 && !out.isCompleted) out.complete(null);
+    }
+
+    for (var i = 0; i < dials.length; i++) {
+      run(i);
     }
     return out.future;
   }
@@ -71,7 +84,7 @@ class GuestRoom extends Room {
     link
       ..onMessage = ((m) {
         if (m['t'] == 'welcome' && !welcome.isCompleted) {
-          _token = m['token'] as String?;
+          token = m['token'] as String?;
           hostId = m['host'] as String? ?? '';
           welcome.complete(true);
         } else if (m['t'] == 'deny') {
@@ -83,15 +96,17 @@ class GuestRoom extends Room {
         }
       })
       ..onChunk = ((c) => files.onChunk(link, c));
-    unawaited(link.done.then((_) {
-      if (!welcome.isCompleted) welcome.complete(false);
-      files.linkDown(link);
-      if (_link == link) {
-        _link = null;
-        _retry();
-      }
-    }));
-    link.send({'t': 'hello', 'v': protocol, 'id': me.id, 'token': _token, 'name': me.name, 'look': me.look, 'seq': chat.lastSeq});
+    unawaited(
+      link.done.then((_) {
+        if (!welcome.isCompleted) welcome.complete(false);
+        files.linkDown(link);
+        if (_link == link) {
+          _link = null;
+          _retry();
+        }
+      }),
+    );
+    link.send({'t': 'hello', 'v': protocol, 'id': me.id, 'token': token, 'name': me.name, 'look': me.look, 'seq': chat.lastSeq});
     final ok = await welcome.future.timeout(const Duration(seconds: 10), onTimeout: () => false);
     if (!ok || _left) {
       link.close();
@@ -135,7 +150,7 @@ class GuestRoom extends Room {
 
   /// The player asked to try again after [Net.lost].
   Future<void> again() async {
-    if (_keys == null || _token == null) {
+    if (_keys == null || token == null) {
       await join();
     } else {
       await _retry();
