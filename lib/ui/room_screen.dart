@@ -16,6 +16,7 @@ import 'game_screen.dart';
 import 'home.dart';
 import 'invite.dart';
 import 'kit.dart';
+import 'player_card.dart';
 import 'setup.dart';
 import 'theme.dart';
 import 'voice.dart';
@@ -483,7 +484,8 @@ class _Gang extends StatelessWidget {
                     child: Rise(
                       child: Tap(
                         sound: null,
-                        onTap: room.isHost && p.id != room.me.id ? () => _remove(context, p) : null,
+                        onTap: () => showPlayer(context, p.id == room.me.id ? room.me : p),
+                        onLong: room.isHost && p.id != room.me.id ? () => _remove(context, p) : null,
                         label: '${p.name}${p.online ? '' : ', reconnecting'}',
                         child: Column(
                           children: [

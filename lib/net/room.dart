@@ -27,7 +27,7 @@ typedef Strokes = List<List<int>>;
 enum Net { off, opening, live, joining, reconnecting, lost, closed }
 
 class Player {
-  Player(this.id, this.name, this.look, {this.level, this.online = true});
+  Player(this.id, this.name, this.look, {this.level, this.online = true, this.played = 0, this.won = 0, this.score = 0});
   final String id;
   String name;
 
@@ -37,15 +37,28 @@ class Player {
   /// CPU strength, or null for a person.
   final int? level;
   bool online;
+
+  /// Their record, as their own phone tells it. Just for show.
+  int played, won, score;
   bool get isBot => level != null;
 
-  Json toJson() => {'id': id, 'name': name, 'look': look, 'level': ?level, 'on': online};
+  Json toJson() => {'id': id, 'name': name, 'look': look, 'level': ?level, 'on': online, 'played': played, 'won': won, 'score': score};
 
   static Player? parse(Object? j) {
     if (j is! Map || j['id'] is! String) return null;
     final name = cleanName(j['name']), look = cleanLook(j['look']);
     if (name == null || look == null) return null;
-    return Player(j['id'] as String, name, look, level: intOf(j['level']), online: j['on'] != false);
+    int count(Object? v) => (intOf(v) ?? 0).clamp(0, 9999999);
+    return Player(
+      j['id'] as String,
+      name,
+      look,
+      level: intOf(j['level']),
+      online: j['on'] != false,
+      played: count(j['played']),
+      won: count(j['won']),
+      score: count(j['score']),
+    );
   }
 }
 

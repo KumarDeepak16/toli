@@ -1,1 +1,100 @@
-# toli
+<div align="center">
+
+<img src="docs/media/banner.png" alt="Toli: your gang, your games" width="100%">
+
+<br>
+
+**Party games between phones. One of your phones is the server.**
+
+[![Download](https://img.shields.io/badge/Android-download-191824?style=for-the-badge&logo=android&logoColor=white)](release/toli.apk)
+[![Licence](https://img.shields.io/badge/licence-MIT-ffb92e?style=for-the-badge)](LICENSE)
+[![Flutter](https://img.shields.io/badge/made_with-Flutter-4a86ff?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
+
+<img src="docs/media/demo.webp" alt="The splash and home screen, a Bingo round, and Stone Paper Scissors being played" width="92%">
+
+</div>
+
+Toli is Hindi for your own little gang. Open a room, send the link, and play. There is no account, no ads and no server of ours: the phone that opens the room runs the game, and the others connect to it.
+
+## Games
+
+| | Players | What happens |
+|---|---|---|
+| **Doodle** | 2 to 8 | One player picks a word, everybody draws it, the room votes |
+| **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
+| **Tic Tac Toe** | 2 | Three in a row |
+| **Stone Paper Scissors** | 2 to 8 | All hands at once, losers drop out |
+| **Guess the Number** | 2 to 8 | Higher or lower until somebody hits it |
+
+Every game has a CPU at three strengths, a turn timer, spoken rules, and best of 1, 3, 5 or 7.
+
+<div align="center">
+<img src="docs/media/profile.webp" width="19%" alt="Picking a player"> <img src="docs/media/doodle-pick.webp" width="19%" alt="Picking a word to draw"> <img src="docs/media/doodle-vote-2.webp" width="19%" alt="Voting on drawings"> <img src="docs/media/ttt.webp" width="19%" alt="Tic Tac Toe"> <img src="docs/media/guess.webp" width="19%" alt="Guess the Number">
+<br>
+<img src="docs/media/lobby.webp" width="19%" alt="A room with its code"> <img src="docs/media/chat.webp" width="19%" alt="Chat with stickers, a drawing and a file"> <img src="docs/media/setup.webp" width="19%" alt="Match settings"> <img src="docs/media/stats.webp" width="19%" alt="Stats and level"> <img src="docs/media/home.webp" width="19%" alt="Home">
+</div>
+
+## More than games
+
+- **Chat** with stickers, drawings, photos and files, saved on your phone
+- **Live voice** that starts only after the other side says yes
+- **Invites** by link, QR code or an 8 letter code
+- **19 characters** with their own eyes, mouths, colours and headwear
+- **Levels and stats** that grow with every match
+- **Reconnect** after a lost signal. A room closes about two minutes after its host leaves the app
+- **Lighter motion** in battery saver and on phones with little memory
+
+<div align="center"><img src="docs/media/crew.png" alt="Seven of the characters" width="80%"></div>
+
+## Install
+
+Download [`toli.apk`](release/toli.apk) and open it on the phone. It needs Android 8 or newer. If Android says the app does not fit the phone, it is an older 32-bit one: use [`toli-32bit.apk`](release/toli-32bit.apk).
+
+## How it works
+
+```mermaid
+flowchart LR
+  A[Host phone<br>rules, timers, scores] <-->|same Wi-Fi or hotspot<br>WebSocket| B[Friend]
+  A <-->|internet<br>WebRTC| C[Friend]
+```
+
+The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card or the secret number.
+
+On the same Wi-Fi or hotspot, phones find each other directly. Over the internet, they first swap a sealed note through a public [ntfy](https://ntfy.sh) relay, then talk phone to phone. There is no relay for the game itself, so some mobile networks will not connect. A hotspot always helps.
+
+## Privacy
+
+- Names, chats, drawings and history stay on the phones in the room
+- Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
+- No analytics, no account, no tracking
+- The relays and the public STUN server see your IP address when you play over the internet, but not what you send
+- The encryption uses standard parts but has not been audited
+
+## Build it
+
+You need Flutter (stable) and the Android SDK.
+
+```sh
+flutter pub get
+flutter run                                   # debug, on a phone or emulator
+flutter test                                  # rules, network, every screen on three sizes
+flutter build apk --release --split-per-abi   # signs with android/key.properties when it exists
+```
+
+| Folder | What lives there |
+|---|---|
+| [`lib/games`](lib/games) | Rules only. No screens, no network |
+| [`lib/net`](lib/net) | Rooms, encryption, Wi-Fi and WebRTC links, files, voice |
+| [`lib/ui`](lib/ui) | Screens and boards |
+| [`lib/core`](lib/core) | Storage, sound, levels |
+| [`tool`](tool) | Makes the characters, sounds, voices, icons and pictures |
+
+## Contribute
+
+New games are the best gift: a game is one Dart class plus one screen. Characters, sounds, translations and bug reports are just as welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Versions are in the [changelog](CHANGELOG.md).
+
+## Made by
+
+**Deepak Kumar** · [1619.in](https://1619.in/) · [LinkedIn](https://www.linkedin.com/in/deepakkumar1916/) · [GitHub](https://github.com/KumarDeepak16)
+
+Dedicated to Dumbo. [MIT licence](LICENSE).

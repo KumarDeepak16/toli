@@ -180,7 +180,7 @@ Future<bool> showInvited(BuildContext context, String code) async =>
           const SizedBox(height: 16),
           Pill('Join the room', onTap: () => Navigator.pop(c, true)),
           const SizedBox(height: 8),
-          Pill('Not now', color: C.mist, onTap: () => Navigator.pop(c, false)),
+          Pill('Not now', color: C.paper, onTap: () => Navigator.pop(c, false)),
         ],
       ),
     ) ??

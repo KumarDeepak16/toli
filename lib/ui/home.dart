@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../core/level.dart';
 import '../games/game.dart';
+import 'game_screen.dart';
 import 'art.dart';
 import 'buddy.dart';
 import 'join.dart';
@@ -211,20 +215,32 @@ class _Play extends StatelessWidget {
               onTap: onStats,
               label: 'Stats. ${s.played} played, ${s.won} won, streak ${s.streak}',
               child: Glass(
-                radius: 26,
-                pad: const EdgeInsets.symmetric(vertical: 13),
-                child: Row(
+                radius: 24,
+                pad: const EdgeInsets.fromLTRB(16, 13, 16, 15),
+                child: Column(
                   children: [
-                    for (final (n, l) in [('${s.played}', 'Played'), ('${s.won}', 'Won'), ('${s.streak}', 'Streak')])
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Text(n, style: T.count(25)),
-                            const SizedBox(height: 2),
-                            Text(l, style: T.body(14, color: C.dim)),
-                          ],
+                    Row(
+                      children: [
+                        Text('Level ${Level.of(store.score)}', style: T.display(21)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            Level.title(Level.of(store.score)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: T.body(15, color: C.dim),
+                          ),
                         ),
-                      ),
+                        Text('${s.won} won', style: T.body(15, weight: 650)),
+                        if (s.streak > 1) ...[
+                          const SizedBox(width: 10),
+                          const Icon(SolarIconsBold.fire, size: 18, color: C.coral),
+                          Text(' ${s.streak}', style: T.body(15, weight: 650)),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 9),
+                    LevelBar(store.score),
                   ],
                 ),
               ),
@@ -274,77 +290,68 @@ class _Hero extends StatelessWidget {
   const _Hero({required this.onHost, required this.onJoin});
   final VoidCallback onHost, onJoin;
 
-  static const _crew = [
-    ([3, 5, 1, 1, 0], .34, -.80, .20),
-    ([shapeCount + 1, 0, 0, 1, 0], .42, -.44, .06),
-    ([2, 2, 0, 4, 0], .33, .84, .22),
-    ([shapeCount + 4, 0, 0, 0, 0], .42, .42, .06),
-    ([dumbo, 3, 0, 1, 0], .46, 0.0, .24),
-  ];
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(color: const Color(0xFFFFE3A6), borderRadius: BorderRadius.circular(34)),
+    child: Column(
+      children: [
+        const SizedBox(height: 20),
+        Text('Get the gang in', style: T.display(34)),
+        const SizedBox(height: 2),
+        Text('Your phone is the server', style: T.body(15, weight: 560)),
+        const SizedBox(height: 10),
+        const _Gang(),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 13, 12, 12),
+          color: const Color(0xF2FFFFFF),
+          child: Row(
+            children: [
+              Expanded(child: Pill('Open a room', onTap: onHost)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Pill('Join', color: C.paper, onTap: onJoin),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Five friends who hop in turn every few seconds. Tap to set them off.
+class _Gang extends StatefulWidget {
+  const _Gang();
+  @override
+  State<_Gang> createState() => _GangState();
+}
+
+class _GangState extends State<_Gang> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700));
+  Timer? _next;
 
   @override
-  Widget build(BuildContext context) => Glass(
-    radius: 34,
-    glow: C.sun,
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(33),
-      child: Column(
-        children: [
-          const SizedBox(height: 18),
-          Glass(
-            radius: 18,
-            pad: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(color: C.green, shape: BoxShape.circle),
-                ),
-                const SizedBox(width: 7),
-                Text('Your phone is the server', style: T.body(14, weight: 600, height: 1.1)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text('Get the gang in', style: T.display(33)),
-          LayoutBuilder(
-            builder: (_, b) {
-              final w = b.maxWidth.clamp(0.0, 420.0);
-              return SizedBox(
-                height: w * .43,
-                width: w,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    for (final (look, size, x, y) in _crew)
-                      Positioned(
-                        left: w / 2 + x * w * .46 - size * w / 2,
-                        top: y * w * .43 - 4,
-                        child: Buddy(look, size: size * w, disc: false),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            decoration: const BoxDecoration(color: Color(0xE6FFFFFF)),
-            child: Row(
-              children: [
-                Expanded(child: Pill('Open a room', onTap: onHost)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Pill('Join', color: C.mist, onTap: onJoin),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
+  void initState() {
+    super.initState();
+    _next = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && !Calm.on.value && TickerMode.valuesOf(context).enabled) _c.forward(from: 0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _next?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    sound: 'pop',
+    label: 'The gang',
+    onTap: () => _c.forward(from: 0),
+    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Gang(_c)),
   );
 }
 

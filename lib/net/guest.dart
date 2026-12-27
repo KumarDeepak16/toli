@@ -106,7 +106,18 @@ class GuestRoom extends Room {
         }
       }),
     );
-    link.send({'t': 'hello', 'v': protocol, 'id': me.id, 'token': token, 'name': me.name, 'look': me.look, 'seq': chat.lastSeq});
+    link.send({
+      't': 'hello',
+      'v': protocol,
+      'id': me.id,
+      'token': token,
+      'name': me.name,
+      'look': me.look,
+      'played': me.played,
+      'won': me.won,
+      'score': me.score,
+      'seq': chat.lastSeq,
+    });
     final ok = await welcome.future.timeout(const Duration(seconds: 10), onTimeout: () => false);
     if (!ok || _left) {
       link.close();

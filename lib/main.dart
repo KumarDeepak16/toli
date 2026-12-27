@@ -25,8 +25,6 @@ Future<void> main() async {
   store = await Store.open();
   await Calm.init();
   Sound.init();
-  // The logo must be there for the first frame. The rest loads while it plays.
-  await Art.load('logo');
   unawaited(Art.forLooks([?store.profile?.look]));
   runApp(const ToliApp());
 }
@@ -114,7 +112,7 @@ Future<void> openInvite() async {
   }
   invited.value = null;
   nav.popUntil((r) => r.isFirst);
-  if (nav.context.mounted && await showInvited(nav.context, code)) joinRoom(nav, code);
+  if (nav.mounted && await showInvited(nav.context, code)) joinRoom(nav, code);
 }
 
 void goHome(BuildContext context) => Navigator.of(context).pushAndRemoveUntil(screen<void>(const Home()), (_) => false);

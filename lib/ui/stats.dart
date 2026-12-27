@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../core/level.dart';
 import '../core/store.dart';
 import '../games/game.dart';
 import '../net/room.dart';
 import 'art.dart';
 import 'buddy.dart';
 import 'chat.dart';
+import 'game_screen.dart';
 import 'kit.dart';
 import 'theme.dart';
 
@@ -115,10 +117,20 @@ class _StatsTabState extends State<StatsTab> {
     children: [
       Row(
         children: [
-          Expanded(child: Text('Your story so far', style: T.display(27))),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Level ${Level.of(store.score)}', style: T.display(28)),
+                Text('${Level.title(Level.of(store.score))}, ${store.score} points', style: T.body(15, color: C.dim)),
+              ],
+            ),
+          ),
           Dot(SolarIconsOutline.trashBinMinimalistic, 'Clear history', onTap: _clear),
         ],
       ),
+      const SizedBox(height: 10),
+      LevelBar(store.score),
       const SizedBox(height: 12),
       Glass(
         radius: 32,

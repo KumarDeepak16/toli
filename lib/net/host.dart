@@ -191,6 +191,12 @@ class HostRoom extends Room {
       p.online = true;
       _setPlayers([...players.value]);
     }
+    if (Player.parse({...m, 'id': id}) case final r?) {
+      p
+        ..played = r.played
+        ..won = r.won
+        ..score = r.score;
+    }
     peer.player = p;
     peer.link.send({'t': 'welcome', 'token': _tokens[p.id] ??= randomId(), 'host': me.id, 'code': code});
     _sendPlayers();

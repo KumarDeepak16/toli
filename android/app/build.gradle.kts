@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.toli"
+        applicationId = "in.dev1619.toli"
         minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

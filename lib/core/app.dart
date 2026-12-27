@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../net/lan.dart';
 import '../net/room.dart';
 import '../net/rtc.dart';
+import 'level.dart';
 import 'store.dart';
 
 /// Kept equal to pubspec.yaml by a test.
@@ -61,10 +62,10 @@ abstract final class Calm {
 }
 
 abstract final class Sound {
-  static const _sfx = ['tap', 'pop', 'place', 'tick', 'send', 'receive', 'turn', 'join', 'leave', 'error', 'win', 'lose', 'draw', 'roll'];
+  static const _sfx = ['intro', 'tap', 'pop', 'place', 'tick', 'send', 'receive', 'turn', 'join', 'leave', 'error', 'win', 'lose', 'draw', 'roll'];
   static const _voices = [
     'oh_no', 'arre_yaar', 'shabash', 'wah', 'your_turn', 'ready', 'draw_now', 'times_up', 'vote', 'you_win', 'tie', //
-    'bingo', 'stone', 'paper', 'scissors', 'higher', 'lower', 'last_round', 'welcome',
+    'bingo', 'stone', 'paper', 'scissors', 'higher', 'lower', 'last_round', 'welcome', 'level_up',
   ];
 
   static void init() => Device.call<void>('load', [
@@ -96,12 +97,20 @@ abstract final class Buzz {
   static void bad() => store.flag('haptics') ? HapticFeedback.heavyImpact() : null;
 }
 
+/// Points from the last match, and a level just reached. Read by the end screen.
+final earned = ValueNotifier(0);
+final ValueNotifier<int?> leveledUp = ValueNotifier(null);
+
 /// Saves history and chat for a room, and tells Android it is open.
 T enter<T extends Room>(T room, {bool shared = true}) {
   final log = '${DateTime.now().millisecondsSinceEpoch}';
   room
     ..onMatchEnd = (m, players) {
-      if (m.all.contains(room.me.id)) store.addMatch(m, players, log);
+      if (!m.all.contains(room.me.id)) return;
+      leveledUp.value = null;
+      final before = Level.of(store.score);
+      earned.value = store.addMatch(m, players, log, room.me.id);
+      if (Level.of(store.score) > before) leveledUp.value = Level.of(store.score);
     }
     ..onChatSaved = (c) {
       final p = room.player(c.from);

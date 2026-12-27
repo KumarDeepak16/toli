@@ -163,8 +163,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _attach(File f, String name, {bool image = false}) async {
     final size = await f.length();
-    if (size == 0 || size > maxFile)
+    if (size == 0 || size > maxFile) {
       return toast(size == 0 ? 'That file is empty' : 'Files can be up to 1 GB', icon: SolarIconsBold.dangerCircle, color: C.coral);
+    }
     final ext = name.split('.').last.toLowerCase();
     var w = 0, h = 0;
     final isImage = image || const ['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(ext);

@@ -16,6 +16,7 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -37,6 +38,9 @@ class MainActivity : FlutterActivity() {
     private val clips = HashMap<String, Int>()
     private val ready = HashSet<Int>()
 
+    /** Asked for while still loading: played as soon as it is there, unless that is too late. */
+    private val early = HashMap<Int, Pair<Float, Long>>()
+
     private val powerWatch = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             channel?.invokeMethod("power", saving())
@@ -49,7 +53,14 @@ class MainActivity : FlutterActivity() {
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
         ).build()
-        pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) ready.add(id) }
+        pool.setOnLoadCompleteListener { _, id, status ->
+            if (status == 0) {
+                ready.add(id)
+                early.remove(id)?.let { (v, at) ->
+                    if (SystemClock.uptimeMillis() - at < 400) pool.play(id, v, v, 1, 0, 1f)
+                }
+            }
+        }
         notifications().createNotificationChannel(
             NotificationChannel(ALERTS, "Game alerts", NotificationManager.IMPORTANCE_HIGH)
         )
@@ -69,7 +80,10 @@ class MainActivity : FlutterActivity() {
                     "play" -> {
                         val id = clips[call.argument<String>("path")]
                         val v = call.argument<Double>("volume")!!.toFloat()
-                        if (id != null && id in ready) pool.play(id, v, v, 1, 0, 1f)
+                        if (id != null) {
+                            if (id in ready) pool.play(id, v, v, 1, 0, 1f)
+                            else early[id] = v to SystemClock.uptimeMillis()
+                        }
                         result.success(null)
                     }
                     "speak" -> speak(call.arguments(), result)

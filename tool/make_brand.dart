@@ -31,50 +31,87 @@ void ground(Canvas c, Size s) => c
   ..drawRect(Offset.zero & s, Paint()..color = const Color(0xFF191824))
   ..drawCircle(Offset(s.width * .5, s.height * 1.02), s.width * .62, Paint()..color = const Color(0xFF2B2940));
 
-void friends(Canvas c, Size s, {bool mono = false}) {
-  c
-    ..save()
-    ..scale(s.width / 100);
-  Paint fill(Color x) => Paint()..color = mono ? const Color(0xFFFFFFFF) : x;
-  final hole = Paint()..blendMode = BlendMode.clear;
+void friends(Canvas c, Size s, {bool mono = false}) => TrioPainter(mono: mono).paint(c, s);
 
-  void face(Offset o, double k) {
-    for (final d in [-1.0, 1.0]) {
-      final e = Rect.fromCenter(center: o + Offset(d * 7.2 * k, 0), width: 5.4 * k, height: 8 * k);
-      c.drawOval(e, mono ? hole : (Paint()..color = const Color(0xFF191824)));
-      if (!mono) c.drawCircle(e.center + Offset(-.7 * k, -1.8 * k), 1.35 * k, Paint()..color = const Color(0xFFFFFFFF));
+const yellow = Color(0xFFFFB92E), pink = Color(0xFFFF5E9A), blue = Color(0xFF4A86FF);
+Paint fill(Color c) => Paint()..color = c;
+
+/// Two glossy oval eyes and a smile.
+void drawFace(Canvas c, Offset o, double k, {Color color = BuddyPainter.ink, bool smile = true, double gap = 7.2, bool happy = false}) {
+  for (final d in [-1.0, 1.0]) {
+    final e = Rect.fromCenter(center: o + Offset(d * gap * k, 0), width: 5.4 * k, height: 8 * k);
+    if (happy) {
+      c.drawArc(Rect.fromCenter(center: e.center + Offset(0, k), width: 7 * k, height: 7 * k), pi + .3, pi - .6, false, BuddyPainter.line(2.1 * k, color));
+      continue;
     }
-    c.drawArc(
-      Rect.fromCenter(center: o + Offset(0, 4.6 * k), width: 9.4 * k, height: 7.6 * k),
-      .3,
-      pi - .6,
-      false,
-      BuddyPainter.line(2.1 * k, const Color(0xFF191824))..blendMode = mono ? BlendMode.clear : BlendMode.srcOver, //
-    );
+    c
+      ..drawOval(e, fill(color))
+      ..drawCircle(e.center + Offset(-.7 * k, -1.8 * k), 1.35 * k, fill(C.paper));
   }
+  if (smile) c.drawArc(Rect.fromCenter(center: o + Offset(0, 4.6 * k), width: 9.4 * k, height: 7.6 * k), .3, pi - .6, false, BuddyPainter.line(2.1 * k, color));
+}
 
-  void body(Offset at, double w, double h, double turn, Color x, double faceY, double k) {
+/// The mark: three friends in a hug. [t] 0..1 plays their entrance.
+class TrioPainter extends CustomPainter {
+  const TrioPainter({this.t = 1, this.mono = false});
+  final double t;
+
+  /// One colour with cut-out faces, for themed Android icons.
+  final bool mono;
+
+  @override
+  void paint(Canvas c, Size size) {
     c
       ..save()
-      ..translate(at.dx, at.dy)
-      ..rotate(turn);
-    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: w, height: h), Radius.circular(w / 2));
-    if (mono) c.drawRRect(r.inflate(2.2), hole);
-    c.drawRRect(r, fill(x));
-    face(Offset(0, faceY), k);
+      ..scale(size.width / 100, size.height / 100);
+    final hole = Paint()..blendMode = BlendMode.clear;
+
+    void body(Offset at, double w, double h, double turn, Color color, double faceY, double k, double from) {
+      final p = ((t - from) / .55).clamp(0.0, 1.0);
+      if (p == 0) return;
+      // Pops up from below, overshoots, settles like jelly.
+      final up = 1 - Curves.easeOutBack.transform(p), wob = sin(p * pi * 3) * (1 - p) * .10;
+      c
+        ..save()
+        ..translate(at.dx, at.dy + up * 110)
+        ..rotate(turn + wob);
+      c.scale(1 + wob * .6, 1 - wob * .6);
+      final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: w, height: h), Radius.circular(w / 2));
+      if (mono) c.drawRRect(r.inflate(2.2), hole);
+      c.drawRRect(r, fill(mono ? C.paper : color));
+      if (mono) {
+        for (final d in [-1.0, 1.0]) {
+          c.drawOval(Rect.fromCenter(center: Offset(d * 7.2 * k, faceY), width: 5.4 * k, height: 8 * k), hole);
+        }
+        c.drawArc(
+          Rect.fromCenter(center: Offset(0, faceY + 4.6 * k), width: 9.4 * k, height: 7.6 * k),
+          .3,
+          pi - .6,
+          false,
+          BuddyPainter.line(2.1 * k)..blendMode = BlendMode.clear,
+        );
+      } else {
+        drawFace(c, Offset(0, faceY), k, happy: t < 1 && p > .3 && p < .8);
+      }
+      c.restore();
+    }
+
+    body(const Offset(32, 58), 35, 74, -.12, pink, -19, .82, 0);
+    body(const Offset(68, 54), 35, 78, .12, blue, -21, .82, .12);
+    body(const Offset(50, 99), 64, 92, 0, yellow, -20, 1.25, .24);
+    final hug = ((t - .66) / .2).clamp(0.0, 1.0);
+    if (hug > 0) {
+      for (final (x, color) in const [(26.0, pink), (74.0, blue)]) {
+        final h = Rect.fromCenter(center: Offset(x, 69), width: 15 * hug, height: 12 * hug);
+        if (mono) c.drawOval(h.inflate(2), hole);
+        c.drawOval(h, fill(mono ? C.paper : color));
+      }
+    }
     c.restore();
   }
 
-  body(const Offset(32, 58), 35, 74, -.12, const Color(0xFFFF5E9A), -19, .82);
-  body(const Offset(68, 54), 35, 78, .12, const Color(0xFF4A86FF), -21, .82);
-  body(const Offset(50, 99), 64, 92, 0, const Color(0xFFFFB92E), -20, 1.25);
-  // Hands on the front friend's shoulders.
-  for (final (x, col) in const [(26.0, Color(0xFFFF5E9A)), (74.0, Color(0xFF4A86FF))]) {
-    final h = Rect.fromCenter(center: Offset(x, 69), width: 15, height: 12);
-    if (mono) c.drawOval(h.inflate(2), hole);
-    c.drawOval(h, fill(col));
-  }
-  c.restore();
+  @override
+  bool shouldRepaint(TrioPainter o) => o.t != t;
 }
 
 /// Only the middle 72 of an adaptive icon's 108 units is sure to be visible.
@@ -93,7 +130,14 @@ Widget words(String big, String small, {double size = 100, CrossAxisAlignment at
   ],
 );
 
-Widget logo(double size) => Prop('logo', size: size);
+/// The app icon as a sticker.
+Widget logo(double size) => Container(
+  width: size,
+  height: size,
+  clipBehavior: Clip.antiAlias,
+  decoration: BoxDecoration(color: const Color(0xFF191824), borderRadius: BorderRadius.circular(size * .24)),
+  child: const CustomPaint(painter: TrioPainter()),
+);
 
 class Phone extends StatelessWidget {
   const Phone(this.shot, this.width, {super.key});
@@ -207,21 +251,22 @@ void main() {
 
     Widget phone(String n, double w) => Phone(shots[n]!, w);
 
-    // Wide banners: name on the left, two real screens on the right.
+    // Wide banners: name on the left, three real screens on the right.
     for (final (path, w, h) in [
       ('docs/media/banner.png', 1280.0, 640.0),
       ('launch/play-feature-1024x500.png', 1024.0, 500.0),
       ('website/og.png', 1200.0, 630.0),
     ]) {
       await board(path, w, h, C.sun, [
+        Positioned(left: w * .06, top: h * .12, child: logo(h * .24)),
         Positioned(
-          left: w * .055,
-          top: h * .09,
-          child: words('toli', 'Your gang. Your games.\nYour phone is the server.', size: h * .27),
+          left: w * .06,
+          top: h * .42,
+          child: words('toli', 'Your gang.\nYour games.', size: h * .26),
         ),
-        Positioned(left: w * .04, bottom: -h * .05, child: logo(h * .44)),
-        Positioned(left: w * .47, top: h * .16, child: phone('03-home', w * .205)),
-        Positioned(left: w * .70, top: h * .08, child: phone('12-bingo', w * .205)),
+        Positioned(left: w * .36, top: h * .20, child: phone('14-rps-show', w * .18)),
+        Positioned(left: w * .565, top: h * .10, child: phone('03-home', w * .18)),
+        Positioned(left: w * .77, top: h * .20, child: phone('12-bingo', w * .18)),
       ]);
     }
 
@@ -232,9 +277,9 @@ void main() {
       Positioned(left: 560, top: 580, child: phone('05-lobby', 330)),
     ]);
     await board('launch/post-square-challenge-1080.png', 1080, 1080, C.coral, [
-      const Positioned(left: 60, top: 350, child: Prop('h-stone', size: 330)),
-      const Positioned(left: 375, top: 350, child: Prop('h-paper', size: 330)),
-      const Positioned(left: 690, top: 350, child: Prop('h-scissors', size: 330)),
+      const Positioned(left: 60, top: 350, child: GameArt('stone', size: 330)),
+      const Positioned(left: 375, top: 350, child: GameArt('paper', size: 330)),
+      const Positioned(left: 690, top: 350, child: GameArt('scissors', size: 330)),
       Positioned(left: 0, right: 0, top: 110, child: words('Settle it.', 'Stone paper scissors, best of five.', size: 140, at: CrossAxisAlignment.center)),
       Positioned(
         left: 0,
@@ -257,7 +302,7 @@ void main() {
       ('14-rps-show', 'Settle it\nproperly', 'Up to eight hands at once.', C.coral),
       ('13-guess', 'Higher.\nLower. Got it', 'The range shrinks with every guess.', C.green),
       ('09-chat', 'Trash talk,\nsealed', 'Encrypted chat, voice, stickers and files.', C.tint(C.violet, .45)),
-      ('02-profile', 'Be a cloud.\nOr a cool guy', '18 characters, thousands of looks.', C.tint(C.blue, .35)),
+      ('02-profile', 'Be a cloud.\nOr a cool guy', '19 characters, thousands of looks.', C.tint(C.blue, .35)),
       ('06-stats', 'Keep score.\nForever', 'Every match, win and streak.', C.tint(C.green, .35)),
     ].indexed) {
       await board('launch/play-screens/${i + 1}-$shot.png', 1080, 1920, bg, [

@@ -105,7 +105,7 @@ class _Cell extends StatelessWidget {
                   duration: Ease.base,
                   child: Padding(
                     padding: const EdgeInsets.all(6),
-                    child: LayoutBuilder(builder: (_, b) => Prop(v == 0 ? 'g-x' : 'g-o', size: b.maxWidth)),
+                    child: LayoutBuilder(builder: (_, b) => GameArt(v == 0 ? 'x' : 'o', size: b.maxWidth)),
                   ),
                 ),
               ),

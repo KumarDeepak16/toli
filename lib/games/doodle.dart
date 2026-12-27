@@ -8,13 +8,13 @@ import 'sketches.dart';
 class Doodle extends Game {
   Doodle(super.seats, super.rng, {required this.secs, required this.humans}) {
     final pool = (humans < seats.length ? sketches.keys : words).toList()..shuffle(rng);
-    ideas = pool.take(3).toList();
+    ideas = pool.take(12).toList();
     for (final s in seats) {
       art[s] = [];
     }
   }
 
-  static const pickMs = 20000, readyMs = 3000, collectMs = 900, voteMs = 30000;
+  static const pickMs = 25000, readyMs = 3000, collectMs = 900, voteMs = 30000;
   static const colours = 10, maxStrokes = 400, maxPoints = 30000;
 
   final int secs, humans;

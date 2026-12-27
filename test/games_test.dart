@@ -47,6 +47,7 @@ void main() {
     final [x, y, ...] = b.boards['a']!;
     expect(b.act('a', {'a': 0, 'b': 1}, 0), isNull);
     expect(b.boards['a']!.take(2), [y, x]);
+    expect(b.view('a')['lines'], isA<int>(), reason: 'never tells how others are doing');
     b.act('a', {'ready': true}, 0);
     expect(b.act('a', {'shuffle': true}, 0), isNotNull);
     b.act('b', {'ready': true}, 0);

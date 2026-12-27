@@ -55,7 +55,7 @@ class _BingoViewState extends State<BingoView> {
     final board = (g['board'] as List?)?.cast<int>();
     final marks = (g['marks'] as List).cast<int>().toSet(), called = (g['called'] as List).cast<int>();
     final setup = g['setup'] == true, fast = g['fast'] == true, locked = (g['ready'] as List).contains(me);
-    final lines = (g['lines'] as Map).cast<String, int>();
+    final lines = g['lines'] as int;
     final done = <int>{
       if (board != null)
         for (final l in Bingo.lines)
@@ -76,7 +76,7 @@ class _BingoViewState extends State<BingoView> {
     return LayoutBuilder(
       builder: (_, box) {
         // The board takes what the short rows above and below leave over.
-        final side = min(box.maxWidth, (box.maxHeight - 62 - 62 - 20) / (setup ? 1 : 1.13));
+        final side = min(box.maxWidth, box.maxHeight - (setup ? 130 : 178));
         return Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -93,7 +93,7 @@ class _BingoViewState extends State<BingoView> {
                             scale: Tween(begin: .6, end: 1.0).animate(CurvedAnimation(parent: a, curve: Ease.pop)),
                             child: FadeTransition(opacity: a, child: c),
                           ),
-                          child: called.isEmpty ? const Prop('g-bingo', key: ValueKey(0), size: 62) : _Ball(called.last, 60, key: ValueKey(called.last)),
+                          child: called.isEmpty ? const GameArt('bingo', key: ValueKey(0), size: 58) : _Ball(called.last, 60, key: ValueKey(called.last)),
                         ),
                         const SizedBox(width: 12),
                         Flexible(
@@ -106,32 +106,40 @@ class _BingoViewState extends State<BingoView> {
                       ],
                     ),
             ),
-            SizedBox(
-              width: side,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!setup) SizedBox(height: side * .13, child: _Letters(lines[me] ?? 0)),
-                  for (var r = 0; r < 5; r++)
-                    SizedBox(
-                      height: side / 5,
-                      child: Row(
-                        children: [
-                          for (var c = 0; c < 5; c++)
-                            Expanded(
-                              child: _Num(
-                                board[r * 5 + c],
-                                marked: marks.contains(board[r * 5 + c]),
-                                line: done.contains(r * 5 + c),
-                                picked: _first == r * 5 + c,
-                                hot: fast && called.contains(board[r * 5 + c]) && !marks.contains(board[r * 5 + c]),
-                                onTap: () => _tap(r * 5 + c, board, g),
+            // B I N G O has its own line, away from the card.
+            if (!setup) SizedBox(width: min(side, 340), height: 46, child: _Letters(lines)),
+            AnimatedScale(
+              // The card steps forward when it is your call and rests when it is not.
+              scale: setup || fast || mine || m.phase != Phase.play ? 1 : .95,
+              duration: Ease.slow,
+              curve: Ease.out,
+              child: SizedBox(
+                width: side,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var r = 0; r < 5; r++)
+                      SizedBox(
+                        height: side / 5,
+                        child: Row(
+                          children: [
+                            for (var c = 0; c < 5; c++)
+                              Expanded(
+                                child: _Num(
+                                  board[r * 5 + c],
+                                  marked: marks.contains(board[r * 5 + c]),
+                                  line: done.contains(r * 5 + c),
+                                  picked: _first == r * 5 + c,
+                                  awake: setup || fast || mine || m.phase != Phase.play,
+                                  hot: fast && called.contains(board[r * 5 + c]) && !marks.contains(board[r * 5 + c]),
+                                  onTap: () => _tap(r * 5 + c, board, g),
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
             SizedBox(
@@ -206,8 +214,8 @@ class _Letters extends StatelessWidget {
               duration: Ease.base,
               margin: const EdgeInsets.all(3),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: i < n ? C.ink : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(14)),
-              child: Text(l, style: T.display(23, color: i < n ? C.sun : C.ink)),
+              decoration: lit(i < n ? C.sun : const Color(0x66FFFFFF), radius: 13, depth: i < n ? 3 : 0, shadow: false),
+              child: Text(l, style: T.display(23, color: C.ink)),
             ),
           ),
       ],
@@ -236,38 +244,44 @@ class _Ball extends StatelessWidget {
 }
 
 class _Num extends StatelessWidget {
-  const _Num(this.n, {required this.marked, required this.line, required this.picked, required this.hot, required this.onTap});
+  const _Num(this.n, {required this.marked, required this.line, required this.picked, required this.hot, required this.awake, required this.onTap});
   final int n;
   final bool marked, line, picked, hot;
+
+  /// False while someone else is calling: open numbers go quiet.
+  final bool awake;
   final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(3),
-    child: Tap(
-      sound: null,
-      scale: .92,
-      onTap: onTap,
-      label: '$n${marked ? ', marked' : ''}',
-      child: AnimatedContainer(
-        duration: Ease.base,
-        curve: Ease.out,
-        decoration: BoxDecoration(
-          color: line ? C.ink : (marked ? C.pink : const Color(0xE6FFFFFF)),
-          borderRadius: BorderRadius.circular(marked ? 34 : 18),
-          border: Border.all(
-            width: 3,
-            color: picked
-                ? C.ink
-                : hot
-                ? C.violet
-                : Colors.transparent,
+  Widget build(BuildContext context) {
+    final Color bg, fg;
+    if (line) {
+      (bg, fg) = (C.sun, C.ink);
+    } else if (marked) {
+      (bg, fg) = (C.pink, C.paper);
+    } else {
+      (bg, fg) = awake ? (C.paper, C.ink) : (const Color(0x80FFFFFF), const Color(0x8015141B));
+    }
+    // One shape for every state. Only colour, edge and height change.
+    final raised = awake && !marked && !line;
+    return Padding(
+      padding: const EdgeInsets.all(3),
+      child: Tap(
+        sound: null,
+        scale: .93,
+        onTap: onTap,
+        label: '$n${marked ? ', marked' : ''}',
+        child: AnimatedContainer(
+          duration: Ease.base,
+          curve: Ease.out,
+          margin: EdgeInsets.only(bottom: raised ? 4 : 0, top: raised ? 0 : 4),
+          decoration: lit(bg, radius: 16, depth: raised ? 4 : 0, shadow: false, ring: picked || hot ? C.violet : null),
+          alignment: Alignment.center,
+          child: FittedBox(
+            child: Text('$n', style: T.count(28, color: fg)),
           ),
         ),
-        alignment: Alignment.center,
-        child: FittedBox(
-          child: Text('$n', style: T.count(29, color: line ? C.sun : (marked ? C.paper : C.ink))),
-        ),
       ),
-    ),
-  );
+    );
+  }
 }

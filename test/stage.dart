@@ -126,6 +126,12 @@ Future<void> shoot(
         await t.pump(const Duration(milliseconds: 100));
       }
     }
+    await t.runAsync(() async {
+      for (final e in find.byType(Image).evaluate().toList()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await t.pump();
     expect(t.takeException(), isNull, reason: '$name on $p');
     if (hero && p != 'phone') continue;
     await t.runAsync(() async {

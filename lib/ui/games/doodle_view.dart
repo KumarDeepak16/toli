@@ -65,54 +65,98 @@ class _DoodleViewState extends State<DoodleView> {
         ),
       );
     }
-    return Center(
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            const Status('You pick the word', sub: 'Everybody draws it'),
-            const SizedBox(height: 18),
-            for (final (i, w) in ideas.indexed)
-              Rise(
-                index: i,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: Tap(
-                    onTap: () => _choose(w),
-                    label: w,
-                    child: Glass(
-                      radius: 28,
-                      pad: const EdgeInsets.symmetric(vertical: 17),
-                      child: Center(child: Text(w, style: T.body(18, weight: 650, height: 1.1))),
-                    ),
-                  ),
-                ),
-              ),
-            TextField(
-              controller: _word,
-              maxLength: 30,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.go,
-              onSubmitted: _choose,
-              style: T.body(17, weight: 600),
-              decoration: InputDecoration(
-                hintText: 'Or type your own',
-                hintStyle: T.body(17, color: C.dim),
-                counterText: '',
-                filled: true,
-                fillColor: C.paper,
-                contentPadding: const EdgeInsets.fromLTRB(22, 17, 8, 17),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-                suffixIcon: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Dot(SolarIconsBold.arrowRight, 'Use this word', size: 44, bg: C.ink, fg: C.paper, onTap: () => _choose(_word.text)),
+    return Column(
+      children: [
+        const Status('You pick the word', sub: 'Everybody draws it'),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 14), child: _Cloud(ideas, _choose)),
+          ),
+        ),
+        TextField(
+          controller: _word,
+          maxLength: 30,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.go,
+          onSubmitted: _choose,
+          style: T.body(17, weight: 600),
+          decoration: InputDecoration(
+            hintText: 'Or type your own',
+            hintStyle: T.body(17, color: C.dim),
+            counterText: '',
+            filled: true,
+            fillColor: C.paper,
+            contentPadding: const EdgeInsets.fromLTRB(22, 17, 8, 17),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+            suffixIcon: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Dot(SolarIconsBold.arrowRight, 'Use this word', size: 44, bg: C.ink, fg: C.paper, onTap: () => _choose(_word.text)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Ideas as pills of different sizes that drift a little.
+class _Cloud extends StatefulWidget {
+  const _Cloud(this.ideas, this.onPick);
+  final List<String> ideas;
+  final void Function(String) onPick;
+  @override
+  State<_Cloud> createState() => _CloudState();
+}
+
+class _CloudState extends State<_Cloud> with SingleTickerProviderStateMixin {
+  static const _sizes = [23.0, 17.0, 19.0, 16.0, 21.0, 18.0], _tilts = [-.03, .02, 0.0, .035, -.02];
+  static const _tints = [Color(0xFFFFD66B), Color(0xFFFFB8D2), Color(0xFFBFD6FF), Color(0xFFB9EDCF), C.paper, Color(0xFFFFC9A8), Color(0xFFD8CBFF)];
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 7));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Calm.on.value) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: 9,
+    runSpacing: 11,
+    children: [
+      for (final (i, w) in widget.ideas.indexed)
+        Rise(
+          index: i,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (_, child) {
+              final a = _c.value * 2 * pi + i * 1.7;
+              return Transform.translate(offset: Offset(sin(a) * 2.5, cos(a) * 3.5), child: child);
+            },
+            child: Transform.rotate(
+              angle: _tilts[i % _tilts.length],
+              child: Tap(
+                onTap: () => widget.onPick(w),
+                label: w,
+                child: Container(
+                  padding: EdgeInsets.symmetric(horizontal: _sizes[i % _sizes.length] * .85, vertical: _sizes[i % _sizes.length] * .5),
+                  decoration: lit(_tints[i % _tints.length], radius: 40),
+                  child: Text(w, style: T.body(_sizes[i % _sizes.length], weight: 680, height: 1.1)),
                 ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
-    );
-  }
+    ],
+  );
 }
 
 /// The whole screen is paper. Tools float on top.
@@ -242,7 +286,7 @@ class _Ready extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Prop('g-doodle', size: 150),
+      const GameArt('doodle', size: 140),
       Countdown(
         endsAt: end,
         span: const Duration(milliseconds: Doodle.readyMs),

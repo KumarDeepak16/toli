@@ -30,7 +30,7 @@ void main() {
     return h;
   }
 
-  testWidgets('splash', (t) => shoot(t, '01-splash', () => const Splash(), ms: 1200));
+  testWidgets('splash', (t) => shoot(t, '01-splash', () => const Splash(), ms: 2200));
   testWidgets('profile', (t) => shoot(t, '02-profile', () => const ProfileEdit(first: true)));
   testWidgets('home', (t) => shoot(t, '03-home', () => const Home()));
   testWidgets(
@@ -70,9 +70,12 @@ void main() {
     final all = [for (final p in h.players.value) p.id];
     for (final (i, k) in ['ttt', 'doodle', 'bingo', 'rps', 'guess', 'bingo', 'doodle'].indexed) {
       final m = play(k, k == 'ttt' ? all.take(2).toList() : all, (m) => m.phase == Phase.matchEnd, seed: i);
-      store.addMatch(MatchView(m.view(i.isEven ? h.me.id : all[1], 0)..['champs'] = i == 3 ? [] : [i > 3 || i == 1 ? h.me.id : all[1]]), [
-        for (final id in m.all) h.player(id)!,
-      ], 'x');
+      store.addMatch(
+        MatchView(m.view(i.isEven ? h.me.id : all[1], 0)..['champs'] = i == 3 ? [] : [i > 3 || i == 1 ? h.me.id : all[1]]),
+        [for (final id in m.all) h.player(id)!],
+        'x',
+        h.me.id,
+      );
     }
     await shoot(t, '06-stats', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.chart)));
     await shoot(t, '07-settings', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.settings)));

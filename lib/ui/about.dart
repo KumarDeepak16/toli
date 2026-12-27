@@ -36,7 +36,7 @@ class AboutScreen extends StatelessWidget {
                 child: ListView(
                   padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
                   children: [
-                    const Center(child: Prop('logo', size: 210)),
+                    const Center(child: Prop('logo', size: 200)),
                     const SizedBox(height: 6),
                     Text('toli', textAlign: TextAlign.center, style: T.display(64, height: 1)),
                     Text(

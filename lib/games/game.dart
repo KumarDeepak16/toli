@@ -61,15 +61,15 @@ class GameInfo {
 }
 
 const games = [
-  GameInfo('doodle', 'Doodle', 'One word. Everybody draws.', 8, {
+  GameInfo('doodle', 'Doodle', 'Everybody draws', 8, {
     'secs': ('Drawing time', [30, 60, 90], ['30 s', '60 s', '90 s']),
   }),
-  GameInfo('bingo', 'Bingo', 'Five lines before they do.', 8, {
+  GameInfo('bingo', 'Bingo', 'Five lines first', 8, {
     'fast': ('Pace', [0, 1], ['Slow, take turns', 'Fast, auto call']),
   }),
-  GameInfo('ttt', 'Tic Tac Toe', 'Three in a row. No mercy.', 2, {}),
-  GameInfo('rps', 'Stone Paper Scissors', 'Last hand standing.', 8, {}),
-  GameInfo('guess', 'Guess the Number', 'Higher. Lower. Got it.', 8, {
+  GameInfo('ttt', 'Tic Tac Toe', 'Three in a row', 2, {}),
+  GameInfo('rps', 'Stone Paper Scissors', 'Last hand wins', 8, {}),
+  GameInfo('guess', 'Guess the Number', 'Higher or lower', 8, {
     'max': ('Range', [100, 50, 500], ['1 to 100', '1 to 50', '1 to 500']),
   }),
 ];

@@ -40,7 +40,8 @@ class Bingo extends Game {
     'called': called,
     'ready': [...ready],
     'turn': setup || fast ? null : seats[turn],
-    'lines': {for (final s in seats) s: linesOf(s)},
+    // Only your own count. How close the others are stays a surprise.
+    'lines': marks.containsKey(pid) ? linesOf(pid) : 0,
     if (winners != null) 'boards': {for (final w in winners!) w: boards[w]},
   };
 

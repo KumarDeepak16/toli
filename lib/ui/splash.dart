@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app.dart';
 import '../main.dart';
-import 'buddy.dart';
+import 'art.dart';
 import 'home.dart';
 import 'profile.dart';
 import 'theme.dart';
@@ -14,7 +14,8 @@ bool splashDone = false;
 /// Also the native launch colour, in res/values/colors.xml.
 const splashColor = Color(0xFF191824);
 
-/// The three friends drop in, squash, settle and blink. The name rises behind them.
+/// The gang rises into place, then the name. Everything is painted once and
+/// only moved after that, so slow phones keep up.
 class Splash extends StatefulWidget {
   const Splash({super.key});
   @override
@@ -24,104 +25,129 @@ class Splash extends StatefulWidget {
 class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
     vsync: this,
-    duration: Duration(milliseconds: Calm.on.value ? 500 : 1750),
+    duration: Duration(milliseconds: Calm.on.value ? 700 : 2300),
+  );
+  late final _name = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(.30, .66, curve: Ease.out),
+  );
+  late final _line = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(.42, .76, curve: Ease.out),
+  );
+  late final _hills = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0, .30, curve: Ease.out),
   );
 
   @override
   void initState() {
     super.initState();
-    _c.forward().whenComplete(() {
-      if (!mounted) return;
-      splashDone = true;
-      Navigator.of(context).pushReplacement(screen<void>(store.profile == null ? const ProfileEdit(first: true) : const Home()));
-      WidgetsBinding.instance.addPostFrameCallback((_) => openInvite());
-    });
+    _play();
+  }
+
+  Future<void> _play() async {
+    // Pictures first, then two quiet frames, so nothing loads during the motion.
+    await Gang.load();
+    for (var i = 0; i < 2 && mounted; i++) {
+      setState(() {});
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
+    Sound.play('intro', .9);
+    await _c.forward().orCancel.catchError((_) {});
+    if (!mounted) return;
+    splashDone = true;
+    Navigator.of(context).pushReplacement(screen<void>(store.profile == null ? const ProfileEdit(first: true) : const Home()));
+    WidgetsBinding.instance.addPostFrameCallback((_) => openInvite());
   }
 
   @override
   void dispose() {
+    _name.dispose();
+    _line.dispose();
+    _hills.dispose();
     _c.dispose();
     super.dispose();
   }
+
+  Widget _rise(Animation<double> a, Widget child) => FadeTransition(
+    opacity: a,
+    child: SlideTransition(
+      position: Tween(begin: const Offset(0, .35), end: Offset.zero).animate(a),
+      child: RepaintBoundary(child: child),
+    ),
+  );
+
+  Widget _hill(BoxConstraints b, int i, double top, Color color) => Positioned(
+    left: 0,
+    right: 0,
+    top: b.maxHeight * top,
+    height: b.maxHeight * (1 - top),
+    child: SlideTransition(
+      position: Tween(begin: Offset(0, .5 - i * .2), end: Offset.zero).animate(_hills),
+      child: RepaintBoundary(
+        child: CustomPaint(painter: _Hill(color, flip: i == 1)),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: splashColor,
     body: LayoutBuilder(
       builder: (_, b) {
-        final side = min(b.maxWidth * .84, b.maxHeight * .5);
-        return AnimatedBuilder(
-          animation: _c,
-          builder: (_, _) => Stack(
-            children: [
-              Positioned.fill(child: CustomPaint(painter: SplashPainter(Calm.on.value ? 1 : _c.value))),
-              Align(
-                alignment: const Alignment(0, -.56),
-                child: Builder(
-                  builder: (_) {
-                    final t = Ease.out.transform(((_c.value - .34) / .34).clamp(0, 1));
-                    return Opacity(
-                      opacity: t,
-                      child: Transform.translate(
-                        offset: Offset(0, 40 * (1 - t)),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('toli', style: T.display(118, height: .95, color: C.paper)),
-                            Text('Your gang. Your games.', style: T.body(18, weight: 520, color: const Color(0xFFC9C6DC))),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+        final w = min(b.maxWidth, 520.0);
+        return Stack(
+          children: [
+            _hill(b, 0, .60, const Color(0xFF26243A)),
+            Align(
+              alignment: const Alignment(0, -.46),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _rise(_name, Text('toli', style: T.display(124, height: .95, color: C.paper))),
+                  _rise(_line, Text('Your gang. Your games.', style: T.body(18, weight: 520, color: const Color(0xFFC9C6DC)))),
+                ],
               ),
-              Align(
-                alignment: const Alignment(0, .72),
-                child: SizedBox.square(dimension: side, child: _friends(side)),
-              ),
-            ],
-          ),
+            ),
+            Positioned(
+              left: (b.maxWidth - w) / 2,
+              width: w,
+              top: b.maxHeight * .76 + 34 - w * .355,
+              child: Gang(Calm.on.value ? kAlwaysCompleteAnimation : _c, entrance: true),
+            ),
+            // In front, and there first: their cut edges never show.
+            _hill(b, 1, .76, const Color(0xFF343150)),
+          ],
         );
       },
     ),
   );
-
-  Widget _friends(double side) {
-    if (Calm.on.value) return RawImage(image: Art.of('logo'));
-    final t = ((_c.value - .06) / .52).clamp(0.0, 1.0);
-    // Falls for the first part, then bounces like jelly.
-    final fall = t < .42 ? 1 - pow(t / .42, 2).toDouble() : 0.0;
-    final squash = t < .42 ? -.05 * (1 - fall) : sin((t - .42) / .58 * pi * 3.2) * pow(max(0, 1 - (t - .42) / .58), 1.6) * .17;
-    return Transform(
-      alignment: Alignment.bottomCenter,
-      transform: Matrix4.translationValues(0, -fall * side * 1.9, 0)..scaleByDouble(1 + squash, 1 - squash, 1, 1),
-      child: RawImage(image: Art.of('logo'), filterQuality: FilterQuality.medium),
-    );
-  }
 }
 
-/// Night, with two flat hills rolling up. Same ground as the app icon.
-class SplashPainter extends CustomPainter {
-  SplashPainter(this.t);
-  final double t;
+class _Hill extends CustomPainter {
+  const _Hill(this.color, {required this.flip});
+  final Color color;
+  final bool flip;
   @override
-  void paint(Canvas canvas, Size s) {
-    canvas.drawColor(splashColor, BlendMode.src);
-    for (final (i, (h, a, c)) in const [(.60, .05, Color(0xFF26243A)), (.76, -.045, Color(0xFF343150))].indexed) {
-      final k = Ease.out.transform(((t - i * .08) / .5).clamp(0, 1)), y = s.height * (h + (1 - k) * .45), d = s.height * a;
-      canvas.drawPath(
-        Path()
-          ..moveTo(0, y + d)
-          ..cubicTo(s.width * .30, y - d * 1.8, s.width * .58, y + d * 2, s.width, y - d)
-          ..lineTo(s.width, s.height)
-          ..lineTo(0, s.height)
-          ..close(),
-        Paint()..color = c,
-      );
+  void paint(Canvas c, Size s) {
+    if (flip) {
+      c
+        ..translate(s.width, 0)
+        ..scale(-1, 1);
     }
+    c.drawPath(
+      Path()
+        ..moveTo(0, 34)
+        ..cubicTo(s.width * .30, -40, s.width * .58, 62, s.width, 0)
+        ..lineTo(s.width, s.height + 2)
+        ..lineTo(0, s.height + 2)
+        ..close(),
+      Paint()..color = color,
+    );
   }
 
   @override
-  bool shouldRepaint(SplashPainter o) => o.t != t;
+  bool shouldRepaint(_Hill o) => false;
 }

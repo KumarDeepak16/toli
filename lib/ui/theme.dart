@@ -30,6 +30,34 @@ abstract final class C {
   static Color deep(Color c, [double t = .28]) => Color.lerp(c, ink, t)!;
 }
 
+/// A surface with depth: lit from above, a darker foot below, a soft shadow.
+/// [depth] is how far it stands up; 0 is pressed in.
+BoxDecoration lit(Color c, {double radius = 20, double depth = 4, bool shadow = true, Color? ring}) {
+  final h = HSLColor.fromColor(c), grey = h.saturation < .12 || h.lightness > .97;
+  Color by(double d) => h.withLightness((h.lightness + d).clamp(0, 1)).toColor().withValues(alpha: c.a);
+  final foot = grey ? Color.lerp(c, const Color(0xFF2A2550), .20)! : by(-.15);
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: grey ? [by(.06), c, Color.lerp(c, const Color(0xFF2A2550), .05)!] : [by(.11), c, by(-.035)],
+      stops: const [0, .55, 1],
+    ),
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: ring ?? (grey ? const Color(0xFFFFFFFF) : const Color(0x59FFFFFF)), width: ring == null ? 1.2 : 3),
+    // None when pressed in: it would show through see-through colours.
+    boxShadow: [
+      if (depth > 0) BoxShadow(color: foot, offset: Offset(0, depth)),
+      if (depth > 0 && shadow)
+        BoxShadow(
+          color: (grey ? const Color(0xFF2A2550) : foot).withValues(alpha: grey ? .14 : .34),
+          blurRadius: 4 + depth * 2.5,
+          offset: Offset(0, depth * 2),
+        ),
+    ],
+  );
+}
+
 /// Anek Latin in two voices: a confident one for titles, a quiet one for the rest.
 abstract final class T {
   static TextStyle display(double size, {Color color = C.ink, double height = 1.08}) => TextStyle(

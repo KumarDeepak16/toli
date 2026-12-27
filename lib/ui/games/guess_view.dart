@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
@@ -34,6 +35,11 @@ class _GuessViewState extends State<GuessView> {
     if (_n != before) Buzz.light();
   }
 
+  Future<void> _type() async {
+    final n = await sheet<int>(context, (_) => _Type(_low, _high));
+    if (n != null && mounted) _set(n.toDouble());
+  }
+
   @override
   Widget build(BuildContext context) {
     final m = widget.m, room = widget.room, g = m.g!;
@@ -57,7 +63,21 @@ class _GuessViewState extends State<GuessView> {
                   scale: secret != null ? 1.12 : 1,
                   duration: Ease.slow,
                   curve: Ease.pop,
-                  child: Text('$shown', style: T.count((b.maxHeight * .74).clamp(64, 210), color: C.ink)),
+                  child: Tap(
+                    onTap: secret != null ? null : _type,
+                    label: secret != null ? '$shown' : '$shown, tap to type a number',
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Same width as the pen, so the number stays centred.
+                        if (secret == null) const SizedBox(width: 40),
+                        Text('$shown', style: T.count((b.maxHeight * .74).clamp(64, 210), color: C.ink)),
+                        if (secret == null)
+                          Container(width: 40, height: 40, decoration: lit(C.paper, depth: 3), child: const Icon(SolarIconsBold.pen, size: 19)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -139,6 +159,56 @@ class _GuessViewState extends State<GuessView> {
       ],
     );
   }
+}
+
+/// Type a number instead of dragging to it.
+class _Type extends StatefulWidget {
+  const _Type(this.low, this.high);
+  final int low, high;
+  @override
+  State<_Type> createState() => _TypeState();
+}
+
+class _TypeState extends State<_Type> {
+  final _c = TextEditingController();
+  int? get _n {
+    final n = int.tryParse(_c.text);
+    return n != null && n >= widget.low && n <= widget.high ? n : null;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _done() => _n == null ? nope('Pick from ${widget.low} to ${widget.high}') : Navigator.pop(context, _n);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text('From ${widget.low} to ${widget.high}', style: T.body(16, color: C.dim)),
+      TextField(
+        controller: _c,
+        autofocus: true,
+        textAlign: TextAlign.center,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter('${widget.high}'.length)],
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _done(),
+        style: T.count(84),
+        cursorColor: C.coral,
+        decoration: InputDecoration(
+          border: InputBorder.none,
+          hintText: '${widget.low}',
+          hintStyle: T.count(84, color: const Color(0x2615141B)),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Pill('Use this number', onTap: _n == null ? null : _done),
+    ],
+  );
 }
 
 /// Drag to turn. Numbers already ruled out are faded.

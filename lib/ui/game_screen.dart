@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../core/level.dart';
 import '../games/game.dart';
 import '../net/room.dart';
 import '../net/talk.dart';
@@ -16,6 +17,7 @@ import 'games/guess_view.dart';
 import 'games/rps_view.dart';
 import 'games/ttt_view.dart';
 import 'kit.dart';
+import 'player_card.dart';
 import 'rules.dart';
 import 'theme.dart';
 import 'voice.dart';
@@ -164,7 +166,7 @@ class Seats extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: talk,
-    builder: (_, _) => SizedBox(height: height, child: m.all.length == 2 ? _duel() : _table()),
+    builder: (context, _) => SizedBox(height: height, child: m.all.length == 2 ? _duel(context) : _table()),
   );
 
   bool _here(String id) => m.seats.contains(id) && (room.player(id)?.online ?? false);
@@ -180,7 +182,6 @@ class Seats extends StatelessWidget {
 
   Widget _face(String id, double size, {bool score = true}) {
     final speaking = id == room.me.id ? talk.micOn : talk.live.contains(id);
-    final lines = (m.g?['lines'] as Map?)?[id] as int?;
     return SizedBox.square(
       dimension: size,
       child: Stack(
@@ -189,14 +190,7 @@ class Seats extends StatelessWidget {
           AnimatedOpacity(
             duration: Ease.base,
             opacity: _here(id) ? 1 : .4,
-            // In Bingo the ring fills up, one part per finished line.
-            child: CustomPaint(
-              foregroundPainter: lines == null ? null : _Progress(lines.clamp(0, 5)),
-              child: Padding(
-                padding: EdgeInsets.all(lines == null ? 0 : 3),
-                child: Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: size - (lines == null ? 0 : 6), mood: _mood(id)),
-              ),
-            ),
+            child: Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: size, mood: _mood(id)),
           ),
           if (score)
             Positioned(
@@ -228,11 +222,11 @@ class Seats extends StatelessWidget {
 
   String _label(String id) => '${nameOf(room, id)}, ${m.wins[id] ?? 0} rounds won${_turn == id ? ', playing now' : ''}${_here(id) ? '' : ', away'}';
 
-  Widget _duel() {
-    Widget side(String id, {required bool flip}) => Expanded(
-      child: Semantics(
+  Widget _duel(BuildContext context) {
+    Widget side(BuildContext context, String id, {required bool flip}) => Expanded(
+      child: Tap(
         label: _label(id),
-        excludeSemantics: true,
+        onTap: () => _open(context, id),
         child: AnimatedOpacity(
           duration: Ease.base,
           opacity: _turn == null || _turn == id ? 1 : .5,
@@ -253,83 +247,130 @@ class Seats extends StatelessWidget {
     );
     return Row(
       children: [
-        side(m.all[0], flip: false),
+        side(context, m.all[0], flip: false),
         Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: clock(m)),
-        side(m.all[1], flip: true),
+        side(context, m.all[1], flip: true),
       ],
     );
   }
 
-  Widget _table() => LayoutBuilder(
-    builder: (_, b) {
-      final n = m.all.length, free = b.maxWidth - 48;
-      // No room for a name on a small phone with a full table: the white seat alone shows the turn.
-      final open = _turn == null || (free - 74) / n < 30 ? 0.0 : 74.0, each = (free - open) / n;
-      final size = min(44.0, each - 6), slot = min(each, size + 14);
-      return Row(
-        children: [
-          Expanded(
-            child: Row(
-              mainAxisAlignment: _turn == null ? MainAxisAlignment.center : MainAxisAlignment.start,
-              children: [
-                for (final id in m.all)
-                  Semantics(
-                    label: _label(id),
-                    excludeSemantics: true,
-                    child: AnimatedContainer(
-                      duration: Ease.base,
-                      curve: Ease.out,
-                      width: slot + (_turn == id ? open : 0),
-                      height: height - 4,
-                      decoration: BoxDecoration(color: _turn == id ? C.paper : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(26)),
-                      child: Row(
-                        mainAxisAlignment: _turn == id && open > 0 ? MainAxisAlignment.start : MainAxisAlignment.center,
-                        children: [
-                          if (_turn == id && open > 0) const SizedBox(width: 4),
-                          _face(id, size),
-                          if (_turn == id)
-                            Expanded(
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 7, right: 4),
-                                child: Text(
-                                  nameOf(this.room, id),
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.fade,
-                                  style: T.body(14, weight: 650, height: 1.1),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          clock(m),
-        ],
-      );
-    },
+  Widget _table() => Row(
+    children: [
+      Expanded(
+        child: _Strip(ids: m.all, active: _turn, label: _label, face: (id) => _face(id, 42), name: (id) => nameOf(room, id), onTap: (c, id) => _open(c, id)),
+      ),
+      const SizedBox(width: 8),
+      clock(m),
+    ],
   );
+
+  void _open(BuildContext context, String id) {
+    final p = id == room.me.id ? room.me : room.player(id);
+    if (p != null) showPlayer(context, p);
+  }
 }
 
-/// Five arcs around a face.
-class _Progress extends CustomPainter {
-  _Progress(this.n);
-  final int n;
+/// Faces in a row. Few are centred, many scroll sideways, and whoever is up
+/// slides into view and shows a name.
+class _Strip extends StatefulWidget {
+  const _Strip({required this.ids, required this.active, required this.label, required this.face, required this.name, required this.onTap});
+  final List<String> ids;
+  final String? active;
+  final String Function(String) label, name;
+  final Widget Function(String) face;
+  final void Function(BuildContext, String) onTap;
   @override
-  void paint(Canvas canvas, Size size) {
-    final r = (Offset.zero & size).deflate(1.5);
-    const step = 2 * pi / 5, gap = .22;
-    for (var i = 0; i < 5; i++) {
-      canvas.drawArc(r, -pi / 2 + i * step + gap / 2, step - gap, false, BuddyPainter.line(3, i < n ? C.ink : const Color(0x2615141B)));
-    }
+  State<_Strip> createState() => _StripState();
+}
+
+class _StripState extends State<_Strip> {
+  static const _slot = 54.0, _open = 84.0;
+  final _c = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _follow();
   }
 
   @override
-  bool shouldRepaint(_Progress o) => o.n != n;
+  void didUpdateWidget(_Strip old) {
+    super.didUpdateWidget(old);
+    if (old.active != widget.active) _follow();
+  }
+
+  void _follow() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final i = widget.ids.indexOf(widget.active ?? '');
+    if (i < 0 || !_c.hasClients) return;
+    final p = _c.position,
+        to = (i * _slot + (_slot + _open) / 2 - p.viewportDimension / 2)
+            .clamp(0.0, max<double>(0, widget.ids.length * _slot + _open - p.viewportDimension))
+            .toDouble();
+    _c.animateTo(to, duration: Ease.slow, curve: Ease.out);
+  });
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, b) => ShaderMask(
+      // Faces fade out at the edge, which says there are more.
+      shaderCallback: (r) =>
+          const LinearGradient(colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)], stops: [0, .03, .95, 1]).createShader(r),
+      blendMode: BlendMode.dstIn,
+      child: SingleChildScrollView(
+        controller: _c,
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: b.maxWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final id in widget.ids)
+                Tap(
+                  onTap: () => widget.onTap(context, id),
+                  label: widget.label(id),
+                  child: AnimatedContainer(
+                    duration: Ease.base,
+                    curve: Ease.out,
+                    width: _slot + (widget.active == id ? _open : 0),
+                    height: Seats.height - 2,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    decoration: BoxDecoration(
+                      color: widget.active == id ? C.paper : const Color(0x00FFFFFF),
+                      borderRadius: BorderRadius.circular(18),
+                      boxShadow: [BoxShadow(color: Color(widget.active == id ? 0x1F2A2550 : 0x002A2550), blurRadius: 12, offset: const Offset(0, 4))],
+                    ),
+                    child: Row(
+                      children: [
+                        widget.face(id),
+                        if (widget.active == id)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 9),
+                              child: Text(
+                                widget.name(id),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.fade,
+                                style: T.body(14.5, weight: 680, height: 1.1),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Intro extends StatelessWidget {
@@ -467,7 +508,8 @@ class _MatchEnd extends StatelessWidget {
                                   index: 2,
                                   child: Text(sub, textAlign: TextAlign.center, style: T.body(17, weight: 540)),
                                 ),
-                                const SizedBox(height: 18),
+                                if (m.all.contains(me)) const _Earned(),
+                                const SizedBox(height: 16),
                                 Rise(
                                   index: 3,
                                   child: Glass(
@@ -529,6 +571,69 @@ class _MatchEnd extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Points from this match, counted up, with the level bar.
+class _Earned extends StatelessWidget {
+  const _Earned();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([earned, leveledUp]),
+    builder: (_, _) {
+      final score = store.score, level = Level.of(score), up = leveledUp.value == level;
+      return Rise(
+        index: 3,
+        child: Container(
+          margin: const EdgeInsets.only(top: 14),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(24)),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      up ? 'Level up! ${Level.title(level)} $level' : '${Level.title(level)}, level $level',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: T.body(16, weight: 680),
+                    ),
+                  ),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: earned.value.toDouble()),
+                    duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 900),
+                    curve: Ease.out,
+                    builder: (_, v, _) => Text('+${v.round()}', style: T.count(22, color: const Color(0xFF13834F))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              LevelBar(score),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// How far to the next level.
+class LevelBar extends StatelessWidget {
+  const LevelBar(this.score, {super.key});
+  final int score;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '${(Level.progress(score) * 100).round()} percent to the next level',
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(5),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: Level.progress(score)),
+        duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 900),
+        curve: Ease.out,
+        builder: (_, v, _) => LinearProgressIndicator(value: v, minHeight: 10, color: C.sun, backgroundColor: const Color(0x1F15141B)),
+      ),
+    ),
+  );
 }
 
 /// Keeps the board square and as big as the space allows.

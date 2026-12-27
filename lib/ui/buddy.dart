@@ -217,12 +217,13 @@ class BuddyPainter extends CustomPainter {
       final circle = Rect.fromCircle(center: centre, radius: r);
       canvas.drawCircle(centre, r, Paint()..color = C.tint(c, .66));
       // Heads may rise out of the circle, shoulders may not.
-      if (!shape)
+      if (!shape) {
         canvas.clipPath(
           Path()
             ..addOval(circle)
             ..addRect(Rect.fromLTWH(0, 0, s, s * .56)),
         );
+      }
     }
     // Everything below uses a field where 1.0 is the picture's width.
     final fit = disc ? (shape ? .88 : .92) : 1.0;
@@ -458,31 +459,15 @@ class BuddyPainter extends CustomPainter {
 
   void _mouth(Canvas canvas, int kind, Offset at, bool dark) {
     final pen = line(.038, dark ? C.paper : ink);
-    void laugh({double w = .125, bool tongue = false}) {
-      final p = Path()
-        ..moveTo(at.dx - w, at.dy - .03)
-        ..quadraticBezierTo(at.dx, at.dy + .015, at.dx + w, at.dy - .03)
-        ..cubicTo(at.dx + w * .95, at.dy + .15, at.dx - w * .95, at.dy + .15, at.dx - w, at.dy - .03)
-        ..close();
-      canvas
-        ..drawPath(p, Paint()..color = const Color(0xFF3A1020))
-        ..save()
-        ..clipPath(p)
-        ..drawOval(Rect.fromCenter(center: at + const Offset(0, .10), width: w * 1.3, height: .10), Paint()..color = const Color(0xFFFF6B7D))
-        ..drawRect(Rect.fromLTWH(at.dx - w * .8, at.dy - .05, w * 1.6, .045), Paint()..color = C.paper)
-        ..restore()
-        ..drawPath(p, line(.018, dark ? C.paper : const Color(0xFF3A1020)));
-    }
-
     void smile(double w) => canvas.drawArc(Rect.fromCenter(center: at + const Offset(0, -.045), width: w, height: w * .8), .35, pi - .7, false, pen);
 
     switch (mood) {
       case Mood.happy || Mood.cheer:
-        return laugh();
+        return smile(.29);
       case Mood.sad:
         return canvas.drawArc(Rect.fromCenter(center: at + const Offset(0, .06), width: .17, height: .13), pi + .4, pi - .8, false, pen);
       case Mood.shock:
-        return canvas.drawOval(Rect.fromCenter(center: at + const Offset(0, .015), width: .09, height: .12), Paint()..color = const Color(0xFF3A1020));
+        return canvas.drawOval(Rect.fromCenter(center: at + const Offset(0, .015), width: .075, height: .095), pen);
       case Mood.think:
         return canvas.drawLine(at + const Offset(-.05, .01), at + const Offset(.06, -.012), pen);
       case Mood.sleep:
@@ -492,8 +477,8 @@ class BuddyPainter extends CustomPainter {
       default:
     }
     switch (kind) {
-      case 1:
-        laugh();
+      case 1: // wide
+        smile(.29);
       case 2: // smirk
         canvas.drawPath(
           Path()
@@ -501,8 +486,8 @@ class BuddyPainter extends CustomPainter {
             ..quadraticBezierTo(at.dx + .05, at.dy + .04, at.dx + .10, at.dy - .045),
           pen,
         );
-      case 3:
-        canvas.drawOval(Rect.fromCenter(center: at, width: .07, height: .085), Paint()..color = const Color(0xFF3A1020));
+      case 3: // calm
+        canvas.drawLine(at + const Offset(-.06, 0), at + const Offset(.06, 0), pen);
       case 4: // cat
         canvas.drawPath(
           Path()
@@ -511,15 +496,10 @@ class BuddyPainter extends CustomPainter {
             ..quadraticBezierTo(at.dx + .055, at.dy + .055, at.dx + .11, at.dy - .025),
           pen,
         );
-      case 5: // tongue out
-        canvas.drawPath(
-          Path()
-            ..moveTo(at.dx - .005, at.dy + .02)
-            ..lineTo(at.dx + .085, at.dy + .005)
-            ..cubicTo(at.dx + .10, at.dy + .11, at.dx + .01, at.dy + .12, at.dx - .005, at.dy + .02)
-            ..close(),
-          Paint()..color = const Color(0xFFFF6B7D),
-        );
+      case 5: // dimples
+        for (final d in const [-1.0, 1.0]) {
+          canvas.drawArc(Rect.fromCenter(center: at + Offset(d * .135, -.035), width: .05, height: .07), d < 0 ? pi * .75 : -pi * .25, pi / 2, false, pen);
+        }
         smile(.22);
       default:
         smile(.20);

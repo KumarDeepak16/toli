@@ -2,11 +2,15 @@ import 'dart:math';
 
 /// Words offered when only people play.
 const words = [
-  'Auto rickshaw', 'Cutting chai', 'Mango', 'Kite', 'Elephant', 'Cricket bat', 'Samosa', 'Peacock', 'Dhol',
-  'Monsoon', 'Tiger', 'Umbrella', 'Train', 'Lighthouse', 'Robot', 'Octopus', 'Bicycle', 'Dragon', 'Volcano',
-  'Pizza', 'Astronaut', 'Camel', 'Treasure map', 'Haunted house', 'Mermaid', 'Penguin', 'Dinosaur', 'Lassi',
-  'Snake charmer', 'Wedding', 'Traffic jam', 'Sleeping cat', 'Angry chef', 'Flying car', 'Beach day', 'Superhero',
-  'Banana', 'Guitar', 'Spider', 'Castle', 'Pirate', 'Owl', 'Cactus', 'Jalebi', 'Lunch box', 'Street dog', //
+  'Auto rickshaw', 'Cutting chai', 'Mango', 'Kite', 'Elephant', 'Cricket bat', 'Samosa', 'Peacock', 'Rainy day', 'Tiger', //
+  'Umbrella', 'Train', 'Lighthouse', 'Robot', 'Octopus', 'Bicycle', 'Dragon', 'Volcano', 'Pizza', 'Astronaut', 'Camel',
+  'Treasure map', 'Haunted house', 'Mermaid', 'Penguin', 'Dinosaur', 'Milkshake', 'Wedding', 'Traffic jam', 'Sleeping cat',
+  'Angry chef', 'Flying car', 'Beach day', 'Superhero', 'Banana', 'Guitar', 'Spider', 'Castle', 'Pirate', 'Owl', 'Cactus',
+  'Lunch box', 'Street dog', 'Monday morning', 'Alien selfie', 'Bad haircut', 'Lost sock', 'Dancing potato', 'Lazy sloth',
+  'First day at gym', 'Burnt toast', 'Giant burger', 'Secret agent', 'Snowball fight', 'Roller coaster', 'Hot air balloon',
+  'Movie night', 'Ghost at work', 'Yoga cow', 'Shark in a suit', 'Moon picnic', 'Sleepy teacher', 'Selfie stick', 'Wi-Fi monster',
+  'Grandma on a bike', 'Cat judge', 'Rubber duck', 'Time machine', 'Tiny king', 'Noodle fight', 'Magic lamp', 'Submarine',
+  'Campfire', 'Skateboard', 'Headphones', 'Popcorn', 'Fire truck', 'Beehive', 'Windmill', 'Cup noodles', 'Football goal',
 ];
 
 /// Words a CPU knows how to draw, with the strokes for each.

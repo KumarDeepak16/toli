@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:path_provider/path_provider.dart';
 
 import '../net/code.dart';
 import '../net/files.dart';
 import '../net/room.dart';
+import 'level.dart';
 
 /// Everything the app remembers, on this phone only: one small JSON file,
 /// one line-per-message file per room, and shared files.
@@ -49,8 +51,15 @@ class Store {
 
   Player? get profile {
     final p = Player.parse(_j['me']);
-    return p == null || !isId(p.id) ? null : p;
+    if (p == null || !isId(p.id)) return null;
+    return p
+      ..played = _count('played')
+      ..won = _count('won')
+      ..score = _count('score');
   }
+
+  int _count(String k) => _j[k] is int ? _j[k] as int : 0;
+  int get score => _count('score');
 
   void saveProfile(String name, List<int> look) {
     _j['me'] = Player(profile?.id ?? randomId(), name, look).toJson();
@@ -80,7 +89,27 @@ class Store {
 
   List<PastMatch> get history => [for (final h in _j['history'] as List? ?? const []) ?PastMatch.parse(h)];
 
-  void addMatch(MatchView m, List<Player> players, String log) {
+  /// Saves a match and adds its points. Returns the points earned.
+  int addMatch(MatchView m, List<Player> players, String log, String me) {
+    final won = m.champs.contains(me);
+    var streak = 0;
+    for (final h in history) {
+      if (!h.champs.contains(me)) break;
+      streak++;
+    }
+    final others = players.where((p) => p.id != me);
+    final points = Level.points(
+      won: won,
+      tied: m.champs.isEmpty,
+      roundsWon: m.wins[me] ?? 0,
+      people: players.length,
+      // People count as the middle strength.
+      toughest: others.map((p) => p.level ?? 1).fold(0, max),
+      streak: won ? streak : 0,
+    );
+    _j['score'] = _count('score') + points;
+    _j['played'] = _count('played') + 1;
+    if (won) _j['won'] = _count('won') + 1;
     final list = [...?(_j['history'] as List?)];
     list.insert(0, {
       'kind': m.kind,
@@ -94,10 +123,13 @@ class Store {
     });
     _j['history'] = list.take(200).toList();
     _save();
+    return points;
   }
 
   void clearHistory() {
-    _j['history'] = null;
+    for (final k in ['history', 'score', 'played', 'won']) {
+      _j[k] = null;
+    }
     _save();
     _writing = _writing
         .then((_) async {

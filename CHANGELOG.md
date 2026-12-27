@@ -10,6 +10,6 @@ First release.
 - Rooms for up to 8, hosted by one of the phones. Same Wi-Fi, hotspot or internet
 - CPU players at three strengths, best of 1, 3, 5 or 7
 - Encrypted chat with stickers, doodles, photos and files, and live voice that asks first
-- 18 characters with their own eyes, mouths, colours and headwear
+- 19 characters with their own eyes, mouths, colours and headwear
 - Spoken rules, stats, match history
 - Lighter motion in battery saver

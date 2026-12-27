@@ -136,7 +136,7 @@ void main() {
       ),
       ('nope', 'x'),
     ]) {
-      expect(ChatMsg.parse({'id': id, 'from': 'a', 'k': k, 'b': b}), isNull, reason: '$k');
+      expect(ChatMsg.parse({'id': id, 'from': 'a', 'k': k, 'b': b}), isNull, reason: k);
     }
   });
 }

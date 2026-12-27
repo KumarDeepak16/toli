@@ -60,51 +60,85 @@ class _TapState extends State<Tap> {
   }
 }
 
-/// The one button shape. Ink by default, any pigment on request.
-class Pill extends StatelessWidget {
-  const Pill(this.label, {super.key, this.icon, this.onTap, this.color = C.ink, this.busy = false, this.small = false, this.wide = true});
+/// The one button. Soft, lit from above, standing on a darker foot; pressing
+/// sinks it, like a real key.
+class Pill extends StatefulWidget {
+  const Pill(this.label, {super.key, this.icon, this.onTap, this.color = C.sun, this.busy = false, this.small = false, this.wide = true});
   final String label;
   final IconData? icon;
   final VoidCallback? onTap;
   final Color color;
   final bool busy, small, wide;
+  @override
+  State<Pill> createState() => _PillState();
+}
+
+class _PillState extends State<Pill> {
+  bool _down = false;
+  void _set(bool v) => mounted && _down != v ? setState(() => _down = v) : null;
 
   @override
   Widget build(BuildContext context) {
-    final off = onTap == null && !busy;
-    final fg = color.computeLuminance() > .45 ? C.ink : C.paper;
-    return Tap(
-      onTap: busy ? null : onTap,
-      label: label,
-      child: AnimatedOpacity(
-        duration: Ease.fast,
-        opacity: off ? .35 : 1,
-        child: Container(
-          height: small ? 42 : 54,
-          width: wide ? double.infinity : null,
-          padding: EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(40), color: color),
-          child: Row(
-            mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (busy)
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.6, color: fg)),
-                )
-              else if (icon != null)
-                Padding(
-                  padding: EdgeInsets.only(right: small ? 8 : 10),
-                  child: Icon(icon, size: small ? 18 : 22, color: fg),
-                ),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1, style: T.body(small ? 15 : 17, color: fg, weight: 650, height: 1.1)),
+    final w = widget, off = w.onTap == null && !w.busy, on = w.onTap != null && !w.busy;
+    final fg = w.color.computeLuminance() > .30 ? C.ink : C.paper;
+    final deep = w.small ? 3.0 : 5.0, h = w.small ? 38.0 : 52.0, sunk = _down || off;
+    return Semantics(
+      button: true,
+      enabled: on,
+      label: w.label,
+      excludeSemantics: true,
+      onTap: on ? w.onTap : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: on ? (_) => _set(true) : null,
+        onTapCancel: () => _set(false),
+        onTapUp: (_) => _set(false),
+        onTap: !on
+            ? null
+            : () {
+                Sound.play('tap', .5);
+                Buzz.light();
+                w.onTap!();
+              },
+        child: AnimatedOpacity(
+          duration: Ease.fast,
+          opacity: off ? .45 : 1,
+          child: SizedBox(
+            height: h + deep,
+            width: w.wide ? double.infinity : null,
+            child: AnimatedPadding(
+              duration: _down ? const Duration(milliseconds: 60) : Ease.fast,
+              curve: Ease.out,
+              padding: EdgeInsets.only(top: sunk ? deep : 0, bottom: sunk ? 0 : deep),
+              child: DecoratedBox(
+                decoration: lit(w.color, radius: (w.small ? 38 : 52) / 2, depth: sunk ? 0 : deep),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: w.small ? 13 : 18),
+                  child: Row(
+                    mainAxisSize: w.wide ? MainAxisSize.max : MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (w.busy)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.6, color: fg)),
+                        )
+                      else if (w.icon != null)
+                        Padding(
+                          padding: EdgeInsets.only(right: w.small ? 7 : 10),
+                          child: Icon(w.icon, size: w.small ? 17 : 21, color: fg),
+                        ),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(w.label, maxLines: 1, style: T.body(w.small ? 14.5 : 17, color: fg, weight: 700, height: 1.1)),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -301,7 +335,7 @@ Future<bool> confirm(BuildContext context, String title, String text, String yes
           const SizedBox(height: 24),
           Pill(yes, color: color, onTap: () => Navigator.pop(c, true)),
           const SizedBox(height: 10),
-          Pill('Stay', color: C.mist, onTap: () => Navigator.pop(c, false)),
+          Pill('Stay', color: C.paper, onTap: () => Navigator.pop(c, false)),
         ],
       ),
     ) ??
@@ -320,7 +354,7 @@ void toast(
   String? yes,
   String? no,
   ValueChanged<bool>? onAnswer,
-}) => toastKey.currentState?.show(_Note(text, title, icon, color, look, onTap, yes, no, onAnswer));
+}) => toastKey.currentState?._show(_Note(text, title, icon, color, look, onTap, yes, no, onAnswer));
 
 class _Note {
   const _Note(this.text, this.title, this.icon, this.color, this.look, this.onTap, this.yes, this.no, this.onAnswer);
@@ -349,7 +383,7 @@ class ToasterState extends State<Toaster> {
   bool _up = false;
   Timer? _hide;
 
-  void show(_Note n) {
+  void _show(_Note n) {
     if (_up && _n.onAnswer != null && n.onAnswer == null) return;
     _hide?.cancel();
     setState(() {
@@ -452,7 +486,7 @@ class ToasterState extends State<Toaster> {
         ),
         if (_n.onAnswer != null) ...[
           const SizedBox(width: 8),
-          Pill(_n.no ?? 'Not now', small: true, wide: false, color: C.mist, onTap: () => _answer(false)),
+          Pill(_n.no ?? 'Not now', small: true, wide: false, color: C.paper, onTap: () => _answer(false)),
           const SizedBox(width: 6),
           Pill(_n.yes ?? 'Yes', small: true, wide: false, onTap: () => _answer(true)),
         ],
