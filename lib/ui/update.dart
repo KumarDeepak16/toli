@@ -14,8 +14,7 @@ bool _asked = false;
 /// Once per start, quietly. A version you put off is not offered again by
 /// itself; Settings still has it.
 Future<void> offerUpdate(BuildContext context) async {
-  // A build with its own clips would lose them to the public version.
-  if (_asked || Sound.extra.isNotEmpty) return;
+  if (_asked) return;
   _asked = true;
   try {
     final u = await Update.find(appVersion);

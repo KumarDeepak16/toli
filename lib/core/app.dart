@@ -104,8 +104,7 @@ abstract final class Sound {
     }, onError: (_) {});
   }
 
-  /// Clips a private build may carry, named my-win-Some_name.mp3 (or lose, any).
-  /// The public app has none.
+  /// Meme clips, named my-win-Some_name.mp3 (or lose, any). Any file added is picked up.
   static List<String> extra = const [];
   static final _extra = RegExp(r'^assets/voice/(my-(?:win|lose|any)-\w+)\.mp3$');
 
@@ -159,7 +158,7 @@ abstract final class Sound {
     });
   }
 
-  /// After a round, a clip of a private build takes the place of a voice line.
+  /// After a round, a meme clip takes the place of a voice line.
   /// [mood] is win, lose or any.
   static bool own(String mood, {int after = 0}) {
     final all = [

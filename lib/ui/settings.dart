@@ -81,32 +81,29 @@ class _SettingsTabState extends State<SettingsTab> {
               ],
             ),
           ),
-          // A build with its own clips would lose them to the public version.
-          if (Sound.extra.isEmpty) ...[
-            const SizedBox(height: 12),
-            Tap(
-              onTap: _checking
-                  ? null
-                  : () async {
-                      setState(() => _checking = true);
-                      await checkUpdate(context);
-                      if (mounted) setState(() => _checking = false);
-                    },
-              child: Glass(
-                radius: 30,
-                pad: const EdgeInsets.fromLTRB(14, 6, 18, 6),
-                child: SettingRow(
-                  icon: SolarIconsBold.downloadMinimalistic,
-                  color: C.sky,
-                  title: 'Check for updates',
-                  text: 'You have $appVersion',
-                  end: _checking
-                      ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.6, color: C.ink))
-                      : const Icon(SolarIconsOutline.altArrowRight, size: 20),
-                ),
+          const SizedBox(height: 12),
+          Tap(
+            onTap: _checking
+                ? null
+                : () async {
+                    setState(() => _checking = true);
+                    await checkUpdate(context);
+                    if (mounted) setState(() => _checking = false);
+                  },
+            child: Glass(
+              radius: 30,
+              pad: const EdgeInsets.fromLTRB(14, 6, 18, 6),
+              child: SettingRow(
+                icon: SolarIconsBold.downloadMinimalistic,
+                color: C.sky,
+                title: 'Check for updates',
+                text: 'You have $appVersion',
+                end: _checking
+                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.6, color: C.ink))
+                    : const Icon(SolarIconsOutline.altArrowRight, size: 20),
               ),
             ),
-          ],
+          ),
           const SizedBox(height: 12),
           Tap(
             onTap: () => Navigator.push(context, screen<void>(const AboutScreen())),
