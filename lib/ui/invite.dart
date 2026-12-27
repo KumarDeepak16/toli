@@ -14,6 +14,11 @@ import 'theme.dart';
 
 String inviteText(Room r) => '${r.me.name} wants to play on Toli.\nTap to join the room:\n${inviteLink(r.code)}\n\nCode: ${prettyCode(r.code)}';
 
+/// For friends who do not have the app yet.
+const shareText = 'Come play Toli with me. Five party games for the gang, free, no account.\nGet the app: $site';
+
+Future<void> shareApp() => SharePlus.instance.share(ShareParams(text: shareText));
+
 Future<void> shareWhatsApp(Room r) async {
   final text = Uri.encodeComponent(inviteText(r));
   // The app first, its web page when it is not installed.

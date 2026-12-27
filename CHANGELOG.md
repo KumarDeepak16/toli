@@ -2,6 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.0.2
+
+- Share this app: one tap in Settings sends friends the download link
+- The download address, toli.1619.in, is shown in Settings and in About
+
 ## 1.0.1
 
 - Fixed: the keyboard closed by itself while typing your name

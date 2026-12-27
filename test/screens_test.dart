@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
@@ -33,6 +34,28 @@ void main() {
 
   testWidgets('splash', (t) => shoot(t, '01-splash', () => const Splash(), ms: 2200));
   testWidgets('profile', (t) => shoot(t, '02-profile', () => const ProfileEdit(first: true)));
+  testWidgets('settings: share the app', (t) async {
+    final sent = <Object?>[];
+    const channel = MethodChannel('dev.fluttercommunity.plus/share');
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      sent.add((c.arguments as Map)['text']);
+      return 'done';
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await shoot(
+      t,
+      '07-settings-share',
+      () => const Home(),
+      then: (t) async {
+        await t.tap(find.byIcon(SolarIconsOutline.settings));
+        await t.pump(const Duration(seconds: 1));
+        await t.scrollUntilVisible(find.text('About Toli'), 200, scrollable: find.byType(Scrollable).last);
+        await t.tap(find.text('Share this app'));
+      },
+    );
+    expect(sent, isNotEmpty);
+    expect(sent.first, contains('https://toli.1619.in'));
+  });
   testWidgets('home', (t) => shoot(t, '03-home', () => const Home()));
   testWidgets(
     'setup solo',

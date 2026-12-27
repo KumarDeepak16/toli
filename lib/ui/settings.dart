@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../net/code.dart';
 import 'about.dart';
 import 'buddy.dart';
+import 'invite.dart';
 import 'kit.dart';
 import 'profile.dart';
 import 'theme.dart';
@@ -101,6 +103,21 @@ class _SettingsTabState extends State<SettingsTab> {
                 end: _checking
                     ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.6, color: C.ink))
                     : const Icon(SolarIconsOutline.altArrowRight, size: 20),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Tap(
+            onTap: shareApp,
+            child: Glass(
+              radius: 30,
+              pad: const EdgeInsets.fromLTRB(14, 6, 18, 6),
+              child: SettingRow(
+                icon: SolarIconsBold.share,
+                color: C.green,
+                title: 'Share this app',
+                text: Uri.parse(site).host,
+                end: const Icon(SolarIconsOutline.altArrowRight, size: 20),
               ),
             ),
           ),

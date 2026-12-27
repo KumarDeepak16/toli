@@ -3,6 +3,7 @@ import 'package:solar_icons/solar_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app.dart';
+import '../net/code.dart';
 import 'art.dart';
 import 'buddy.dart';
 import 'kit.dart';
@@ -90,6 +91,7 @@ class AboutScreen extends StatelessWidget {
                         child: Column(
                           children: [
                             for (final (icon, color, title, text, url) in [
+                              (const Icon(SolarIconsBold.gamepad, size: 23, color: C.paper), C.sun, 'Get Toli', Uri.parse(site).host, site),
                               (const Icon(SolarIconsBold.global, size: 23, color: C.paper), C.green, 'Website', '1619.in', 'https://1619.in/'),
                               (_brand('linkedin'), const Color(0xFF0A66C2), 'LinkedIn', 'deepakkumar1916', 'https://www.linkedin.com/in/deepakkumar1916/'),
                               (_brand('github'), C.ink, 'GitHub', 'KumarDeepak16', 'https://github.com/KumarDeepak16'),
