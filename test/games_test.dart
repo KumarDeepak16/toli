@@ -63,16 +63,45 @@ void main() {
     expect(f.act('a', {'n': 5}, 0), isNotNull, reason: 'not called yet');
   });
 
-  test('guess: range is enforced and the secret stays on the host', () {
-    final g = Guess(['a', 'b'], Random(3), max: 100)..start(0);
-    expect(g.view('a').containsKey('secret'), isFalse);
+  test('guess: everyone hides a number and cracks the next player', () {
+    final g = Guess(['a', 'b', 'c'], Random(3), max: 100)..start(0);
     expect(g.act('a', {'n': 0}, 0), isNotNull);
-    final n = g.secret == 50 ? 51 : 50;
-    expect(g.act('a', {'n': n}, 0), isNull);
-    expect(g.act('a', {'n': 1}, 0), isNotNull, reason: 'turn passed');
-    expect(g.act('b', {'n': n}, 0), isNotNull, reason: 'ruled out');
-    expect(g.act('b', {'n': g.secret}, 0), isNull);
-    expect(g.winners, ['b']);
+    expect(g.act('a', {'n': 10}, 0), isNull);
+    expect(g.act('a', {'n': 11}, 0), isNotNull, reason: 'no changing your mind');
+    g.act('b', {'n': 60}, 0);
+    expect(g.view('a')['step'], 'hide');
+    g.act('c', {'n': 30}, 0);
+    expect(g.view('a')['step'], 'guess');
+    expect(
+      [
+        for (final p in ['a', 'b', 'c']) (g.view(p)['mine'], g.view(p)['aim']),
+      ],
+      [(10, 'b'), (60, 'c'), (30, 'a')],
+    );
+    expect('${g.view('a')}'.contains('60'), isFalse, reason: 'secrets stay on the host');
+    expect('${g.view('watcher')}'.contains('60'), isFalse);
+
+    expect(g.act('b', {'n': 50}, 0), isNotNull, reason: 'not their turn');
+    expect(g.act('a', {'n': 50}, 0), isNull);
+    expect((g.view('a')['low'], g.view('a')['high']), (50, 101));
+    expect((g.view('b')['low'], g.view('b')['high']), (0, 101), reason: 'each number has its own range');
+    g.act('b', {'n': 31}, 0);
+    g.act('c', {'n': 9}, 0);
+    expect(g.act('a', {'n': 50}, 0), isNotNull, reason: 'ruled out');
+    expect(g.act('a', {'n': 60}, 0), isNull);
+    expect(g.winners, ['a']);
+    expect(g.view('c')['secret'], 60);
+
+    final slow = Guess(['a', 'b'], Random(3), max: 50)..start(0);
+    slow.act('a', {'n': 7}, 0);
+    slow.timeout(1);
+    expect((slow.step, slow.secrets['a'], slow.secrets.length), ('guess', 7, 2), reason: 'idle people get a number');
+    final left = Guess(['a', 'b', 'c'], Random(3), max: 50)..start(0);
+    left.act('a', {'n': 7}, 0);
+    left.act('b', {'n': 8}, 0);
+    left.remove('c', 1);
+    expect(left.step, 'guess', reason: 'nobody waits for someone who left');
+    expect(left.target('b'), 'a');
   });
 
   test('stone paper scissors: hidden hands, knock-outs', () {

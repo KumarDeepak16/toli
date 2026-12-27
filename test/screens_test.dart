@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
@@ -107,7 +105,7 @@ void main() {
     currentRoom.value = h;
     await shoot(t, '09-chat-new', () => const RoomScreen(), on: ['phone'], then: (t) async => expect(find.text('Share this code'), findsOneWidget));
   });
-  testWidgets('rooms and own sounds are kept', (t) async {
+  testWidgets('rooms are kept', (t) async {
     final a = friends[0], b = friends[1];
     store
       ..keepRoom(SavedRoom('K7M29QXA', '1', DateTime.now().subtract(const Duration(days: 1)), const [], ''))
@@ -119,21 +117,6 @@ void main() {
     store.dropRoom(store.rooms.last);
     expect([for (final r in store.rooms) r.code], ['B4C5D6E7']);
 
-    final tmp = File('${store.dir.path}/x.mp3')..writeAsBytesSync([1, 2, 3]);
-    expect(store.addSound(tmp, 'notes.txt'), isNotNull);
-    expect(store.addSound(tmp, '../../Bhai bhai!.mp3'), isNull);
-    expect([for (final f in store.sounds) f.uri.pathSegments.last], ['Bhai bhai.mp3'], reason: 'a name can never point outside the folder');
-    await shoot(
-      t,
-      '07-sounds',
-      () => const Home(),
-      then: (t) async {
-        await t.tap(find.byIcon(SolarIconsOutline.settings));
-        await t.pump(const Duration(milliseconds: 400));
-        await t.scrollUntilVisible(find.text('My sounds'), 80, scrollable: find.byType(Scrollable).last);
-        await t.tap(find.text('My sounds'));
-      },
-    );
     store.dropRoom(store.rooms.first);
   });
   testWidgets('chat', (t) async {

@@ -69,7 +69,7 @@ const games = [
   }),
   GameInfo('ttt', 'Tic Tac Toe', 'Three in a row', 2, {}),
   GameInfo('rps', 'Stone Paper Scissors', 'Last hand wins', 8, {}),
-  GameInfo('guess', 'Guess the Number', 'Higher or lower', 8, {
+  GameInfo('guess', 'Guess the Number', 'Crack each other\'s number', 8, {
     'max': ('Range', [100, 50, 500], ['1 to 100', '1 to 50', '1 to 500']),
   }),
 ];

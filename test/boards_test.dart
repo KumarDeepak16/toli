@@ -91,7 +91,11 @@ void main() {
     await show(t, '12-bingo', 'bingo', 3, (m) => playing(m) && (m.game as Bingo).called.length == 13);
     await show(t, '12-bingo-8', 'bingo', 7, (m) => playing(m) && (m.game as Bingo).called.length == 9, on: ['small', 'phone']);
   });
-  testWidgets('guess', (t) => show(t, '13-guess', 'guess', 2, (m) => playing(m) && (m.game as Guess).tries.length == 3));
+  testWidgets('guess', (t) async {
+    await show(t, '13-guess-hide', 'guess', 1, (m) => playing(m) && (m.game as Guess).secrets.isEmpty);
+    await show(t, '13-guess', 'guess', 2, (m) => playing(m) && (m.game as Guess).tries.length == 3);
+    await show(t, '13-guess-end', 'guess', 1, (m) => m.phase == Phase.roundEnd, on: ['phone']);
+  });
   testWidgets('stone paper scissors', (t) async {
     await show(t, '14-rps', 'rps', 1, (m) => playing(m) && !(m.game as Rps).show);
     await show(t, '14-rps-show', 'rps', 1, (m) => playing(m) && (m.game as Rps).show && (m.game as Rps).hands.values.toSet().length == 2);

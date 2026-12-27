@@ -113,24 +113,6 @@ class Store {
         .catchError((_) {});
   }
 
-  // --- sounds the player added; they never leave this phone ---
-
-  static const soundKinds = ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wav'], maxSounds = 30, maxSoundBytes = 3 << 20;
-  Directory get _sounds => Directory('${dir.path}/sounds');
-  List<File> get sounds => _sounds.existsSync() ? (_sounds.listSync().whereType<File>().toList()..sort((a, b) => a.path.compareTo(b.path))) : const [];
-
-  /// Copies a sound in. Returns a reason when it cannot.
-  String? addSound(File f, String name) {
-    final dot = name.lastIndexOf('.'), kind = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
-    if (!soundKinds.contains(kind)) return 'That is not a sound file';
-    if (f.lengthSync() > maxSoundBytes) return 'Keep it short: up to 3 MB';
-    if (sounds.length >= maxSounds) return '$maxSounds sounds is the limit';
-    final clean = name.substring(0, dot).replaceAll(RegExp(r'[^\p{L}\p{N} _-]', unicode: true), '').trim();
-    _sounds.createSync(recursive: true);
-    f.copySync('${_sounds.path}/${clean.isEmpty ? 'Sound' : clean}.$kind');
-    return null;
-  }
-
   // --- history ---
 
   List<PastMatch> get history => [for (final h in _j['history'] as List? ?? const []) ?PastMatch.parse(h)];

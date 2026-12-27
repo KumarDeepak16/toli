@@ -9,9 +9,10 @@ Versions follow [semantic versioning](https://semver.org). The number lives in `
 - Updates: Toli tells you about a new version and downloads it
 - Drawing votes: cards stay in place, tap one to see it big, then vote
 - Tap to start the next round instead of waiting
-- New funny voice lines, your own sounds after a round, and a board to send sounds to friends
+- New funny voice lines after a round, and a board to send sounds to friends
 - A big word and a shake when a round is won or lost
 - New timer with a dot for each round, and sound switches behind the three dots
+- Guess the Number: everyone hides a number, and you crack each other's
 - Bingo: a new colour every round, and reading numbers out loud can be turned off
 - A light shows whether your server is on
 - Names are one word and always fit; chat, mic and menu share one button group

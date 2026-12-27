@@ -25,7 +25,7 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
 | **Tic Tac Toe** | 2 | Three in a row |
 | **Stone Paper Scissors** | 2 to 8 | All hands at once, losers drop out |
-| **Guess the Number** | 2 to 8 | Higher or lower until somebody hits it |
+| **Guess the Number** | 2 to 8 | Everyone hides a number. Crack the next player's before yours is cracked |
 
 Every game has a CPU at three strengths, a turn timer, spoken rules, and best of 1, 3, 5 or 7.
 
@@ -44,7 +44,7 @@ Every game has a CPU at three strengths, a turn timer, spoken rules, and best of
 - **Levels and stats** that grow with every match
 - **Reconnect** after a lost signal. A room closes about two minutes after its host leaves the app
 - **Your rooms** stay in a list. Open one again and its code, friends and chat are still there
-- **Your own sounds** can play after a round. They stay on your phone
+- **Funny sounds** after every round, and a board to send them to friends mid-game
 - **Updates** from GitHub inside the app. Android asks before it installs, and only accepts files signed with the same key
 - **Lighter motion** in battery saver and on phones with little memory
 

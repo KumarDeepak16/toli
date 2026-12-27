@@ -24,7 +24,7 @@ LINES = {
     "rules_bingo": (F, "Shuffle your card, or swap numbers, then lock it. Take turns calling a number. Finish five lines first, and it's bingo!"),
     "rules_ttt": (F, "One player is X, the other is O. Take turns to claim a square. Three in a row takes the round."),
     "rules_rps": (F, "Pick stone, paper or scissors, before time runs out. With more players, losing hands drop out, until one is left."),
-    "rules_guess": (F, "The phone hides a secret number. After each guess, you hear higher or lower. Hit the number to win."),
+    "rules_guess": (F, "Everyone hides a secret number. Take turns to guess the next player's number. You hear higher or lower. Crack it first to win."),
 }
 WORDS = ("One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty "
          "Twenty-one Twenty-two Twenty-three Twenty-four Twenty-five").split()

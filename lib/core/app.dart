@@ -159,19 +159,16 @@ abstract final class Sound {
     });
   }
 
-  /// After a round: a clip of a private build, or now and then one of the
-  /// player's own sounds, takes the place of a voice line. [mood] is win, lose or any.
+  /// After a round, a clip of a private build takes the place of a voice line.
+  /// [mood] is win, lose or any.
   static bool own(String mood, {int after = 0}) {
-    if (!store.flag('voice')) return false;
-    final mine = [for (final f in store.sounds) f.path];
     final all = [
-      ...mine,
       for (final e in extra)
-        if (e.startsWith('my-any') || e.startsWith('my-$mood')) 'assets/voice/$e.mp3',
+        if (e.startsWith('my-any') || e.startsWith('my-$mood')) e,
     ];
-    if (all.isEmpty || extra.isEmpty && Random().nextInt(5) < 2) return false;
+    if (all.isEmpty || !store.flag('voice')) return false;
     final pick = all[Random().nextInt(all.length)];
-    Timer(Duration(milliseconds: after), () => play1(pick));
+    Timer(Duration(milliseconds: after), () => send(pick));
     return true;
   }
 

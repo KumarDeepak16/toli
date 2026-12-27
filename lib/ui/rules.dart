@@ -25,9 +25,9 @@ const _rules = {
     'With more players, losing hands drop out until one is left.',
   ],
   'guess': [
-    'The host phone hides a secret number.',
-    'Take turns. After each guess you hear higher or lower.',
-    'The range keeps shrinking. Hit the number to win.',
+    'Everyone hides a secret number.',
+    "Take turns to guess the next player's number. You hear higher or lower.",
+    'The first to crack it wins the round.',
   ],
 };
 

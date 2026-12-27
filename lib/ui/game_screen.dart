@@ -527,9 +527,7 @@ class _RoundEnd extends StatelessWidget {
                           children: [
                             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.display(22)),
                             Text(
-                              m.kind == 'guess'
-                                  ? 'The number was ${m.g?['secret']}'
-                                  : waiting.isEmpty
+                              waiting.isEmpty
                                   ? canGo
                                         ? 'Tap for the next round'
                                         : 'Next round in a moment'
