@@ -1,0 +1,250 @@
+import 'dart:math';
+
+import 'bingo.dart';
+import 'doodle.dart';
+import 'guess.dart';
+import 'rps.dart';
+import 'tictactoe.dart';
+
+typedef Json = Map<String, dynamic>;
+
+/// One round of a game. Lives only on the host: guests send actions and
+/// receive [view]s, so a guest can never see or change what it should not.
+abstract class Game {
+  Game(this.seats, this.rng);
+
+  final List<String> seats;
+  final Random rng;
+
+  /// Epoch ms at which [timeout] must run, or null when nothing is timed.
+  int? deadline;
+
+  /// Full length of the current timer, so clients can draw a progress ring.
+  int span = 0;
+
+  /// Null while playing. Empty means a draw.
+  List<String>? winners;
+
+  void start(int now);
+  Json view(String pid);
+
+  /// Applies a player's move. Returns null when accepted, else a reason to show.
+  String? act(String pid, Json a, int now);
+  void timeout(int now);
+
+  /// The move a CPU at [level] 0..2 makes right now, or null if it has none.
+  Json? bot(String pid, int level);
+
+  void remove(String pid, int now);
+
+  void timer(int now, int ms) {
+    span = ms;
+    deadline = now + ms;
+  }
+
+  void finish(List<String> w) {
+    winners = w;
+    deadline = null;
+  }
+}
+
+/// Reads an int from untrusted input.
+int? intOf(Object? v) => v is int ? v : null;
+
+class GameInfo {
+  const GameInfo(this.kind, this.name, this.tagline, this.max, this.options);
+  final String kind, name, tagline;
+  final int max;
+
+  /// option key -> (label, allowed values, value labels). First value is default.
+  final Map<String, (String, List<int>, List<String>)> options;
+}
+
+const games = [
+  GameInfo('doodle', 'Doodle', 'One word. Everybody draws.', 8, {
+    'secs': ('Drawing time', [30, 60, 90], ['30 s', '60 s', '90 s']),
+  }),
+  GameInfo('bingo', 'Bingo', 'Five lines before they do.', 8, {
+    'fast': ('Pace', [0, 1], ['Slow, take turns', 'Fast, auto call']),
+  }),
+  GameInfo('ttt', 'Tic Tac Toe', 'Three in a row. No mercy.', 2, {}),
+  GameInfo('rps', 'Stone Paper Scissors', 'Last hand standing.', 8, {}),
+  GameInfo('guess', 'Guess the Number', 'Higher. Lower. Got it.', 8, {
+    'max': ('Range', [100, 50, 500], ['1 to 100', '1 to 50', '1 to 500']),
+  }),
+];
+
+GameInfo infoOf(String kind) => games.firstWhere((g) => g.kind == kind);
+
+enum Phase { intro, play, roundEnd, matchEnd }
+
+/// Best-of-N around a [Game]: rounds, scores, CPU moves and timers.
+/// Time is always passed in, so tests can run a whole match instantly.
+class Match {
+  Match({
+    required this.id,
+    required this.kind,
+    required this.bestOf,
+    required this.opts,
+    required List<String> seats,
+    required this.bots,
+    Random? rng,
+  }) : seats = [...seats],
+       all = [...seats],
+       rng = rng ?? Random.secure(),
+       wins = {for (final s in seats) s: 0};
+
+  static const introMs = 2000, roundEndMs = 5000;
+
+  final String id, kind;
+  final int bestOf;
+  final Json opts;
+  final List<String> seats, all;
+
+  /// CPU player id -> level.
+  final Map<String, int> bots;
+  final Random rng;
+  final Map<String, int> wins;
+
+  int round = 0;
+  Phase phase = Phase.intro;
+  late Game game;
+  int? _phaseEnds;
+  final Map<String, int> _botAt = {};
+  List<String> matchWinners = [];
+
+  static String? validate(String kind, int bestOf, Json opts, int seats) {
+    final info = games.where((g) => g.kind == kind).firstOrNull;
+    if (info == null) return 'Unknown game';
+    if (!const [1, 3, 5, 7].contains(bestOf)) return 'Pick best of 1, 3, 5 or 7';
+    if (seats < 2) return 'Needs at least 2 players';
+    if (seats > info.max) return '${info.name} takes up to ${info.max} players';
+    for (final MapEntry(:key, :value) in info.options.entries) {
+      if (!value.$2.contains(opts[key] ?? value.$2.first)) return 'Bad ${value.$1.toLowerCase()}';
+    }
+    return null;
+  }
+
+  int opt(String k) => intOf(opts[k]) ?? infoOf(kind).options[k]!.$2.first;
+
+  void begin(int now) => _newRound(now);
+
+  void _newRound(int now) {
+    round++;
+    // The opener moves one seat every round so nobody keeps the first move.
+    final order = [for (var i = 0; i < seats.length; i++) seats[(i + round - 1) % seats.length]];
+    game = switch (kind) {
+      'doodle' => Doodle(order, rng, secs: opt('secs'), humans: order.where((s) => !bots.containsKey(s)).length),
+      'bingo' => Bingo(order, rng, fast: opt('fast') == 1),
+      'ttt' => TicTacToe(order, rng),
+      'rps' => Rps(order, rng),
+      _ => Guess(order, rng, max: opt('max')),
+    };
+    phase = Phase.intro;
+    _phaseEnds = now + introMs;
+    _botAt.clear();
+  }
+
+  /// The next moment [wake] has something to do.
+  int? get wakeAt {
+    final t = [?_phaseEnds, if (phase == Phase.play) ...[?game.deadline, ..._botAt.values]];
+    return t.isEmpty ? null : t.reduce(min);
+  }
+
+  void wake(int now) {
+    if (_phaseEnds case final e? when now >= e) {
+      _phaseEnds = null;
+      if (phase == Phase.intro) {
+        phase = Phase.play;
+        game.start(now);
+      } else if (phase == Phase.roundEnd) {
+        _newRound(now);
+        return;
+      }
+    }
+    if (phase != Phase.play) return;
+    for (final b in [..._botAt.keys]) {
+      if (now < _botAt[b]! || game.winners != null) continue;
+      _botAt.remove(b);
+      final move = game.bot(b, bots[b] ?? 1);
+      if (move != null) game.act(b, move, now);
+    }
+    if (game.winners == null && game.deadline != null && now >= game.deadline!) game.timeout(now);
+    _settle(now);
+  }
+
+  String? act(String pid, Json a, int now) {
+    if (!seats.contains(pid)) return 'You are watching this one';
+    if (phase != Phase.play) return 'Hold on';
+    final err = game.act(pid, a, now);
+    if (err == null) _settle(now);
+    return err;
+  }
+
+  void _settle(int now) {
+    if (phase != Phase.play) return;
+    final w = game.winners;
+    if (w == null) {
+      for (final b in bots.keys) {
+        if (!_botAt.containsKey(b) && seats.contains(b) && game.bot(b, bots[b]!) != null) {
+          _botAt[b] = now + 700 + rng.nextInt(1100);
+        }
+      }
+      return;
+    }
+    _botAt.clear();
+    for (final p in w) {
+      wins[p] = (wins[p] ?? 0) + 1;
+    }
+    final top = seats.map((s) => wins[s]!).reduce(max);
+    final leaders = [for (final s in seats) if (wins[s] == top) s];
+    // Majority ends it early. A tie after the last round gets two deciders at most.
+    final done = leaders.length == 1 ? (top > bestOf ~/ 2 || round >= bestOf) : round >= bestOf + (bestOf == 1 ? 0 : 2);
+    if (done) {
+      _end(leaders.length == seats.length ? [] : leaders);
+    } else {
+      phase = Phase.roundEnd;
+      _phaseEnds = now + roundEndMs + (kind == 'doodle' ? 3000 : 0);
+    }
+  }
+
+  void _end(List<String> w) {
+    phase = Phase.matchEnd;
+    _phaseEnds = null;
+    matchWinners = w;
+  }
+
+  /// A player is gone for good. The rest play on when enough are left.
+  void remove(String pid, int now) {
+    if (!seats.contains(pid) || phase == Phase.matchEnd) return;
+    seats.remove(pid);
+    _botAt.remove(pid);
+    if (seats.length < 2) {
+      if (phase == Phase.play) game.deadline = null;
+      _end([...seats]);
+      return;
+    }
+    if (phase == Phase.intro || phase == Phase.play) game.remove(pid, now);
+    _settle(now);
+  }
+
+  Json view(String pid, int now) {
+    final end = phase == Phase.play ? game.deadline : null;
+    return {
+      'id': id,
+      'kind': kind,
+      'bestOf': bestOf,
+      'opts': opts,
+      'seats': seats,
+      'all': all,
+      'round': round,
+      'wins': wins,
+      'phase': phase.index,
+      'left': end == null ? null : max(0, end - now),
+      'span': game.span,
+      'winners': game.winners,
+      'champs': matchWinners,
+      'g': phase == Phase.intro ? null : game.view(pid),
+    };
+  }
+}

@@ -1,0 +1,243 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../games/doodle.dart';
+import '../games/game.dart';
+import 'code.dart';
+import 'files.dart';
+import 'lan.dart';
+import 'link.dart';
+
+part 'guest.dart';
+part 'host.dart';
+
+const maxPlayers = 8;
+const protocol = 1;
+
+/// How long a seat is kept for someone who dropped.
+const seatHold = Duration(seconds: 90);
+
+typedef Strokes = List<List<int>>;
+
+/// off: not shared. The rest follow the life of a connection.
+enum Net { off, opening, live, joining, reconnecting, lost, closed }
+
+class Player {
+  Player(this.id, this.name, this.look, {this.level, this.online = true});
+  final String id;
+  String name;
+
+  /// [body, colour, eyes, mouth, top, extra]
+  List<int> look;
+
+  /// CPU strength, or null for a person.
+  final int? level;
+  bool online;
+  bool get isBot => level != null;
+
+  Json toJson() => {'id': id, 'name': name, 'look': look, 'level': ?level, 'on': online};
+
+  static Player? parse(Object? j) {
+    if (j is! Map || j['id'] is! String) return null;
+    final name = cleanName(j['name']), look = cleanLook(j['look']);
+    if (name == null || look == null) return null;
+    return Player(j['id'] as String, name, look, level: intOf(j['level']), online: j['on'] != false);
+  }
+}
+
+/// Names travel to other phones, so both sides check them.
+String? cleanName(Object? v) {
+  if (v is! String) return null;
+  final s = v.replaceAll(RegExp(r'[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]'), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return s.isEmpty || s.runes.length > 14 ? null : s;
+}
+
+List<int>? cleanLook(Object? v) {
+  if (v is! List || v.length != 6 || v.any((x) => x is! int || x < 0 || x > 31)) return null;
+  return v.cast<int>();
+}
+
+class ChatMsg {
+  ChatMsg(this.id, this.from, this.kind, this.body, {this.at = 0, this.seq = 0});
+  final String id, from, kind;
+
+  /// text: String. sticker: mood index. doodle: strokes. file: [FileMeta] json.
+  final Object body;
+  int at;
+
+  /// Order given by the host. 0 while still on its way.
+  int seq;
+  bool get pending => seq == 0;
+  late final FileMeta? file = kind == 'file' ? FileMeta.parse(body) : null;
+
+  Json toJson() => {'id': id, 'from': from, 'k': kind, 'b': body, 'at': at, 'seq': seq};
+
+  static ChatMsg? parse(Object? j, {String? from}) {
+    if (j is! Map || !isId(j['id'])) return null;
+    final sender = from ?? j['from'];
+    if (sender is! String) return null;
+    final body = _body(j['k'], j['b']);
+    if (body == null) return null;
+    return ChatMsg(j['id'] as String, sender, j['k'] as String, body, at: intOf(j['at']) ?? 0, seq: intOf(j['seq']) ?? 0);
+  }
+
+  static Object? _body(Object? kind, Object? b) {
+    switch (kind) {
+      case 'text':
+        if (b is! String || b.length > 2000) return null;
+        final t = b.trim();
+        return t.isEmpty ? null : t;
+      case 'sticker':
+        return b is int && b >= 0 && b < 32 ? b : null;
+      case 'doodle':
+        if (b is! List || b.isEmpty || b.length > Doodle.maxStrokes) return null;
+        final s = [for (final x in b) ?Doodle.parseStroke(x)];
+        final points = s.fold(0, (n, x) => n + x.length);
+        return s.length != b.length || points > Doodle.maxPoints ? null : s;
+      case 'file':
+        return FileMeta.parse(b)?.toJson();
+    }
+    return null;
+  }
+}
+
+/// Messages in order, with quick lookup. Notifies once per change.
+class ChatLog extends ChangeNotifier {
+  final List<ChatMsg> items = [];
+  final Map<String, ChatMsg> _byId = {};
+  int unread = 0;
+
+  int get lastSeq => items.lastWhere((m) => !m.pending, orElse: () => ChatMsg('', '', '', '')).seq;
+  bool has(String id) => _byId.containsKey(id);
+
+  /// Adds a message, or confirms one that was waiting. True when it is new.
+  bool put(ChatMsg m, {bool mine = false}) {
+    final old = _byId[m.id];
+    if (old != null) {
+      if (old.pending && !m.pending) {
+        old
+          ..seq = m.seq
+          ..at = m.at;
+        items.remove(old);
+        _insert(old);
+        notifyListeners();
+      }
+      return false;
+    }
+    _byId[m.id] = m;
+    _insert(m);
+    if (!mine) unread++;
+    notifyListeners();
+    return true;
+  }
+
+  void _insert(ChatMsg m) {
+    var i = items.length;
+    if (!m.pending) {
+      while (i > 0 && (items[i - 1].pending || items[i - 1].seq > m.seq)) {
+        i--;
+      }
+    }
+    items.insert(i, m);
+  }
+
+  void read() {
+    if (unread == 0) return;
+    unread = 0;
+    notifyListeners();
+  }
+}
+
+/// A match as this player may see it.
+class MatchView {
+  MatchView(this.j) : endsAt = j['left'] is int ? DateTime.now().add(Duration(milliseconds: j['left'] as int)) : null;
+  final Json j;
+  final DateTime? endsAt;
+
+  String get id => j['id'] as String;
+  String get kind => j['kind'] as String;
+  int get bestOf => j['bestOf'] as int;
+  int get round => j['round'] as int;
+  Json get opts => (j['opts'] as Map).cast();
+  Phase get phase => Phase.values[j['phase'] as int];
+  List<String> get seats => (j['seats'] as List).cast();
+  List<String> get all => (j['all'] as List).cast();
+  Map<String, int> get wins => (j['wins'] as Map).cast();
+  List<String>? get winners => (j['winners'] as List?)?.cast();
+  List<String> get champs => (j['champs'] as List).cast();
+  Duration get span => Duration(milliseconds: j['span'] as int);
+  Json? get g => (j['g'] as Map?)?.cast();
+  String artKey(String pid) => '$id/$round/$pid';
+}
+
+/// Something worth a toast or a sound.
+class Notice {
+  const Notice(this.kind, this.text);
+
+  /// error, info, join, leave, chat
+  final String kind, text;
+}
+
+/// What the UI talks to. [HostRoom] is the server, [GuestRoom] a visitor.
+abstract class Room {
+  Room(this.me, this.files);
+
+  /// This phone's own player.
+  final Player me;
+  final FileHub files;
+  String code = '';
+
+  final ValueNotifier<List<Player>> players = ValueNotifier(const []);
+  final ValueNotifier<MatchView?> match = ValueNotifier(null);
+  final ValueNotifier<Net> net = ValueNotifier(Net.off);
+  final ChatLog chat = ChatLog();
+
+  /// Drawings by "match/round/player".
+  final Map<String, Strokes> art = {};
+  final _notices = StreamController<Notice>.broadcast();
+  Stream<Notice> get notices => _notices.stream;
+
+  /// Runs once for every finished match, for history.
+  void Function(MatchView m, List<Player> players)? onMatchEnd;
+
+  /// Runs for every confirmed chat message, for the saved log.
+  void Function(ChatMsg m)? onChatSaved;
+
+  bool get isHost;
+  Player? player(String id) => players.value.where((p) => p.id == id).firstOrNull ?? _gone[id];
+
+  /// People who left, so old messages and scores keep their name.
+  final Map<String, Player> _gone = {};
+
+  void act(Json a);
+  void say(String kind, Object body);
+  Future<void> leave();
+
+  void _notify(String kind, String text) {
+    if (!_notices.isClosed) _notices.add(Notice(kind, text));
+  }
+
+  void _setPlayers(List<Player> next) {
+    for (final p in players.value) {
+      if (!next.any((n) => n.id == p.id)) _gone[p.id] = p;
+    }
+    players.value = next;
+  }
+
+  void _setMatch(MatchView? m) {
+    final before = match.value;
+    if (m != null && m.id != before?.id) art.removeWhere((k, _) => !k.startsWith('${m.id}/'));
+    match.value = m;
+    if (m != null && m.phase == Phase.matchEnd && !(before?.id == m.id && before!.phase == Phase.matchEnd)) {
+      onMatchEnd?.call(m, [for (final id in m.all) ?player(id)]);
+    }
+  }
+
+  void _dispose() {
+    _notices.close();
+  }
+}

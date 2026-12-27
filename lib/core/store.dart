@@ -1,0 +1,155 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+
+import '../net/code.dart';
+import '../net/files.dart';
+import '../net/room.dart';
+
+/// Everything the app remembers, on this phone only: one small JSON file,
+/// one line-per-message file per room, and shared files.
+class Store {
+  Store(this.dir, this._j) : files = FileHub(Directory('${dir.path}/files'));
+
+  static Future<Store> open([Directory? at]) async {
+    final dir = at ?? await getApplicationSupportDirectory();
+    var j = <String, dynamic>{};
+    for (final name in ['toli.json', 'toli.json.bak']) {
+      try {
+        j = jsonDecode(await File('${dir.path}/$name').readAsString()) as Map<String, dynamic>;
+        break;
+      } catch (_) {
+        // First run, or a write was cut short: the backup is tried next.
+      }
+    }
+    return Store(dir, j);
+  }
+
+  final Directory dir;
+  final FileHub files;
+  final Map<String, dynamic> _j;
+  Future<void> _writing = Future.value();
+
+  void _save() {
+    final text = jsonEncode(_j);
+    _writing = _writing.then((_) async {
+      final f = File('${dir.path}/toli.json'), tmp = File('${dir.path}/toli.json.tmp');
+      await tmp.writeAsString(text, flush: true);
+      if (await f.exists()) await f.rename('${f.path}.bak');
+      await tmp.rename(f.path);
+    }).catchError((_) {});
+  }
+
+  /// Waits until everything is on disk.
+  Future<void> flush() => _writing;
+
+  Player? get profile {
+    final p = Player.parse(_j['me']);
+    return p == null || !isId(p.id) ? null : p;
+  }
+
+  void saveProfile(String name, List<int> look) {
+    _j['me'] = Player(profile?.id ?? randomId(), name, look).toJson();
+    _save();
+  }
+
+  bool flag(String key, {bool or = true}) => _j[key] is bool ? _j[key] as bool : or;
+  void setFlag(String key, bool v) {
+    _j[key] = v;
+    _save();
+  }
+
+  /// The last room joined, so a closed app can walk back in.
+  ({String code, String token, DateTime at})? get lastRoom {
+    if (_j['room'] case {'code': final String c, 'token': final String t, 'at': final int at}) {
+      return (code: c, token: t, at: DateTime.fromMillisecondsSinceEpoch(at));
+    }
+    return null;
+  }
+
+  void saveRoom(String? code, String? token) {
+    _j['room'] = code == null ? null : {'code': code, 'token': token, 'at': DateTime.now().millisecondsSinceEpoch};
+    _save();
+  }
+
+  // --- history ---
+
+  List<PastMatch> get history => [for (final h in _j['history'] as List? ?? const []) ?PastMatch.parse(h)];
+
+  void addMatch(MatchView m, List<Player> players, String log) {
+    final list = [...?(_j['history'] as List?)];
+    list.insert(0, {
+      'kind': m.kind,
+      'at': DateTime.now().millisecondsSinceEpoch,
+      'bestOf': m.bestOf,
+      'log': log,
+      'champs': m.champs,
+      'players': [for (final p in players) {...p.toJson(), 'wins': m.wins[p.id] ?? 0}],
+    });
+    _j['history'] = list.take(200).toList();
+    _save();
+  }
+
+  void clearHistory() {
+    _j['history'] = null;
+    _save();
+    _writing = _writing.then((_) async {
+      for (final d in ['chats', 'files']) {
+        final x = Directory('${dir.path}/$d');
+        if (await x.exists()) await x.delete(recursive: true);
+      }
+    }).catchError((_) {});
+  }
+
+  // --- chat logs: append only, so a long chat never gets slower to save ---
+
+  File _log(String id) => File('${dir.path}/chats/$id.jsonl');
+
+  void logChat(String id, ChatMsg m, String name, List<int> look) {
+    final line = '${jsonEncode({...m.toJson(), 'name': name, 'look': look})}\n';
+    _writing = _writing.then((_) async {
+      await Directory('${dir.path}/chats').create(recursive: true);
+      await _log(id).writeAsString(line, mode: FileMode.append);
+    }).catchError((_) {});
+  }
+
+  bool hasLog(String id) => id.isNotEmpty && _log(id).existsSync();
+
+  Future<List<(ChatMsg, Player)>> readLog(String id) async {
+    final out = <(ChatMsg, Player)>[];
+    final seen = <String>{};
+    for (final line in await _log(id).readAsLines()) {
+      try {
+        final j = jsonDecode(line) as Map<String, dynamic>;
+        final m = ChatMsg.parse(j), p = Player.parse({'id': j['from'], 'name': j['name'], 'look': j['look']});
+        if (m != null && p != null && seen.add(m.id)) out.add((m, p));
+      } on FormatException {
+        // A half-written last line after a crash is skipped.
+      }
+    }
+    return out;
+  }
+}
+
+class PastMatch {
+  PastMatch(this.kind, this.at, this.bestOf, this.log, this.champs, this.players, this.wins);
+  final String kind, log;
+  final DateTime at;
+  final int bestOf;
+  final List<String> champs;
+  final List<Player> players;
+  final List<int> wins;
+
+  static PastMatch? parse(Object? j) {
+    if (j case {'kind': final String k, 'at': final int at, 'bestOf': final int b, 'players': final List ps, 'champs': final List c}) {
+      final players = [for (final p in ps) ?Player.parse(p)];
+      if (players.length != ps.length) return null;
+      return PastMatch(k, DateTime.fromMillisecondsSinceEpoch(at), b, '${j['log'] ?? ''}', c.cast(), players, [
+        for (final p in ps) (p as Map)['wins'] as int? ?? 0,
+      ]);
+    }
+    return null;
+  }
+}
