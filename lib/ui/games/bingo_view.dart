@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
@@ -5,6 +7,7 @@ import '../../core/app.dart';
 import '../../games/bingo.dart';
 import '../../games/game.dart';
 import '../../net/room.dart';
+import '../art.dart';
 import '../game_screen.dart';
 import '../kit.dart';
 import '../theme.dart';
@@ -58,7 +61,7 @@ class _BingoViewState extends State<BingoView> {
         for (final l in Bingo.lines)
           if (l.every((i) => marks.contains(board[i]))) ...l,
     };
-    final mine = isMyTurn(m, room), tight = MediaQuery.sizeOf(context).height < 640;
+    final mine = isMyTurn(m, room);
 
     if (board == null) {
       return Column(
@@ -70,127 +73,141 @@ class _BingoViewState extends State<BingoView> {
         ],
       );
     }
-    return Column(
-      children: [
-        if (setup)
-          Status(locked ? 'Card locked' : 'Your card', sub: locked ? 'Waiting for the others' : 'Tap two numbers to swap them')
-        else
-          Row(
-            children: [
-              AnimatedSwitcher(
-                duration: Ease.base,
-                transitionBuilder: (c, a) => ScaleTransition(
-                  scale: Tween(begin: .7, end: 1.0).animate(CurvedAnimation(parent: a, curve: Ease.pop)),
-                  child: FadeTransition(opacity: a, child: c),
-                ),
-                child: called.isEmpty
-                    ? const SizedBox(width: 52, height: 52, key: ValueKey(0))
-                    : _Ball(called.last, tight ? 50 : 72, key: ValueKey(called.last)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Status(
-                  m.phase != Phase.play
-                      ? 'Bingo!'
-                      : fast
-                      ? 'Find it, tap it'
-                      : mine
-                      ? 'Call a number'
-                      : '${nameOf(room, g['turn'] as String)} is calling',
-                ),
-              ),
-            ],
-          ),
-        const SizedBox(height: 10),
-        if (!setup) ...[_Letters(lines[me] ?? 0, tight: tight), const SizedBox(height: 8)],
-        Board(
-          child: Column(
-            children: [
-              for (var r = 0; r < 5; r++)
-                Expanded(
-                  child: Row(
-                    children: [
-                      for (var c = 0; c < 5; c++)
-                        Expanded(
-                          child: _Num(
-                            board[r * 5 + c],
-                            marked: marks.contains(board[r * 5 + c]),
-                            line: done.contains(r * 5 + c),
-                            picked: _first == r * 5 + c,
-                            hot: fast && called.contains(board[r * 5 + c]) && !marks.contains(board[r * 5 + c]),
-                            onTap: () => _tap(r * 5 + c, board, g),
+    return LayoutBuilder(
+      builder: (_, box) {
+        // The board takes what the short rows above and below leave over.
+        final side = min(box.maxWidth, (box.maxHeight - 62 - 62 - 20) / (setup ? 1 : 1.13));
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            SizedBox(
+              height: 62,
+              child: setup
+                  ? Status(locked ? 'Card locked' : 'Your card', sub: locked ? 'Waiting for the others' : 'Tap two numbers to swap them')
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        AnimatedSwitcher(
+                          duration: Ease.base,
+                          transitionBuilder: (c, a) => ScaleTransition(
+                            scale: Tween(begin: .6, end: 1.0).animate(CurvedAnimation(parent: a, curve: Ease.pop)),
+                            child: FadeTransition(opacity: a, child: c),
+                          ),
+                          child: called.isEmpty ? const Prop('g-bingo', key: ValueKey(0), size: 62) : _Ball(called.last, 60, key: ValueKey(called.last)),
+                        ),
+                        const SizedBox(width: 12),
+                        Flexible(
+                          child: Status(
+                            m.phase != Phase.play
+                                ? 'Bingo!'
+                                : (fast ? 'Find it, tap it' : (mine ? 'Call a number' : '${nameOf(room, g['turn'] as String)} is calling')),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (setup)
-          Row(
-            children: [
-              Expanded(
-                child: Pill('Shuffle', icon: SolarIconsBold.shuffle, color: C.paper, onTap: locked ? null : () => room.act({'shuffle': true})),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Pill('Lock card', icon: SolarIconsBold.lockKeyhole, onTap: locked ? null : () => room.act({'ready': true})),
-              ),
-            ],
-          )
-        else
-          SizedBox(
-            height: 38,
-            child: Center(
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                shrinkWrap: true,
+                      ],
+                    ),
+            ),
+            SizedBox(
+              width: side,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final e in lines.entries)
-                    if (e.key != me)
-                      Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 13),
-                        decoration: BoxDecoration(color: const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(18)),
-                        child: Text('${nameOf(room, e.key)}: ${e.value.clamp(0, 5)} of 5 lines', style: T.body(15, weight: 650)),
+                  if (!setup) SizedBox(height: side * .13, child: _Letters(lines[me] ?? 0)),
+                  for (var r = 0; r < 5; r++)
+                    SizedBox(
+                      height: side / 5,
+                      child: Row(
+                        children: [
+                          for (var c = 0; c < 5; c++)
+                            Expanded(
+                              child: _Num(
+                                board[r * 5 + c],
+                                marked: marks.contains(board[r * 5 + c]),
+                                line: done.contains(r * 5 + c),
+                                picked: _first == r * 5 + c,
+                                hot: fast && called.contains(board[r * 5 + c]) && !marks.contains(board[r * 5 + c]),
+                                onTap: () => _tap(r * 5 + c, board, g),
+                              ),
+                            ),
+                        ],
                       ),
+                    ),
                 ],
               ),
             ),
-          ),
-      ],
+            SizedBox(
+              height: 58,
+              child: setup
+                  ? Row(
+                      children: [
+                        Expanded(
+                          child: Pill('Shuffle', icon: SolarIconsBold.shuffle, color: C.paper, onTap: locked ? null : () => room.act({'shuffle': true})),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Pill('Lock card', icon: SolarIconsBold.lockKeyhole, onTap: locked ? null : () => room.act({'ready': true})),
+                        ),
+                      ],
+                    )
+                  : _Trail(called),
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
-/// B I N G O, one letter struck per finished line.
+/// The latest calls, newest in the middle of attention on the left.
+class _Trail extends StatelessWidget {
+  const _Trail(this.called);
+  final List<int> called;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, b) {
+      final n = (b.maxWidth / 42).floor(), past = called.reversed.skip(1).take(n).toList();
+      return Semantics(
+        label: past.isEmpty ? 'No earlier numbers' : 'Earlier numbers ${past.join(', ')}',
+        excludeSemantics: true,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final (i, x) in past.indexed)
+              Container(
+                width: 34,
+                height: 34,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: C.paper.withValues(alpha: max(.25, .9 - i * .1)),
+                  shape: BoxShape.circle,
+                ),
+                child: Text('$x', style: T.count(17)),
+              ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// B I N G O sits on top of the five columns, one letter struck per finished line.
 class _Letters extends StatelessWidget {
-  const _Letters(this.n, {required this.tight});
+  const _Letters(this.n);
   final int n;
-  final bool tight;
   @override
   Widget build(BuildContext context) => Semantics(
     label: '$n of 5 lines',
     excludeSemantics: true,
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (final (i, l) in 'BINGO'.split('').indexed)
-          AnimatedScale(
-            scale: i < n ? 1.06 : 1,
-            duration: Ease.slow,
-            curve: Ease.pop,
+          Expanded(
             child: AnimatedContainer(
               duration: Ease.base,
-              width: 46,
-              height: tight ? 30 : 42,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
+              margin: const EdgeInsets.all(3),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: i < n ? C.ink : const Color(0x40FFFFFF), borderRadius: BorderRadius.circular(15)),
-              child: Text(l, style: T.display(tight ? 18 : 23, color: i < n ? C.genda : C.ink)),
+              decoration: BoxDecoration(color: i < n ? C.ink : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(14)),
+              child: Text(l, style: T.display(23, color: i < n ? C.sun : C.ink)),
             ),
           ),
       ],
@@ -207,16 +224,13 @@ class _Ball extends StatelessWidget {
     width: size,
     height: size,
     alignment: Alignment.center,
-    decoration: const BoxDecoration(
-      shape: BoxShape.circle,
-      gradient: RadialGradient(center: Alignment(-.4, -.5), colors: [Color(0xFFC9B4FF), C.jamun]),
-    ),
+    decoration: const BoxDecoration(shape: BoxShape.circle, color: C.pink),
     child: Container(
-      width: size * .64,
-      height: size * .64,
+      width: size * .62,
+      height: size * .62,
       alignment: Alignment.center,
       decoration: const BoxDecoration(color: C.paper, shape: BoxShape.circle),
-      child: Text('$n', style: T.display(size * .36)),
+      child: Text('$n', style: T.count(size * .38)),
     ),
   );
 }
@@ -238,23 +252,21 @@ class _Num extends StatelessWidget {
         duration: Ease.base,
         curve: Ease.out,
         decoration: BoxDecoration(
-          color: line
-              ? C.ink
-              : marked
-              ? C.genda
-              : C.paper,
-          borderRadius: BorderRadius.circular(marked ? 40 : 18),
+          color: line ? C.ink : (marked ? C.pink : const Color(0xE6FFFFFF)),
+          borderRadius: BorderRadius.circular(marked ? 34 : 18),
           border: Border.all(
             width: 3,
             color: picked
                 ? C.ink
                 : hot
-                ? C.jamun
+                ? C.violet
                 : Colors.transparent,
           ),
         ),
         alignment: Alignment.center,
-        child: Text('$n', style: T.count(24, color: line ? C.genda : C.ink)),
+        child: FittedBox(
+          child: Text('$n', style: T.count(29, color: line ? C.sun : (marked ? C.paper : C.ink))),
+        ),
       ),
     ),
   );

@@ -8,6 +8,8 @@ import 'core/app.dart';
 import 'core/store.dart';
 import 'net/code.dart';
 import 'ui/home.dart';
+import 'ui/buddy.dart';
+import 'ui/invite.dart';
 import 'ui/join.dart';
 import 'ui/kit.dart';
 import 'ui/splash.dart';
@@ -18,9 +20,14 @@ final navigator = GlobalKey<NavigatorState>();
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Photos in chat may use this much memory before old ones are let go.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
   store = await Store.open();
   await Calm.init();
   Sound.init();
+  // The logo must be there for the first frame. The rest loads while it plays.
+  await Art.load('logo');
+  unawaited(Art.forLooks([?store.profile?.look]));
   runApp(const ToliApp());
 }
 
@@ -57,7 +64,10 @@ class _ToliAppState extends State<ToliApp> {
     final hosted = currentRoom.value?.isHost ?? false;
     await exitRoom();
     navigator.currentState?.popUntil((r) => r.isFirst);
-    toast(hosted ? 'Your room closed while you were away' : 'You left the room while you were away');
+    toast(
+      hosted ? 'It stays open for two minutes without you' : 'You were away for more than two minutes',
+      title: hosted ? 'Your room closed' : 'You left the room',
+    );
   }
 
   @override
@@ -104,7 +114,7 @@ Future<void> openInvite() async {
   }
   invited.value = null;
   nav.popUntil((r) => r.isFirst);
-  joinRoom(nav, code);
+  if (nav.context.mounted && await showInvited(nav.context, code)) joinRoom(nav, code);
 }
 
 void goHome(BuildContext context) => Navigator.of(context).pushAndRemoveUntil(screen<void>(const Home()), (_) => false);

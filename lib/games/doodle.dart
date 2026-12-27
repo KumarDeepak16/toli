@@ -102,7 +102,8 @@ class Doodle extends Game {
     }
     if (out[0] < 0 || out[0] >= colours || out[1] < 2 || out[1] > 120) return null;
     for (var i = 2; i < out.length; i++) {
-      out[i] = out[i].clamp(0, 1000);
+      // As wide as any phone, and as tall as the tallest.
+      out[i] = out[i].clamp(0, i.isEven ? 1000 : 2400);
     }
     return out;
   }

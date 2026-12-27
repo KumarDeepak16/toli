@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import 'buddy.dart';
 import 'theme.dart';
 
 /// Anything that can be pressed: shrinks a little at once, clicks, buzzes.
@@ -79,18 +80,10 @@ class Pill extends StatelessWidget {
         duration: Ease.fast,
         opacity: off ? .35 : 1,
         child: Container(
-          height: small ? 44 : 60,
+          height: small ? 42 : 54,
           width: wide ? double.infinity : null,
           padding: EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(40),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color.lerp(color, C.paper, color == C.paper ? 0 : .13)!, color],
-            ),
-            boxShadow: color == C.paper || off ? null : [BoxShadow(color: color.withValues(alpha: .22), blurRadius: 18, offset: const Offset(0, 8))],
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(40), color: color),
           child: Row(
             mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -108,7 +101,7 @@ class Pill extends StatelessWidget {
               Flexible(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1, style: T.body(small ? 15 : 18, color: fg, weight: 700, height: 1.1)),
+                  child: Text(label, maxLines: 1, style: T.body(small ? 15 : 17, color: fg, weight: 650, height: 1.1)),
                 ),
               ),
             ],
@@ -121,7 +114,7 @@ class Pill extends StatelessWidget {
 
 /// Round icon button, 48 across so it is easy to hit.
 class Dot extends StatelessWidget {
-  const Dot(this.icon, this.label, {super.key, this.onTap, this.bg = C.mist, this.fg = C.ink, this.badge = 0, this.size = 48});
+  const Dot(this.icon, this.label, {super.key, this.onTap, this.bg = const Color(0xB3FFFFFF), this.fg = C.ink, this.badge = 0, this.size = 46});
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
@@ -156,7 +149,7 @@ class Dot extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 5),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: C.mirch,
+                color: C.coral,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: C.paper, width: 2),
               ),
@@ -238,7 +231,7 @@ class Toggle extends StatelessWidget {
         width: 58,
         height: 34,
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: on ? C.tota : C.line, borderRadius: BorderRadius.circular(17)),
+        decoration: BoxDecoration(color: on ? C.green : C.line, borderRadius: BorderRadius.circular(17)),
         child: AnimatedAlign(
           duration: Ease.base,
           curve: Ease.out,
@@ -296,13 +289,13 @@ Future<R?> sheet<R>(BuildContext context, Widget Function(BuildContext) build, {
 );
 
 /// Asks before something that cannot be undone. True only on a clear yes.
-Future<bool> confirm(BuildContext context, String title, String text, String yes, {Color color = C.mirch}) async =>
+Future<bool> confirm(BuildContext context, String title, String text, String yes, {Color color = C.coral}) async =>
     await sheet<bool>(
       context,
       (c) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: T.display(28)),
+          Text(title, style: T.display(26)),
           const SizedBox(height: 8),
           Text(text, style: T.body(17, color: C.dim)),
           const SizedBox(height: 24),
@@ -315,10 +308,35 @@ Future<bool> confirm(BuildContext context, String title, String text, String yes
     false;
 
 final toastKey = GlobalKey<ToasterState>();
-void toast(String text, {IconData icon = SolarIconsBold.infoCircle, Color color = C.ink, VoidCallback? onTap}) =>
-    toastKey.currentState?.show(text, icon, color, onTap);
 
-/// One message at a time, dropping in from the top. A new one replaces the old in place.
+/// Toli's own notification. Plain messages show an icon; people show their face.
+void toast(
+  String text, {
+  String? title,
+  IconData icon = SolarIconsBold.infoCircle,
+  Color color = C.ink,
+  List<int>? look,
+  VoidCallback? onTap,
+  String? yes,
+  String? no,
+  ValueChanged<bool>? onAnswer,
+}) => toastKey.currentState?.show(_Note(text, title, icon, color, look, onTap, yes, no, onAnswer));
+
+class _Note {
+  const _Note(this.text, this.title, this.icon, this.color, this.look, this.onTap, this.yes, this.no, this.onAnswer);
+  final String text;
+  final String? title, yes, no;
+  final IconData icon;
+  final Color color;
+  final List<int>? look;
+  final VoidCallback? onTap;
+
+  /// Set for questions. They stay until answered or swiped away.
+  final ValueChanged<bool>? onAnswer;
+}
+
+/// Shows one note at a time, dropping in from the top. A new one takes over in
+/// place, except that a question is never pushed aside by small talk.
 class Toaster extends StatefulWidget {
   const Toaster({super.key, required this.child});
   final Widget child;
@@ -327,27 +345,29 @@ class Toaster extends StatefulWidget {
 }
 
 class ToasterState extends State<Toaster> {
-  String _text = '';
-  IconData _icon = SolarIconsBold.infoCircle;
-  Color _color = C.ink;
-  VoidCallback? _onTap;
+  _Note _n = const _Note('', null, SolarIconsBold.infoCircle, C.ink, null, null, null, null, null);
   bool _up = false;
   Timer? _hide;
 
-  void show(String text, IconData icon, Color color, VoidCallback? onTap) {
+  void show(_Note n) {
+    if (_up && _n.onAnswer != null && n.onAnswer == null) return;
     _hide?.cancel();
     setState(() {
-      _text = text;
-      _icon = icon;
-      _color = color;
-      _onTap = onTap;
+      _n = n;
       _up = true;
     });
-    _hide = Timer(Duration(milliseconds: 1900 + text.length * 32), close);
+    if (n.onAnswer == null) _hide = Timer(Duration(milliseconds: 1900 + n.text.length * 32), close);
   }
 
   void close() {
+    _hide?.cancel();
     if (mounted) setState(() => _up = false);
+  }
+
+  void _answer(bool v) {
+    final f = _n.onAnswer;
+    close();
+    f?.call(v);
   }
 
   @override
@@ -357,66 +377,88 @@ class ToasterState extends State<Toaster> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final fg = _color.computeLuminance() > .45 ? C.ink : C.paper;
-    return Stack(
-      children: [
-        widget.child,
-        Positioned(
-          top: MediaQuery.paddingOf(context).top + 8,
-          left: 16,
-          right: 16,
-          child: IgnorePointer(
-            ignoring: !_up,
-            child: AnimatedSlide(
-              offset: Offset(0, _up ? 0 : -1.6),
-              duration: _up ? const Duration(milliseconds: 380) : Ease.base,
-              curve: Ease.out,
-              child: AnimatedOpacity(
-                opacity: _up ? 1 : 0,
-                duration: Ease.base,
-                child: Center(
+  Widget build(BuildContext context) => Stack(
+    children: [
+      widget.child,
+      Positioned(
+        top: MediaQuery.paddingOf(context).top + 6,
+        left: 12,
+        right: 12,
+        child: IgnorePointer(
+          ignoring: !_up,
+          child: AnimatedSlide(
+            offset: Offset(0, _up ? 0 : -1.7),
+            duration: _up ? const Duration(milliseconds: 380) : Ease.base,
+            curve: Ease.out,
+            child: AnimatedOpacity(
+              opacity: _up ? 1 : 0,
+              duration: Ease.base,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
                   child: GestureDetector(
-                    onVerticalDragEnd: (d) => (d.primaryVelocity ?? 0) < 0 ? close() : null,
-                    onTap: () {
-                      close();
-                      _onTap?.call();
-                    },
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(16, 13, 20, 13),
-                        decoration: BoxDecoration(
-                          color: _color,
-                          borderRadius: BorderRadius.circular(26),
-                          boxShadow: const [BoxShadow(color: Color(0x33101014), blurRadius: 24, offset: Offset(0, 10))],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(_icon, size: 20, color: fg),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                _text,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: T.body(16, color: fg, weight: 600, height: 1.2),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    onVerticalDragEnd: (d) => (d.primaryVelocity ?? 0) < 0 ? (_n.onAnswer == null ? close() : _answer(false)) : null,
+                    onTap: _n.onAnswer != null
+                        ? null
+                        : () {
+                            close();
+                            _n.onTap?.call();
+                          },
+                    child: Semantics(liveRegion: true, child: _card()),
                   ),
                 ),
               ),
             ),
           ),
         ),
+      ),
+    ],
+  );
+
+  Widget _card() => Glass(
+    radius: 26,
+    blur: true,
+    fill: .82,
+    pad: const EdgeInsets.fromLTRB(9, 9, 12, 9),
+    child: Row(
+      children: [
+        if (_n.look case final l?)
+          Buddy(l, size: 46, alive: false)
+        else
+          Container(
+            width: 42,
+            height: 42,
+            decoration: ShapeDecoration(
+              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(14)),
+              color: _n.color,
+            ),
+            child: Icon(_n.icon, size: 22, color: C.paper),
+          ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_n.title case final t?) Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 700, height: 1.2)),
+              Text(
+                _n.text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: T.body(15, color: _n.title == null ? C.ink : C.dim, weight: _n.title == null ? 600 : 480, height: 1.2),
+              ),
+            ],
+          ),
+        ),
+        if (_n.onAnswer != null) ...[
+          const SizedBox(width: 8),
+          Pill(_n.no ?? 'Not now', small: true, wide: false, color: C.mist, onTap: () => _answer(false)),
+          const SizedBox(width: 6),
+          Pill(_n.yes ?? 'Yes', small: true, wide: false, onTap: () => _answer(true)),
+        ],
       ],
-    );
-  }
+    ),
+  );
 }
 
 /// Slides and fades in once, a little later for each [index].
@@ -609,9 +651,9 @@ class _CountdownState extends State<Countdown> {
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: part.clamp(0, 1)),
             duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 950),
-            builder: (_, v, child) => CustomPaint(painter: _Ring(v, hot ? C.mirch : widget.color, widget.track), child: child),
+            builder: (_, v, child) => CustomPaint(painter: _Ring(v, hot ? C.coral : widget.color, widget.track), child: child),
             child: Center(
-              child: Text('$_secs', style: T.count(widget.size * .36, color: hot ? C.mirch : widget.color)),
+              child: Text('$_secs', style: T.count(widget.size * .36, color: hot ? C.coral : widget.color)),
             ),
           ),
         ),

@@ -10,6 +10,7 @@ import 'package:toli/games/rps.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/games/tictactoe.dart';
 import 'package:toli/ui/game_screen.dart';
+import 'package:toli/ui/kit.dart';
 import 'package:toli/ui/room_screen.dart';
 
 import 'stage.dart';
@@ -44,6 +45,8 @@ void main() {
       () => const RoomScreen(),
       on: on,
       then: (t) async {
+        final cell = find.byWidgetPredicate((w) => w is Tap && RegExp(r'^\d+(, marked)?$').hasMatch(w.label ?? ''));
+        if (kind == 'bingo') expect(t.getSize(cell.first).shortestSide, greaterThan(36), reason: '$name numbers are too small to tap');
         final board = find.byType(Board);
         if (board.evaluate().isNotEmpty) expect(t.getSize(board).shortestSide, greaterThan(170), reason: '$name board is too small to tap');
       },

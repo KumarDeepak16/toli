@@ -5,18 +5,18 @@ import 'package:solar_icons/solar_icons.dart';
 import '../core/app.dart';
 import 'about.dart';
 import 'buddy.dart';
-import 'history.dart';
 import 'kit.dart';
 import 'profile.dart';
 import 'theme.dart';
 
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+class SettingsTab extends StatefulWidget {
+  const SettingsTab({super.key, required this.onChanged});
+  final VoidCallback onChanged;
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<SettingsTab> createState() => _SettingsTabState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsTabState extends State<SettingsTab> {
   Widget _switch(IconData icon, Color c, String key, String title, String text, {bool or = true, VoidCallback? after}) => SettingRow(
     icon: icon,
     color: c,
@@ -31,75 +31,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final me = store.profile!;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            const Bar('Settings'),
-            Expanded(
-              child: Fit(
-                pad: const EdgeInsets.symmetric(horizontal: 16),
-                child: ListView(
-                  padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
-                  children: [
-                    Tap(
-                      onTap: () async {
-                        await Navigator.push(context, screen<void>(const ProfileEdit()));
-                        setState(() {});
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(22, 14, 14, 14),
-                        decoration: BoxDecoration(color: C.tint(C.looks[me.look[1] % 8], .7), borderRadius: BorderRadius.circular(30)),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(me.name, style: T.display(28)),
-                                  const SizedBox(height: 4),
-                                  Text('Change name or look', style: T.body(16)),
-                                ],
-                              ),
-                            ),
-                            Buddy(me.look, size: 92),
-                          ],
-                        ),
-                      ),
+    return Fit(
+      pad: const EdgeInsets.symmetric(horizontal: 16),
+      child: ListView(
+        padding: EdgeInsets.only(top: 14, bottom: 100 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          Text('Settings', style: T.display(27)),
+          const SizedBox(height: 14),
+          Tap(
+            onTap: () async {
+              await Navigator.push(context, screen<void>(const ProfileEdit()));
+              setState(() {});
+              widget.onChanged();
+            },
+            child: Glass(
+              radius: 32,
+              glow: lookColor(me.look),
+              pad: const EdgeInsets.fromLTRB(20, 0, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(me.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.display(27)),
+                        Text('Change player or name', style: T.body(15, color: C.dim)),
+                      ],
                     ),
-                    const SizedBox(height: 18),
-                    _switch(SolarIconsBold.volumeLoud, C.mor, 'sound', 'Sounds', 'Taps, wins and warnings'),
-                    _switch(SolarIconsBold.microphone, C.rani, 'voice', 'Voices', 'Oh no, shabash and the rest', after: () => Sound.say('shabash')),
-                    _switch(SolarIconsBold.smartphoneVibration, C.mirch, 'haptics', 'Vibration', 'Small buzz on moves'),
-                    _switch(SolarIconsBold.batteryHalf, C.tota, 'calm', 'Less motion', 'On by itself in battery saver', or: false, after: Calm.refresh),
-                    const SizedBox(height: 14),
-                    Tap(
-                      onTap: () => Navigator.push(context, screen<void>(const AboutScreen())),
-                      child: const SettingRow(
-                        icon: SolarIconsBold.infoCircle,
-                        color: C.ink,
-                        title: 'About Toli',
-                        text: 'Version $appVersion',
-                        end: Icon(SolarIconsOutline.altArrowRight, size: 20),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  Buddy(me.look, size: 128, disc: false),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          Glass(
+            radius: 30,
+            pad: const EdgeInsets.fromLTRB(14, 6, 16, 6),
+            child: Column(
+              children: [
+                _switch(SolarIconsBold.volumeLoud, C.blue, 'sound', 'Sounds', 'Taps, wins and warnings'),
+                _switch(SolarIconsBold.soundwave, C.pink, 'voice', 'Voices', 'Oh no, shabash and the rest', after: () => Sound.say('shabash')),
+                _switch(SolarIconsBold.smartphoneVibration, C.coral, 'haptics', 'Vibration', 'A small buzz on moves'),
+                _switch(SolarIconsBold.batteryHalf, C.green, 'calm', 'Less motion', 'Turns on by itself in battery saver', or: false, after: Calm.refresh),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Tap(
+            onTap: () => Navigator.push(context, screen<void>(const AboutScreen())),
+            child: const Glass(
+              radius: 30,
+              pad: EdgeInsets.fromLTRB(14, 6, 18, 6),
+              child: SettingRow(
+                icon: SolarIconsBold.heart,
+                color: C.violet,
+                title: 'About Toli',
+                text: 'Version $appVersion, made by Deepak Kumar',
+                end: Icon(SolarIconsOutline.altArrowRight, size: 20),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
+/// Title bar shared by pushed screens.
+class Bar extends StatelessWidget {
+  const Bar(this.title, {super.key, this.action});
+  final String title;
+  final Widget? action;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+    child: Row(
+      children: [
+        Dot(SolarIconsOutline.altArrowLeft, 'Back', onTap: () => Navigator.pop(context)),
+        const SizedBox(width: 12),
+        Expanded(child: Text(title, style: T.display(23))),
+        ?action,
+      ],
+    ),
+  );
+}
+
 /// An Apple-style settings row: coloured icon tile, title, one line, a control.
 class SettingRow extends StatelessWidget {
-  const SettingRow({super.key, required this.icon, required this.color, required this.title, required this.text, required this.end});
-  final IconData icon;
+  const SettingRow({super.key, this.icon, this.color = C.ink, this.tile, required this.title, required this.text, required this.end});
+  final IconData? icon;
   final Color color;
+
+  /// Replaces the plain icon, for brand marks.
+  final Widget? tile;
   final String title, text;
   final Widget end;
   @override
@@ -107,14 +132,14 @@ class SettingRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
     child: Row(
       children: [
-        IconTile(icon, color),
+        tile ?? IconTile(icon!, color),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: T.body(17, weight: 700)),
-              Text(text, style: T.body(15, color: C.dim, height: 1.2)),
+              Text(title, style: T.body(16, weight: 650)),
+              Text(text, style: T.body(14, color: C.dim, height: 1.2)),
             ],
           ),
         ),
@@ -126,20 +151,32 @@ class SettingRow extends StatelessWidget {
 }
 
 class IconTile extends StatelessWidget {
-  const IconTile(this.icon, this.color, {super.key, this.size = 46});
+  const IconTile(this.icon, this.color, {super.key});
   final IconData icon;
   final Color color;
+  @override
+  Widget build(BuildContext context) => Tile(color, size: 42, child: Icon(icon, size: 23, color: C.paper));
+}
+
+/// App-icon shaped tile.
+class Tile extends StatelessWidget {
+  const Tile(this.color, {super.key, required this.child, this.size = 60});
+  final Color color;
+  final Widget child;
   final double size;
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
+    alignment: Alignment.center,
     decoration: ShapeDecoration(
-      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(size * .32)),
-      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, C.paper, .3)!, color]),
-      shadows: [BoxShadow(color: color.withValues(alpha: .28), blurRadius: 10, offset: const Offset(0, 4))],
+      shape: RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.circular(size * .34),
+        side: const BorderSide(color: Color(0x40FFFFFF), width: 1),
+      ),
+      color: color,
     ),
-    child: Icon(icon, size: size * .54, color: C.paper),
+    child: child,
   );
 }
 

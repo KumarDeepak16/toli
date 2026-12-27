@@ -4,6 +4,7 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
 import '../net/code.dart';
+import 'invite.dart';
 import 'kit.dart';
 import 'room_screen.dart';
 import 'theme.dart';
@@ -18,7 +19,7 @@ Future<void> joinRoom(NavigatorState nav, String code, {String? token}) {
 Future<void> showJoin(BuildContext context) async {
   final nav = Navigator.of(context);
   final code = await sheet<String>(context, (_) => const _JoinSheet());
-  if (code != null) await joinRoom(nav, code);
+  if (code != null && nav.mounted && await showInvited(nav.context, code)) await joinRoom(nav, code);
 }
 
 class _JoinSheet extends StatefulWidget {
@@ -49,7 +50,7 @@ class _JoinSheetState extends State<_JoinSheet> {
     if (!mounted) return;
     if (code == null) {
       Buzz.bad();
-      return toast('No room code in what you copied', icon: SolarIconsBold.dangerCircle, color: C.mirch);
+      return toast('No room code in what you copied', icon: SolarIconsBold.dangerCircle, color: C.coral);
     }
     _c.text = code;
   }
@@ -66,7 +67,7 @@ class _JoinSheetState extends State<_JoinSheet> {
     final t = _c.text;
     return Column(
       children: [
-        Text('Room code', style: T.display(30)),
+        Text('Room code', style: T.display(27)),
         const SizedBox(height: 6),
         Text('Ask the host, or tap the invite link.', style: T.body(17, color: C.dim)),
         const SizedBox(height: 24),
@@ -82,7 +83,7 @@ class _JoinSheetState extends State<_JoinSheet> {
                       height: 58,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: i < t.length ? C.tint(C.looks[i % 7], .6) : C.mist,
+                        color: i < t.length ? C.tint(C.looks[i % 7], .66) : C.mist,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(width: 2.5, color: i == t.length ? C.ink : Colors.transparent),
                       ),

@@ -86,11 +86,8 @@ class _Cell extends StatelessWidget {
         duration: Ease.base,
         curve: Ease.out,
         decoration: BoxDecoration(
-          color: win
-              ? C.genda
-              : dim
-              ? const Color(0xB3FFFFFF)
-              : C.paper,
+          color: win ? C.paper : (dim ? const Color(0x59FFFFFF) : const Color(0xB8FFFFFF)),
+          border: Border.all(color: win ? C.ink : const Color(0xE6FFFFFF), width: win ? 3 : 1.2),
           borderRadius: BorderRadius.circular(30),
         ),
         child: v < 0
@@ -107,22 +104,12 @@ class _Cell extends StatelessWidget {
                   opacity: dim ? .4 : 1,
                   duration: Ease.base,
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: CustomPaint(size: Size.infinite, painter: MarkPainter(v)),
+                    padding: const EdgeInsets.all(6),
+                    child: LayoutBuilder(builder: (_, b) => Prop(v == 0 ? 'g-x' : 'g-o', size: b.maxWidth)),
                   ),
                 ),
               ),
       ),
     ),
   );
-}
-
-/// X is ink, O is chilli red. Different shapes too, so colour is never the only cue.
-class MarkPainter extends CustomPainter {
-  MarkPainter(this.v);
-  final int v;
-  @override
-  void paint(Canvas canvas, Size size) => v == 0 ? ArtPainter('x').paint(canvas, size) : ArtPainter('oo').paint(canvas, size);
-  @override
-  bool shouldRepaint(MarkPainter o) => o.v != v;
 }

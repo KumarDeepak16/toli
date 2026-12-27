@@ -8,11 +8,14 @@ import '../../core/app.dart';
 import '../../games/doodle.dart';
 import '../../games/game.dart';
 import '../../net/room.dart';
+import '../../net/talk.dart';
+import '../art.dart';
 import '../buddy.dart';
 import '../game_screen.dart';
 import '../ink.dart';
 import '../kit.dart';
 import '../theme.dart';
+import '../voice.dart';
 
 class DoodleView extends StatefulWidget {
   const DoodleView(this.m, this.room, {super.key});
@@ -23,12 +26,111 @@ class DoodleView extends StatefulWidget {
 }
 
 class _DoodleViewState extends State<DoodleView> {
+  final _word = TextEditingController();
+
+  @override
+  void dispose() {
+    _word.dispose();
+    super.dispose();
+  }
+
+  void _choose(String w) {
+    final t = w.trim();
+    if (t.isEmpty) return nope('Type a word first');
+    FocusScope.of(context).unfocus();
+    widget.room.act({'word': t});
+  }
+
+  @override
+  Widget build(BuildContext context) => switch (widget.m.g!['step']) {
+    'pick' => _pick(),
+    // Players get DrawScreen instead; only watchers land here.
+    'draw' || 'collect' => const Center(child: Status('They are drawing', sub: 'You see it all in a moment')),
+    _ => _Gallery(widget.m, widget.room),
+  };
+
+  Widget _pick() {
+    final g = widget.m.g!, ideas = (g['ideas'] as List?)?.cast<String>();
+    if (ideas == null) {
+      final p = widget.room.player(g['picker'] as String);
+      return Center(
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              Buddy(p?.look ?? const [0, 0, 0, 0, 0], size: 200, mood: Mood.think, disc: false),
+              const SizedBox(height: 12),
+              Status('${p?.name ?? 'Someone'} is picking', sub: 'Get your drawing finger ready'),
+            ],
+          ),
+        ),
+      );
+    }
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            const Status('You pick the word', sub: 'Everybody draws it'),
+            const SizedBox(height: 18),
+            for (final (i, w) in ideas.indexed)
+              Rise(
+                index: i,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Tap(
+                    onTap: () => _choose(w),
+                    label: w,
+                    child: Glass(
+                      radius: 28,
+                      pad: const EdgeInsets.symmetric(vertical: 17),
+                      child: Center(child: Text(w, style: T.body(18, weight: 650, height: 1.1))),
+                    ),
+                  ),
+                ),
+              ),
+            TextField(
+              controller: _word,
+              maxLength: 30,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.go,
+              onSubmitted: _choose,
+              style: T.body(17, weight: 600),
+              decoration: InputDecoration(
+                hintText: 'Or type your own',
+                hintStyle: T.body(17, color: C.dim),
+                counterText: '',
+                filled: true,
+                fillColor: C.paper,
+                contentPadding: const EdgeInsets.fromLTRB(22, 17, 8, 17),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+                suffixIcon: Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Dot(SolarIconsBold.arrowRight, 'Use this word', size: 44, bg: C.ink, fg: C.paper, onTap: () => _choose(_word.text)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The whole screen is paper. Tools float on top.
+class DrawScreen extends StatefulWidget {
+  const DrawScreen(this.m, this.room, this.talk, {super.key});
+  final MatchView m;
+  final Room room;
+  final Talk talk;
+  @override
+  State<DrawScreen> createState() => _DrawScreenState();
+}
+
+class _DrawScreenState extends State<DrawScreen> {
   late final Drawing _ink = Drawing(
     onStroke: (s) => widget.room.act({'s': s}),
     onUndo: () => widget.room.act({'undo': true}),
     onClear: () => widget.room.act({'clear': true}),
   );
-  final _word = TextEditingController();
   Timer? _open;
 
   @override
@@ -41,7 +143,7 @@ class _DoodleViewState extends State<DoodleView> {
   }
 
   @override
-  void didUpdateWidget(DoodleView old) {
+  void didUpdateWidget(DrawScreen old) {
     super.didUpdateWidget(old);
     _arm();
   }
@@ -49,153 +151,86 @@ class _DoodleViewState extends State<DoodleView> {
   /// Rebuilds once when the "get ready" moment is over.
   void _arm() {
     _open?.cancel();
-    final wait = _untilOpen;
-    if (wait > 0) _open = Timer(Duration(milliseconds: wait), () => mounted ? setState(() {}) : null);
+    if (_untilOpen > 0) _open = Timer(Duration(milliseconds: _untilOpen), () => mounted ? setState(() {}) : null);
   }
 
   int get _untilOpen {
-    final m = widget.m;
-    if (m.g!['step'] != 'draw' || m.endsAt == null || m.span.inMilliseconds < (m.g!['secs'] as int) * 1000) return 0;
-    return m.endsAt!.difference(DateTime.now()).inMilliseconds - (m.g!['secs'] as int) * 1000;
+    final m = widget.m, secs = m.g!['secs'] as int;
+    if (m.g!['step'] != 'draw' || m.endsAt == null || m.span.inMilliseconds < secs * 1000) return 0;
+    return m.endsAt!.difference(DateTime.now()).inMilliseconds - secs * 1000;
   }
 
   @override
   void dispose() {
     _open?.cancel();
-    _word.dispose();
     _ink.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final step = widget.m.g!['step'];
-    return AnimatedSwitcher(
-      duration: Ease.base,
-      switchInCurve: Ease.out,
-      child: switch (step) {
-        'pick' => _pick(),
-        'draw' || 'collect' =>
-          widget.m.seats.contains(widget.room.me.id)
-              ? _canvas(step == 'draw')
-              : const Center(child: Status('They are drawing', sub: 'You see it all in a moment')),
-        _ => _Gallery(widget.m, widget.room, key: const ValueKey('gallery')),
-      },
-    );
-  }
-
-  void _choose(String w) {
-    final t = w.trim();
-    if (t.isEmpty) return nope('Type a word first');
-    FocusScope.of(context).unfocus();
-    widget.room.act({'word': t});
-  }
-
-  Widget _pick() {
-    final g = widget.m.g!, ideas = (g['ideas'] as List?)?.cast<String>();
-    if (ideas == null) {
-      final p = widget.room.player(g['picker'] as String);
-      return Center(
-        key: const ValueKey('wait'),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Buddy(p?.look ?? const [0, 0, 0, 0, 0, 0], size: 170, mood: Mood.think),
-              const SizedBox(height: 18),
-              Status('${p?.name ?? 'Someone'} is picking', sub: 'Get your drawing finger ready'),
-            ],
-          ),
-        ),
-      );
-    }
-    return Center(
-      key: const ValueKey('pick'),
-      child: SingleChildScrollView(
-        child: Column(
-          children: [
-            const Status('You pick the word', sub: 'Everybody draws it'),
-            const SizedBox(height: 20),
-            for (final (i, w) in ideas.indexed)
-              Rise(
-                index: i,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Pill(w, color: C.paper, onTap: () => _choose(w)),
-                ),
-              ),
-            const SizedBox(height: 6),
-            TextField(
-              controller: _word,
-              maxLength: 30,
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.go,
-              onSubmitted: _choose,
-              style: T.body(18, weight: 650),
-              decoration: InputDecoration(
-                hintText: 'Or type your own',
-                hintStyle: T.body(18, color: const Color(0xB317161C), weight: 600),
-                counterText: '',
-                filled: true,
-                fillColor: const Color(0x59FFFFFF),
-                contentPadding: const EdgeInsets.fromLTRB(24, 18, 8, 18),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(30), borderSide: BorderSide.none),
-                suffixIcon: Padding(
-                  padding: const EdgeInsets.all(6),
-                  child: Dot(SolarIconsBold.arrowRight, 'Use this word', bg: C.ink, fg: C.paper, onTap: () => _choose(_word.text)),
+    final g = widget.m.g!, open = g['step'] == 'draw', done = (g['done'] as List).contains(widget.room.me.id);
+    final wait = _untilOpen, ready = wait <= 0, can = open && ready && !done;
+    final edge = MediaQuery.paddingOf(context);
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned.fill(child: Pad(_ink, enabled: can)),
+          Positioned(
+            top: edge.top + 6,
+            left: 10,
+            right: 10,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Glass(
+                  radius: 28,
+                  fill: .9,
+                  pad: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+                  child: Row(
+                    children: [
+                      if (ready) clock(widget.m, size: 42) else const SizedBox(width: 42, height: 42, child: Icon(SolarIconsBold.pen, size: 22)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Draw', style: T.body(12.5, color: C.dim, height: 1.1)),
+                            FittedBox(child: Text('${g['word']}', style: T.display(23))),
+                          ],
+                        ),
+                      ),
+                      MicDot(widget.room, widget.talk, size: 42),
+                      const SizedBox(width: 6),
+                      Pill(done ? 'Sent' : 'Done', small: true, wide: false, onTap: can ? () => widget.room.act({'done': true}) : null),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: edge.bottom + 8,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: AnimatedSlide(
+                  offset: Offset(0, can ? 0 : 1.4),
+                  duration: Ease.slow,
+                  curve: Ease.out,
+                  child: Glass(radius: 30, fill: .9, pad: const EdgeInsets.fromLTRB(10, 6, 10, 10), child: InkTools(_ink)),
+                ),
+              ),
+            ),
+          ),
+          if (!ready) Center(child: _Ready(DateTime.now().add(Duration(milliseconds: wait)))),
+          if (!open) const Center(child: _Stamp("Time's up")),
+          if (open && done) const Center(child: _Stamp('Waiting for the others')),
+        ],
       ),
-    );
-  }
-
-  Widget _canvas(bool open) {
-    final g = widget.m.g!, me = widget.room.me.id;
-    final wait = _untilOpen, ready = wait <= 0, done = (g['done'] as List).contains(me);
-    final can = open && ready && !done;
-    return Column(
-      key: const ValueKey('canvas'),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FittedBox(child: Text('${g['word']}', style: T.display(32))),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Pill(
-              done ? 'Done' : "I'm done",
-              small: true,
-              wide: false,
-              icon: SolarIconsBold.checkCircle,
-              onTap: can ? () => widget.room.act({'done': true}) : null,
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Flexible(
-          child: Center(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Pad(_ink, enabled: can),
-                if (!ready) _Ready(DateTime.now().add(Duration(milliseconds: wait))),
-                if (!open) const _Stamp("Time's up"),
-                if (open && done) const _Stamp('Waiting for the others'),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        IgnorePointer(
-          ignoring: !can,
-          child: AnimatedOpacity(opacity: can ? 1 : .45, duration: Ease.base, child: InkTools(_ink)),
-        ),
-      ],
     );
   }
 }
@@ -204,11 +239,17 @@ class _Ready extends StatelessWidget {
   const _Ready(this.end);
   final DateTime end;
   @override
-  Widget build(BuildContext context) => Countdown(
-    endsAt: end,
-    span: const Duration(milliseconds: Doodle.readyMs),
-    size: 150,
-    loud: false,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const Prop('g-doodle', size: 150),
+      Countdown(
+        endsAt: end,
+        span: const Duration(milliseconds: Doodle.readyMs),
+        size: 96,
+        loud: false,
+      ),
+    ],
   );
 }
 
@@ -218,16 +259,16 @@ class _Stamp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Rise(
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(30)),
-      child: Text(text, style: T.display(22, color: C.paper)),
+      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+      decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(28)),
+      child: Text(text, style: T.display(20, color: C.paper)),
     ),
   );
 }
 
 /// All drawings side by side, for voting and for the result.
 class _Gallery extends StatelessWidget {
-  const _Gallery(this.m, this.room, {super.key});
+  const _Gallery(this.m, this.room);
   final MatchView m;
   final Room room;
 
@@ -334,7 +375,7 @@ class _Card extends StatelessWidget {
         duration: Ease.base,
         curve: Ease.out,
         padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(color: picked || won ? C.ink : const Color(0x59FFFFFF), borderRadius: BorderRadius.circular(28)),
+        decoration: BoxDecoration(color: picked || won ? C.ink : const Color(0x99FFFFFF), borderRadius: BorderRadius.circular(28)),
         child: Column(
           children: [
             Sketch(strokes, replay: !Calm.on.value, radius: 23),
@@ -346,7 +387,7 @@ class _Card extends StatelessWidget {
                   if (picked || won)
                     Padding(
                       padding: const EdgeInsets.only(right: 6),
-                      child: Icon(won ? SolarIconsBold.crownMinimalistic : SolarIconsBold.checkCircle, size: 18, color: C.genda),
+                      child: Icon(won ? SolarIconsBold.crownMinimalistic : SolarIconsBold.checkCircle, size: 18, color: C.sun),
                     ),
                   Flexible(
                     child: Text(

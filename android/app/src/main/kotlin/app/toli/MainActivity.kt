@@ -10,7 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Build
 import android.os.PowerManager
@@ -70,6 +72,11 @@ class MainActivity : FlutterActivity() {
                         if (id != null && id in ready) pool.play(id, v, v, 1, 0, 1f)
                         result.success(null)
                     }
+                    "speak" -> speak(call.arguments(), result)
+                    "hush" -> {
+                        hush()
+                        result.success(null)
+                    }
                     "power" -> result.success(saving() || weak())
                     "awake" -> {
                         if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -89,7 +96,7 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "notify" -> {
-                        alert(call.argument("title")!!, call.argument("body")!!)
+                        alert(call.argument("title")!!, call.argument("body")!!, call.argument("picture"))
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -102,12 +109,37 @@ class MainActivity : FlutterActivity() {
     private fun saving() = getSystemService(PowerManager::class.java).isPowerSaveMode
     private fun weak() = getSystemService(ActivityManager::class.java).isLowRamDevice
 
-    private fun alert(title: String, body: String) {
+    private var speaker: MediaPlayer? = null
+    private var spoken: MethodChannel.Result? = null
+
+    private fun asset(path: String) = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(path)
+
+    private fun speak(path: String?, result: MethodChannel.Result) {
+        hush()
+        spoken = result
+        speaker = MediaPlayer().apply {
+            assets.openFd(asset(path!!)).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            setOnCompletionListener { hush() }
+            setOnErrorListener { _, _, _ -> hush(); true }
+            prepare()
+            start()
+        }
+    }
+
+    private fun hush() {
+        speaker?.release()
+        speaker = null
+        spoken?.success(null)
+        spoken = null
+    }
+
+    private fun alert(title: String, body: String, picture: String?) {
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
+        val face = picture?.let { p -> runCatching { assets.open(asset(p)).use(BitmapFactory::decodeStream) }.getOrNull() }
         notifications().notify(
-            2, NotificationCompat.Builder(this, ALERTS).setSmallIcon(R.drawable.ic_stat)
+            2, NotificationCompat.Builder(this, ALERTS).setLargeIcon(face).setColor(0xFFFFB020.toInt()).setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(title).setContentText(body).setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setContentIntent(openApp(this)).build()
         )
@@ -116,6 +148,7 @@ class MainActivity : FlutterActivity() {
     // Leaving the app starts a short service so the room survives sharing the invite.
     override fun onPause() {
         super.onPause()
+        hush()
         if (roomOpen && !isFinishing) try {
             startForegroundService(Intent(this, RoomService::class.java).putExtra("host", hosting))
         } catch (_: IllegalStateException) {

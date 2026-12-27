@@ -14,6 +14,7 @@ import 'package:toli/games/game.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/files.dart';
 import 'package:toli/net/room.dart';
+import 'package:toli/ui/buddy.dart';
 import 'package:toli/ui/kit.dart';
 import 'package:toli/ui/theme.dart';
 
@@ -38,13 +39,13 @@ class StageHost extends HostRoom {
 }
 
 final friends = [
-  Player(randomId(), 'Asha', [2, 1, 0, 1, 3, 1]),
-  Player(randomId(), 'Kabir', [4, 6, 1, 0, 0, 0]),
-  Player(randomId(), 'Meera', [5, 4, 0, 4, 6, 5]),
-  Player(randomId(), 'Wwwwwwwwwwwwww', [1, 3, 0, 2, 4, 3]),
-  Player(randomId(), 'Zoya', [3, 5, 3, 1, 7, 4]),
-  Player(randomId(), 'Dev', [0, 7, 2, 2, 1, 2]),
-  Player(randomId(), 'Ira', [2, 0, 4, 3, 2, 0]),
+  Player(randomId(), 'Asha', [11, 2, 0, 1, 0]),
+  Player(randomId(), 'Kabir', [1, 3, 1, 0, 0]),
+  Player(randomId(), 'Meera', [13, 4, 0, 4, 0]),
+  Player(randomId(), 'Wwwwwwwwwwwwww', [2, 5, 3, 2, 0]),
+  Player(randomId(), 'Zoya', [4, 1, 0, 1, 7]),
+  Player(randomId(), 'Dev', [12, 6, 0, 2, 0]),
+  Player(randomId(), 'Ira', [5, 4, 4, 3, 6]),
 ];
 
 /// Runs a real match with seeded luck until [stop] says it looks right.
@@ -80,9 +81,11 @@ const phones = {'small': Size(320, 568), 'phone': Size(393, 852), 'tablet': Size
 /// `--dart-define=HERO=true` also saves sharp pictures for tool/make_brand.dart.
 const hero = bool.fromEnvironment('HERO');
 
+Future<void> loadArt() => Future.wait([for (final f in Directory('assets/cast').listSync()) Art.load(f.uri.pathSegments.last.replaceAll('.webp', ''))]);
+
 Future<void> openStore() async {
   store = Store(Directory.systemTemp.createTempSync('toli_stage_'), {});
-  store.saveProfile('Deepak', [0, 4, 0, 0, 5, 2]);
+  store.saveProfile('Deepak', [10, 3, 0, 1, 0]);
 }
 
 /// Pumps a screen on each phone, fails on overflow, and saves a picture.
@@ -95,6 +98,7 @@ Future<void> shoot(
   int ms = 1600,
 }) async {
   debugDisableShadows = !hero;
+  await t.runAsync(loadArt);
   for (final p in on ?? phones.keys) {
     final key = GlobalKey();
     t.view

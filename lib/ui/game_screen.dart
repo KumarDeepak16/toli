@@ -1,9 +1,12 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
 import '../games/game.dart';
 import '../net/room.dart';
+import '../net/talk.dart';
 import 'art.dart';
 import 'buddy.dart';
 import 'chat.dart';
@@ -13,12 +16,15 @@ import 'games/guess_view.dart';
 import 'games/rps_view.dart';
 import 'games/ttt_view.dart';
 import 'kit.dart';
+import 'rules.dart';
 import 'theme.dart';
+import 'voice.dart';
 
-/// Everything around a board: colour, scores, timer, and the round and match endings.
+/// Everything around a board: light, scores, timer, and the round and match endings.
 class GameScreen extends StatelessWidget {
-  const GameScreen(this.room, {super.key, required this.solo, required this.onLeave});
+  const GameScreen(this.room, this.talk, {super.key, required this.solo, required this.onLeave});
   final Room room;
+  final Talk talk;
   final bool solo;
   final VoidCallback onLeave;
 
@@ -28,49 +34,54 @@ class GameScreen extends StatelessWidget {
     builder: (context, _) {
       final m = room.match.value;
       if (m == null) return const SizedBox();
-      final color = C.game(m.kind);
-      final g = m.g;
+      final g = m.g, step = g?['step'];
+      // Drawing gets the whole screen.
+      if (m.kind == 'doodle' && m.phase == Phase.play && (step == 'draw' || step == 'collect') && m.seats.contains(room.me.id)) {
+        return DrawScreen(m, room, talk, key: ValueKey('draw${m.id}${m.round}'));
+      }
       return Scaffold(
-        backgroundColor: color,
-        resizeToAvoidBottomInset: true,
-        body: Stack(
-          children: [
-            SafeArea(
-              child: Fit(
-                pad: const EdgeInsets.symmetric(horizontal: 14),
-                child: Column(
-                  children: [
-                    const SizedBox(height: 8),
-                    _Header(m, room, solo: solo, onLeave: onLeave),
-                    const SizedBox(height: 8),
-                    Seats(m, room),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: AnimatedSwitcher(
-                        duration: Ease.base,
-                        switchInCurve: Ease.out,
-                        child: m.phase == Phase.intro || g == null
-                            ? _Intro(m, key: ValueKey('intro${m.id}${m.round}'))
-                            : KeyedSubtree(
-                                key: ValueKey('${m.id}/${m.round}'),
-                                child: switch (m.kind) {
-                                  'ttt' => TttView(m, room),
-                                  'bingo' => BingoView(m, room),
-                                  'guess' => GuessView(m, room),
-                                  'rps' => RpsView(m, room),
-                                  _ => DoodleView(m, room),
-                                },
-                              ),
+        body: Backdrop(
+          C.game(m.kind),
+          strong: true,
+          child: Stack(
+            children: [
+              SafeArea(
+                child: Fit(
+                  pad: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 4),
+                      _Header(m, room, talk, onLeave: onLeave),
+                      const SizedBox(height: 8),
+                      Seats(m, room, talk),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: Ease.base,
+                          switchInCurve: Ease.out,
+                          child: m.phase == Phase.intro || g == null
+                              ? _Intro(m, key: ValueKey('intro${m.id}${m.round}'))
+                              : KeyedSubtree(
+                                  key: ValueKey('${m.id}/${m.round}'),
+                                  child: switch (m.kind) {
+                                    'ttt' => TttView(m, room),
+                                    'bingo' => BingoView(m, room),
+                                    'guess' => GuessView(m, room),
+                                    'rps' => RpsView(m, room),
+                                    _ => DoodleView(m, room),
+                                  },
+                                ),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
+                      const SizedBox(height: 10),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (m.phase == Phase.roundEnd) _RoundEnd(m, room, key: ValueKey('end${m.round}')),
-            if (m.phase == Phase.matchEnd) _MatchEnd(m, room, solo: solo, onLeave: onLeave),
-          ],
+              if (m.phase == Phase.roundEnd) _RoundEnd(m, room, key: ValueKey('end${m.round}')),
+              if (m.phase == Phase.matchEnd) _MatchEnd(m, room, talk, solo: solo, onLeave: onLeave),
+            ],
+          ),
         ),
       );
     },
@@ -79,7 +90,7 @@ class GameScreen extends StatelessWidget {
 
 String nameOf(Room r, String id) => id == r.me.id ? 'You' : r.player(id)?.name ?? 'Someone';
 
-/// Big line of text under the scores: whose move it is, or what to do.
+/// One line of text: whose move it is, or what to do.
 class Status extends StatelessWidget {
   const Status(this.text, {super.key, this.sub});
   final String text;
@@ -93,12 +104,8 @@ class Status extends StatelessWidget {
         key: ValueKey(text),
         mainAxisSize: MainAxisSize.min,
         children: [
-          FittedBox(child: Text(text, maxLines: 1, style: T.display(30))),
-          if (sub != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(sub!, textAlign: TextAlign.center, maxLines: 2, style: T.body(17, weight: 600)),
-            ),
+          FittedBox(child: Text(text, maxLines: 1, style: T.display(25))),
+          if (sub != null) Text(sub!, textAlign: TextAlign.center, maxLines: 2, style: T.body(15, weight: 540)),
         ],
       ),
     ),
@@ -106,157 +113,223 @@ class Status extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header(this.m, this.room, {required this.solo, required this.onLeave});
+  const _Header(this.m, this.room, this.talk, {required this.onLeave});
   final MatchView m;
   final Room room;
-  final bool solo;
+  final Talk talk;
   final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 52,
-    child: Stack(
-      alignment: Alignment.center,
+    height: 40,
+    child: Row(
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Dot(SolarIconsOutline.altArrowLeft, 'Leave game', bg: C.paper, onTap: onLeave),
-        ),
-        Align(
-          // Makes room for the timer on narrow phones.
-          alignment: Alignment(MediaQuery.sizeOf(context).width < 370 ? -.36 : 0, 0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                m.bestOf == 1
-                    ? 'One round'
-                    : m.round > m.bestOf
-                    ? 'Decider'
-                    : 'Round ${m.round} of ${m.bestOf}',
-                style: T.body(16, weight: 750),
-              ),
-              if (m.bestOf > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 1; i <= m.bestOf; i++)
-                        AnimatedContainer(
-                          duration: Ease.base,
-                          curve: Ease.out,
-                          margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                          width: i == m.round ? 22 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(color: i <= m.round ? C.ink : const Color(0x33000000), borderRadius: BorderRadius.circular(4)),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
+        Dot(SolarIconsOutline.altArrowLeft, 'Leave game', size: 40, onTap: onLeave),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              m.bestOf == 1 ? 'One round' : (m.round > m.bestOf ? 'Decider' : 'Round ${m.round} of ${m.bestOf}'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: T.body(15, weight: 650),
+            ),
           ),
         ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (m.endsAt != null && m.phase == Phase.play && !(m.kind == 'rps' && m.g?['show'] == true))
-                Container(
-                  decoration: const BoxDecoration(color: C.paper, shape: BoxShape.circle),
-                  padding: const EdgeInsets.all(2),
-                  child: Countdown(endsAt: m.endsAt!, span: m.span, size: 46),
-                ),
-              if (!solo) ...[const SizedBox(width: 8), ChatDot(room, bg: C.paper)],
-            ],
-          ),
-        ),
+        Dot(SolarIconsBold.infoCircle, 'Rules', size: 40, onTap: () => showRules(context, m.kind)),
+        const SizedBox(width: 6),
+        MicDot(room, talk, size: 40),
+        const SizedBox(width: 6),
+        ChatDot(room, size: 40),
       ],
     ),
   );
 }
 
-/// Players with their score. Whoever is up stands taller.
+Widget clock(MatchView m, {double size = 40}) => m.endsAt != null && m.phase == Phase.play && !(m.kind == 'rps' && m.g?['show'] == true)
+    ? Countdown(endsAt: m.endsAt!, span: m.span, size: size)
+    : SizedBox.square(dimension: size);
+
+/// The table: everyone as a face with their score. Only the player whose turn
+/// it is opens up to show a name, so eight people take no more room than two.
 class Seats extends StatelessWidget {
-  const Seats(this.m, this.room, {super.key});
+  const Seats(this.m, this.room, this.talk, {super.key});
   final MatchView m;
   final Room room;
+  final Talk talk;
+
+  static const height = 52.0;
 
   @override
-  Widget build(BuildContext context) {
-    final turn = m.phase == Phase.play ? (m.g?['turn'] as String?) : null;
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: talk,
+    builder: (_, _) => SizedBox(height: height, child: m.all.length == 2 ? _duel() : _table()),
+  );
+
+  bool _here(String id) => m.seats.contains(id) && (room.player(id)?.online ?? false);
+  String? get _turn => m.phase == Phase.play ? (m.g?['turn'] as String?) : null;
+
+  Mood _mood(String id) {
     final won = m.phase == Phase.matchEnd ? m.champs : m.winners;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-      decoration: BoxDecoration(color: const Color(0x4DFFFFFF), borderRadius: BorderRadius.circular(28)),
-      child: Row(
+    if (!_here(id)) return Mood.sleep;
+    if (won == null) return _turn == id ? Mood.think : Mood.idle;
+    if (won.contains(id)) return Mood.cheer;
+    return won.isEmpty ? Mood.idle : Mood.sad;
+  }
+
+  Widget _face(String id, double size, {bool score = true}) {
+    final speaking = id == room.me.id ? talk.micOn : talk.live.contains(id);
+    final lines = (m.g?['lines'] as Map?)?[id] as int?;
+    return SizedBox.square(
+      dimension: size,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          for (final id in m.all)
-            Expanded(
-              child: Builder(
-                builder: (_) {
-                  final p = room.player(id), here = m.seats.contains(id) && (p?.online ?? false);
-                  final mood = !here
-                      ? Mood.sleep
-                      : won == null
-                      ? (turn == id ? Mood.think : Mood.idle)
-                      : won.contains(id)
-                      ? Mood.cheer
-                      : won.isEmpty
-                      ? Mood.idle
-                      : Mood.sad;
-                  final small = m.all.length > 4;
-                  return Semantics(
-                    label: '${nameOf(room, id)}, ${m.wins[id] ?? 0} rounds won${turn == id ? ', playing now' : ''}${here ? '' : ', away'}',
-                    excludeSemantics: true,
-                    child: AnimatedOpacity(
-                      duration: Ease.base,
-                      opacity: here ? 1 : .45,
-                      child: AnimatedScale(
-                        duration: Ease.base,
-                        curve: Ease.out,
-                        scale: turn == null
-                            ? 1
-                            : turn == id
-                            ? 1.08
-                            : .92,
-                        child: Flex(
-                          direction: m.all.length <= 2 ? Axis.horizontal : Axis.vertical,
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Buddy(p?.look ?? const [0, 0, 0, 0, 0, 0], size: small ? 36 : 50, mood: mood),
-                            SizedBox(width: m.all.length <= 2 ? 8 : 0, height: 2),
-                            Flexible(
-                              fit: FlexFit.loose,
-                              flex: m.all.length <= 2 ? 1 : 0,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: m.all.length <= 2 ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    nameOf(room, id),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: T.body(small ? 12 : 15, weight: 700, height: 1.1),
-                                  ),
-                                  Text('${m.wins[id] ?? 0}', style: T.count(small ? 16 : 22, color: C.ink)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
+          AnimatedOpacity(
+            duration: Ease.base,
+            opacity: _here(id) ? 1 : .4,
+            // In Bingo the ring fills up, one part per finished line.
+            child: CustomPaint(
+              foregroundPainter: lines == null ? null : _Progress(lines.clamp(0, 5)),
+              child: Padding(
+                padding: EdgeInsets.all(lines == null ? 0 : 3),
+                child: Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: size - (lines == null ? 0 : 6), mood: _mood(id)),
+              ),
+            ),
+          ),
+          if (score)
+            Positioned(
+              right: -3,
+              bottom: -2,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 18),
+                height: 18,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(9)),
+                child: Text('${m.wins[id] ?? 0}', style: T.body(11.5, weight: 700, color: C.paper, height: 1)),
+              ),
+            ),
+          if (speaking)
+            Positioned(
+              left: -2,
+              top: -2,
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: const BoxDecoration(color: C.coral, shape: BoxShape.circle),
+                child: const Icon(SolarIconsBold.microphone, size: 10, color: C.paper),
               ),
             ),
         ],
       ),
     );
   }
+
+  String _label(String id) => '${nameOf(room, id)}, ${m.wins[id] ?? 0} rounds won${_turn == id ? ', playing now' : ''}${_here(id) ? '' : ', away'}';
+
+  Widget _duel() {
+    Widget side(String id, {required bool flip}) => Expanded(
+      child: Semantics(
+        label: _label(id),
+        excludeSemantics: true,
+        child: AnimatedOpacity(
+          duration: Ease.base,
+          opacity: _turn == null || _turn == id ? 1 : .5,
+          child: Row(
+            textDirection: flip ? TextDirection.rtl : TextDirection.ltr,
+            children: [
+              _face(id, 46, score: false),
+              const SizedBox(width: 9),
+              Flexible(
+                child: Text(nameOf(room, id), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 620, height: 1.15)),
+              ),
+              const SizedBox(width: 9),
+              Text('${m.wins[id] ?? 0}', style: T.count(26)),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        side(m.all[0], flip: false),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: clock(m)),
+        side(m.all[1], flip: true),
+      ],
+    );
+  }
+
+  Widget _table() => LayoutBuilder(
+    builder: (_, b) {
+      final n = m.all.length, free = b.maxWidth - 48;
+      // No room for a name on a small phone with a full table: the white seat alone shows the turn.
+      final open = _turn == null || (free - 74) / n < 30 ? 0.0 : 74.0, each = (free - open) / n;
+      final size = min(44.0, each - 6), slot = min(each, size + 14);
+      return Row(
+        children: [
+          Expanded(
+            child: Row(
+              mainAxisAlignment: _turn == null ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: [
+                for (final id in m.all)
+                  Semantics(
+                    label: _label(id),
+                    excludeSemantics: true,
+                    child: AnimatedContainer(
+                      duration: Ease.base,
+                      curve: Ease.out,
+                      width: slot + (_turn == id ? open : 0),
+                      height: height - 4,
+                      decoration: BoxDecoration(color: _turn == id ? C.paper : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(26)),
+                      child: Row(
+                        mainAxisAlignment: _turn == id && open > 0 ? MainAxisAlignment.start : MainAxisAlignment.center,
+                        children: [
+                          if (_turn == id && open > 0) const SizedBox(width: 4),
+                          _face(id, size),
+                          if (_turn == id)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 7, right: 4),
+                                child: Text(
+                                  nameOf(this.room, id),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.fade,
+                                  style: T.body(14, weight: 650, height: 1.1),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          clock(m),
+        ],
+      );
+    },
+  );
+}
+
+/// Five arcs around a face.
+class _Progress extends CustomPainter {
+  _Progress(this.n);
+  final int n;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = (Offset.zero & size).deflate(1.5);
+    const step = 2 * pi / 5, gap = .22;
+    for (var i = 0; i < 5; i++) {
+      canvas.drawArc(r, -pi / 2 + i * step + gap / 2, step - gap, false, BuddyPainter.line(3, i < n ? C.ink : const Color(0x2615141B)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Progress o) => o.n != n;
 }
 
 class _Intro extends StatelessWidget {
@@ -267,22 +340,17 @@ class _Intro extends StatelessWidget {
     child: SingleChildScrollView(
       child: Column(
         children: [
-          Rise(child: GameArt(m.kind, size: 170)),
-          const SizedBox(height: 14),
+          Rise(child: GameArt(m.kind, size: 190)),
+          const SizedBox(height: 10),
           Rise(
             index: 2,
             child: Text(
-              m.round == 1
-                  ? infoOf(m.kind).name
-                  : m.round > m.bestOf
-                  ? 'Decider'
-                  : 'Round ${m.round}',
+              m.round == 1 ? infoOf(m.kind).name : (m.round > m.bestOf ? 'Decider' : 'Round ${m.round}'),
               textAlign: TextAlign.center,
-              style: T.display(44),
+              style: T.display(38),
             ),
           ),
-          const SizedBox(height: 6),
-          Rise(index: 4, child: Text(m.round >= m.bestOf && m.bestOf > 1 ? 'This one settles it' : infoOf(m.kind).tagline, style: T.body(19, weight: 600))),
+          Rise(index: 4, child: Text(m.round >= m.bestOf && m.bestOf > 1 ? 'This one settles it' : infoOf(m.kind).tagline, style: T.body(17, weight: 540))),
           const SizedBox(height: 60),
         ],
       ),
@@ -299,13 +367,14 @@ class _RoundEnd extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = m.winners ?? const <String>[], mine = w.contains(room.me.id);
-    final title = w.isEmpty
-        ? 'Nobody takes it'
-        : w.length > 1
-        ? 'Shared round'
-        : mine
-        ? 'Your round'
-        : '${nameOf(room, w.first)} takes it';
+    final String title;
+    if (w.isEmpty) {
+      title = 'Nobody takes it';
+    } else if (w.length > 1) {
+      title = 'Shared round';
+    } else {
+      title = mine ? 'Your round' : '${nameOf(room, w.first)} takes it';
+    }
     return Stack(
       children: [
         if (mine) const Positioned.fill(child: Confetti()),
@@ -313,36 +382,33 @@ class _RoundEnd extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: Rise(
             child: Container(
-              margin: EdgeInsets.fromLTRB(12, 0, 12, 12 + MediaQuery.paddingOf(context).bottom),
               constraints: const BoxConstraints(maxWidth: 536),
-              padding: const EdgeInsets.fromLTRB(16, 12, 22, 12),
-              decoration: BoxDecoration(
-                color: C.ink,
-                borderRadius: BorderRadius.circular(34),
-                boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 30, offset: Offset(0, 12))],
-              ),
-              child: Row(
-                children: [
-                  for (final id in w.take(3)) Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0, 0], size: 66, mood: Mood.cheer),
-                  if (w.isEmpty) Buddy(room.me.look, size: 66, mood: Mood.shock),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: T.display(23, color: C.paper),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(_sub(), style: T.body(16, color: const Color(0xFFBDBCC8))),
-                      ],
+              padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + MediaQuery.paddingOf(context).bottom),
+              child: Glass(
+                radius: 32,
+                blur: true,
+                fill: .86,
+                pad: const EdgeInsets.fromLTRB(12, 10, 18, 10),
+                child: Row(
+                  children: [
+                    for (final id in w.take(3)) Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 66, mood: Mood.cheer),
+                    if (w.isEmpty) Buddy(room.me.look, size: 66, mood: Mood.shock),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.display(22)),
+                          Text(
+                            m.kind == 'guess' ? 'The number was ${m.g?['secret']}. Next round soon' : 'Next round in a moment',
+                            style: T.body(15, color: C.dim),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -350,17 +416,13 @@ class _RoundEnd extends StatelessWidget {
       ],
     );
   }
-
-  String _sub() => switch (m.kind) {
-    'guess' => 'The number was ${m.g?['secret']}. Next round soon',
-    _ => 'Next round in a moment',
-  };
 }
 
 class _MatchEnd extends StatelessWidget {
-  const _MatchEnd(this.m, this.room, {required this.solo, required this.onLeave});
+  const _MatchEnd(this.m, this.room, this.talk, {required this.solo, required this.onLeave});
   final MatchView m;
   final Room room;
+  final Talk talk;
   final bool solo;
   final VoidCallback onLeave;
 
@@ -368,106 +430,101 @@ class _MatchEnd extends StatelessWidget {
   Widget build(BuildContext context) {
     final me = room.me.id, tie = m.champs.isEmpty, won = m.champs.contains(me);
     final hero = tie || won ? me : m.champs.first;
-    final title = tie
-        ? 'Dead even'
-        : m.champs.length > 1
-        ? 'Shared crown'
-        : won
-        ? 'You win'
-        : '${nameOf(room, hero)} wins';
+    final String title, sub;
+    if (tie) {
+      (title, sub) = ('Dead even', 'Nobody blinked.');
+    } else if (m.champs.length > 1) {
+      (title, sub) = ('Shared crown', m.champs.map((c) => nameOf(room, c)).join(' and '));
+    } else {
+      (title, sub) = won ? ('You win', 'Take a bow.') : ('${nameOf(room, hero)} wins', room.isHost ? 'You can still get even.' : 'Ask for a rematch.');
+    }
     final order = [...m.all]..sort((a, b) => (m.wins[b] ?? 0).compareTo(m.wins[a] ?? 0));
-    final color = C.game(m.kind);
     return Positioned.fill(
       child: Material(
-        color: color,
-        child: Stack(
-          children: [
-            SafeArea(
-              child: Fit(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Center(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Column(
-                            children: [
-                              Rise(child: Buddy(room.player(hero)?.look ?? room.me.look, size: 190, mood: tie ? Mood.shock : Mood.cheer)),
-                              const SizedBox(height: 12),
-                              Rise(
-                                index: 1,
-                                child: FittedBox(child: Text(title, style: T.display(52))),
-                              ),
-                              const SizedBox(height: 4),
-                              Rise(
-                                index: 2,
-                                child: Text(
-                                  tie
-                                      ? 'Nobody blinked.'
-                                      : won
-                                      ? 'Take a bow.'
-                                      : 'Ask for a rematch.',
-                                  style: T.body(19, weight: 600),
+        child: Backdrop(
+          C.game(m.kind),
+          strong: true,
+          child: Stack(
+            children: [
+              SafeArea(
+                child: Fit(
+                  pad: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Column(
+                              children: [
+                                Rise(child: Buddy(room.player(hero)?.look ?? room.me.look, size: 220, disc: false, mood: tie ? Mood.shock : Mood.cheer)),
+                                const SizedBox(height: 6),
+                                Rise(
+                                  index: 1,
+                                  child: FittedBox(child: Text(title, style: T.display(44))),
                                 ),
-                              ),
-                              const SizedBox(height: 22),
-                              Rise(
-                                index: 3,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
-                                  decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(30)),
-                                  child: Column(
-                                    children: [
-                                      for (final id in order)
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 6),
-                                          child: Row(
-                                            children: [
-                                              Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0, 0], size: 42, alive: false),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Text(nameOf(room, id), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(18, weight: 700)),
-                                              ),
-                                              if (m.champs.contains(id))
-                                                const Padding(
-                                                  padding: EdgeInsets.only(right: 10),
-                                                  child: Icon(SolarIconsBold.crownMinimalistic, size: 22, color: C.genda),
+                                Rise(
+                                  index: 2,
+                                  child: Text(sub, textAlign: TextAlign.center, style: T.body(17, weight: 540)),
+                                ),
+                                const SizedBox(height: 18),
+                                Rise(
+                                  index: 3,
+                                  child: Glass(
+                                    radius: 28,
+                                    pad: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
+                                    child: Column(
+                                      children: [
+                                        for (final id in order)
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(vertical: 5),
+                                            child: Row(
+                                              children: [
+                                                Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 42, alive: false),
+                                                const SizedBox(width: 12),
+                                                Expanded(
+                                                  child: Text(nameOf(room, id), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(17, weight: 620)),
                                                 ),
-                                              Text('${m.wins[id] ?? 0}', style: T.count(24)),
-                                            ],
+                                                if (m.champs.contains(id))
+                                                  const Padding(
+                                                    padding: EdgeInsets.only(right: 10),
+                                                    child: Icon(SolarIconsBold.crownMinimalistic, size: 22, color: C.sun),
+                                                  ),
+                                                Text('${m.wins[id] ?? 0}', style: T.count(23)),
+                                              ],
+                                            ),
                                           ),
-                                        ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    if (room case final HostRoom h) ...[
-                      Pill('Rematch', icon: SolarIconsBold.restart, onTap: h.rematch),
-                      const SizedBox(height: 10),
-                      Pill(solo ? 'Done' : 'Pick another game', color: C.paper, onTap: solo ? onLeave : h.endMatch),
-                    ] else
-                      SizedBox(
-                        height: 60,
-                        child: Center(child: Text('Waiting for the host', style: T.body(19, weight: 650))),
-                      ),
-                    const SizedBox(height: 16),
-                  ],
+                      if (room case final HostRoom h) ...[
+                        Pill('Rematch', icon: SolarIconsBold.restart, onTap: h.rematch),
+                        const SizedBox(height: 8),
+                        Pill(solo ? 'Done' : 'Pick another game', color: C.paper, onTap: solo ? onLeave : h.endMatch),
+                      ] else
+                        SizedBox(
+                          height: 56,
+                          child: Center(child: Text('Waiting for the host', style: T.body(17, weight: 600))),
+                        ),
+                      const SizedBox(height: 14),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (won) const Positioned.fill(child: Confetti()),
-            if (!solo)
+              if (won) const Positioned.fill(child: Confetti()),
               Positioned(
-                top: MediaQuery.paddingOf(context).top + 10,
-                right: 16,
-                child: ChatDot(room, bg: C.paper),
+                top: MediaQuery.paddingOf(context).top + 6,
+                right: 14,
+                child: Row(children: [MicDot(room, talk, size: 42), const SizedBox(width: 6), ChatDot(room, size: 42)]),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

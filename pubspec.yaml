@@ -34,6 +34,8 @@ flutter:
   assets:
     - assets/sfx/
     - assets/voice/
+    - assets/cast/
+    - assets/brand/
   fonts:
     - family: Anek
       fonts:

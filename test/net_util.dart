@@ -7,7 +7,7 @@ import 'package:toli/net/files.dart';
 import 'package:toli/net/link.dart';
 import 'package:toli/net/room.dart';
 
-const look = [0, 1, 2, 3, 4, 5];
+const look = [0, 1, 2, 3, 4];
 Player person(String name) => Player(randomId(), name, [...look]);
 FileHub hub() => FileHub(Directory.systemTemp.createTempSync('toli_test_'));
 

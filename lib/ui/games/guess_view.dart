@@ -57,7 +57,7 @@ class _GuessViewState extends State<GuessView> {
                   scale: secret != null ? 1.12 : 1,
                   duration: Ease.slow,
                   curve: Ease.pop,
-                  child: Text('$shown', style: T.count((b.maxHeight * .74).clamp(70, 230), color: secret != null ? C.paper : C.ink)),
+                  child: Text('$shown', style: T.count((b.maxHeight * .74).clamp(64, 210), color: C.ink)),
                 ),
               ),
             ),
@@ -76,7 +76,11 @@ class _GuessViewState extends State<GuessView> {
             child: Container(
               height: 92,
               clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(30)),
+              decoration: BoxDecoration(
+                color: const Color(0xB8FFFFFF),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: const Color(0xE6FFFFFF)),
+              ),
               child: CustomPaint(size: Size.infinite, painter: _Ruler(secret?.toDouble() ?? _v, _low, _high, g['max'] as int)),
             ),
           ),
@@ -84,11 +88,11 @@ class _GuessViewState extends State<GuessView> {
         const SizedBox(height: 10),
         Row(
           children: [
-            Dot(SolarIconsBold.minusCircle, 'One lower', size: 60, bg: C.paper, onTap: secret != null ? null : () => _set(_n - 1.0)),
+            Dot(SolarIconsBold.minusCircle, 'One lower', size: 54, bg: C.paper, onTap: secret != null ? null : () => _set(_n - 1.0)),
             const SizedBox(width: 10),
             Expanded(child: Pill(mine ? 'Guess $_n' : 'Wait', onTap: mine ? () => room.act({'n': _n}) : null)),
             const SizedBox(width: 10),
-            Dot(SolarIconsBold.addCircle, 'One higher', size: 60, bg: C.paper, onTap: secret != null ? null : () => _set(_n + 1.0)),
+            Dot(SolarIconsBold.addCircle, 'One higher', size: 54, bg: C.paper, onTap: secret != null ? null : () => _set(_n + 1.0)),
           ],
         ),
         const SizedBox(height: 12),
@@ -108,7 +112,7 @@ class _GuessViewState extends State<GuessView> {
                   decoration: BoxDecoration(color: const Color(0x59FFFFFF), borderRadius: BorderRadius.circular(27)),
                   child: Row(
                     children: [
-                      Buddy(room.player(t[0] as String)?.look ?? const [0, 0, 0, 0, 0, 0], size: 40, alive: false),
+                      Buddy(room.player(t[0] as String)?.look ?? const [0, 0, 0, 0, 0], size: 40, alive: false),
                       const SizedBox(width: 8),
                       Text('${t[1]}', style: T.count(21)),
                       const SizedBox(width: 6),
@@ -177,7 +181,7 @@ class _Ruler extends CustomPainter {
         ..lineTo(mid + 2.5, 50)
         ..quadraticBezierTo(mid, 54, mid - 2.5, 50)
         ..close(),
-      Paint()..color = C.mirch,
+      Paint()..color = C.coral,
     );
   }
 

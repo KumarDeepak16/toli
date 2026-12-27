@@ -153,6 +153,8 @@ class HostRoom extends Room {
         if (msg.file case final f? when f.size <= autoFetch) files.fetch(peer.link, f);
       case 'get':
         files.serve(peer.link, m);
+      case 'sig':
+        if (m['to'] is String && peer.allow(10)) _pass(who.id, m['to'] as String, m['d']);
       case 'bye':
         peer.player = null;
         _remove(who.id);
@@ -273,6 +275,17 @@ class HostRoom extends Room {
     for (final p in _peers) {
       if (p.player != null) p.link.send(m);
     }
+  }
+
+  @override
+  void signal(String to, Json d) => _pass(me.id, to, d);
+
+  void _pass(String from, String to, Object? d) {
+    for (final p in _peers) {
+      final id = p.player?.id;
+      if (id != null && id != from && (to == '*' || to == id)) p.link.send({'t': 'sig', 'from': from, 'd': d});
+    }
+    if (from != me.id && (to == '*' || to == me.id)) _hear(from, d);
   }
 
   // --- chat ---

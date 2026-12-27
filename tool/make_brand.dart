@@ -2,6 +2,7 @@
 // never drift apart. Run after `flutter test`, which leaves screenshots in build/shots.
 //   flutter test tool/make_brand.dart
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -11,7 +12,7 @@ import 'package:toli/ui/art.dart';
 import 'package:toli/ui/buddy.dart';
 import 'package:toli/ui/theme.dart';
 
-import '../test/stage.dart' show loadFonts;
+import '../test/stage.dart' show loadArt, loadFonts;
 
 Future<void> save(String path, int w, int h, void Function(Canvas c, Size s) paint) async {
   final r = ui.PictureRecorder();
@@ -25,7 +26,58 @@ Future<void> save(String path, int w, int h, void Function(Canvas c, Size s) pai
 
 const res = 'android/app/src/main/res';
 
-/// The logo inside an adaptive icon: only the middle 72 of 108 is visible.
+/// The icon is flat: plain shapes, plain colours, one idea. Three friends in a hug.
+void ground(Canvas c, Size s) => c
+  ..drawRect(Offset.zero & s, Paint()..color = const Color(0xFF191824))
+  ..drawCircle(Offset(s.width * .5, s.height * 1.02), s.width * .62, Paint()..color = const Color(0xFF2B2940));
+
+void friends(Canvas c, Size s, {bool mono = false}) {
+  c
+    ..save()
+    ..scale(s.width / 100);
+  Paint fill(Color x) => Paint()..color = mono ? const Color(0xFFFFFFFF) : x;
+  final hole = Paint()..blendMode = BlendMode.clear;
+
+  void face(Offset o, double k) {
+    for (final d in [-1.0, 1.0]) {
+      final e = Rect.fromCenter(center: o + Offset(d * 7.2 * k, 0), width: 5.4 * k, height: 8 * k);
+      c.drawOval(e, mono ? hole : (Paint()..color = const Color(0xFF191824)));
+      if (!mono) c.drawCircle(e.center + Offset(-.7 * k, -1.8 * k), 1.35 * k, Paint()..color = const Color(0xFFFFFFFF));
+    }
+    c.drawArc(
+      Rect.fromCenter(center: o + Offset(0, 4.6 * k), width: 9.4 * k, height: 7.6 * k),
+      .3,
+      pi - .6,
+      false,
+      BuddyPainter.line(2.1 * k, const Color(0xFF191824))..blendMode = mono ? BlendMode.clear : BlendMode.srcOver, //
+    );
+  }
+
+  void body(Offset at, double w, double h, double turn, Color x, double faceY, double k) {
+    c
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..rotate(turn);
+    final r = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: w, height: h), Radius.circular(w / 2));
+    if (mono) c.drawRRect(r.inflate(2.2), hole);
+    c.drawRRect(r, fill(x));
+    face(Offset(0, faceY), k);
+    c.restore();
+  }
+
+  body(const Offset(32, 58), 35, 74, -.12, const Color(0xFFFF5E9A), -19, .82);
+  body(const Offset(68, 54), 35, 78, .12, const Color(0xFF4A86FF), -21, .82);
+  body(const Offset(50, 99), 64, 92, 0, const Color(0xFFFFB92E), -20, 1.25);
+  // Hands on the front friend's shoulders.
+  for (final (x, col) in const [(26.0, Color(0xFFFF5E9A)), (74.0, Color(0xFF4A86FF))]) {
+    final h = Rect.fromCenter(center: Offset(x, 69), width: 15, height: 12);
+    if (mono) c.drawOval(h.inflate(2), hole);
+    c.drawOval(h, fill(col));
+  }
+  c.restore();
+}
+
+/// Only the middle 72 of an adaptive icon's 108 units is sure to be visible.
 void inset(Canvas c, Size s, void Function(Canvas, Size) draw) {
   c.translate(s.width / 6, s.height / 6);
   draw(c, s * (2 / 3));
@@ -41,9 +93,7 @@ Widget words(String big, String small, {double size = 100, CrossAxisAlignment at
   ],
 );
 
-Widget logo(double size) => ClipRect(
-  child: CustomPaint(size: Size.square(size), painter: LogoPainter(ground: false)),
-);
+Widget logo(double size) => Prop('logo', size: size);
 
 class Phone extends StatelessWidget {
   const Phone(this.shot, this.width, {super.key});
@@ -67,35 +117,38 @@ class Phone extends StatelessWidget {
 }
 
 void main() {
-  setUpAll(loadFonts);
+  setUpAll(() async {
+    await loadFonts();
+    await loadArt();
+  });
 
   test('icons', () async {
-    await save('assets/brand/icon.png', 512, 512, (c, s) => LogoPainter().paint(c, s));
+    await save('assets/brand/icon.png', 512, 512, (c, s) {
+      ground(c, s);
+      friends(c, s);
+    });
     for (final (d, k) in [('mdpi', 1.0), ('hdpi', 1.5), ('xhdpi', 2.0), ('xxhdpi', 3.0), ('xxxhdpi', 4.0)]) {
       final n = (108 * k).round();
-      await save('$res/mipmap-$d/ic_launcher_foreground.png', n, n, (c, s) => inset(c, s, LogoPainter(ground: false).paint));
+      await save('$res/mipmap-$d/ic_launcher_foreground.png', n, n, (c, s) => inset(c, s, friends));
+      await save(
+        '$res/mipmap-$d/ic_launcher_background.png',
+        n,
+        n,
+        (c, s) => inset(c, s, (c, s) {
+          c.translate(-s.width * .25, -s.height * .25);
+          ground(c, s * 1.5);
+        }),
+      );
       await save('$res/mipmap-$d/ic_launcher_monochrome.png', n, n, (c, s) {
         c.saveLayer(Offset.zero & s, Paint());
-        inset(c, s, (c, s) {
-          c.scale(s.width / 100);
-          for (final (x, top, w, eye) in [(68.0, 24.0, 40.0, 7.4), (32.0, 37.0, 38.0, 7.0), (56.0, 58.0, 42.0, 7.8)]) {
-            final r = RRect.fromRectAndRadius(Rect.fromLTWH(x - w / 2, top, w, 110), Radius.circular(w / 2));
-            c.drawRRect(r.inflate(2.6), Paint()..blendMode = BlendMode.clear);
-            c.drawRRect(r, Paint()..color = const Color(0xFFFFFFFF));
-            for (final k in [-1, 1]) {
-              c.drawOval(
-                Rect.fromCenter(center: Offset(x + k * eye * 1.15, top + w * .5), width: eye * 1.5, height: eye * 1.8),
-                Paint()..blendMode = BlendMode.clear,
-              );
-            }
-          }
-        });
+        inset(c, s, (c, s) => friends(c, s, mono: true));
         c.restore();
       });
       final l = (48 * k).round();
       await save('$res/mipmap-$d/ic_launcher.png', l, l, (c, s) {
         c.clipRSuperellipse(RSuperellipse.fromRectAndRadius(Offset.zero & s, Radius.circular(s.width * .24)));
-        LogoPainter().paint(c, s);
+        ground(c, s);
+        friends(c, s);
       });
     }
   });
@@ -104,7 +157,19 @@ void main() {
     debugDisableShadows = false;
     final shots = <String, ui.Image>{};
     await t.runAsync(() async {
-      for (final n in ['03-home', '05-lobby', '09-chat', '11-ttt', '12-bingo', '13-guess', '14-rps-show', '15-doodle-vote-2', '16-end']) {
+      for (final n in [
+        '03-home',
+        '05-lobby',
+        '09-chat',
+        '11-ttt',
+        '12-bingo',
+        '13-guess',
+        '14-rps-show',
+        '15-doodle-vote-2',
+        '16-end',
+        '02-profile',
+        '06-stats',
+      ]) {
         final codec = await ui.instantiateImageCodec(File('build/shots/hero/$n.png').readAsBytesSync());
         shots[n] = (await codec.getNextFrame()).image;
       }
@@ -148,34 +213,28 @@ void main() {
       ('launch/play-feature-1024x500.png', 1024.0, 500.0),
       ('website/og.png', 1200.0, 630.0),
     ]) {
-      await board(path, w, h, C.genda, [
+      await board(path, w, h, C.sun, [
         Positioned(
-          left: w * .065,
-          top: h * .14,
-          child: words('toli', 'Your gang. Your games.\nNo server in the middle.', size: h * .29),
+          left: w * .055,
+          top: h * .09,
+          child: words('toli', 'Your gang. Your games.\nYour phone is the server.', size: h * .27),
         ),
-        Positioned(
-          left: w * .035,
-          bottom: 0,
-          child: ClipRect(
-            child: Align(alignment: Alignment.topCenter, heightFactor: .62, child: logo(h * .46)),
-          ),
-        ),
-        Positioned(left: w * .53, top: h * .14, child: phone('15-doodle-vote-2', w * .205)),
-        Positioned(left: w * .76, top: h * .26, child: phone('12-bingo', w * .205)),
+        Positioned(left: w * .04, bottom: -h * .05, child: logo(h * .44)),
+        Positioned(left: w * .47, top: h * .16, child: phone('03-home', w * .205)),
+        Positioned(left: w * .70, top: h * .08, child: phone('12-bingo', w * .205)),
       ]);
     }
 
     // Square and story posts.
-    await board('launch/post-square-1080.png', 1080, 1080, C.rani, [
+    await board('launch/post-square-1080.png', 1080, 1080, C.pink, [
       Positioned(left: 70, top: 76, child: words('Friends,\nnot servers.', 'Five party games between your phones.', size: 118)),
       Positioned(left: 190, top: 500, child: phone('12-bingo', 330)),
       Positioned(left: 560, top: 580, child: phone('05-lobby', 330)),
     ]);
-    await board('launch/post-square-challenge-1080.png', 1080, 1080, C.mirch, [
-      const Positioned(left: 60, top: 350, child: GameArt('stone', size: 330)),
-      const Positioned(left: 375, top: 350, child: GameArt('paper', size: 330)),
-      const Positioned(left: 690, top: 350, child: GameArt('scissors', size: 330)),
+    await board('launch/post-square-challenge-1080.png', 1080, 1080, C.coral, [
+      const Positioned(left: 60, top: 350, child: Prop('h-stone', size: 330)),
+      const Positioned(left: 375, top: 350, child: Prop('h-paper', size: 330)),
+      const Positioned(left: 690, top: 350, child: Prop('h-scissors', size: 330)),
       Positioned(left: 0, right: 0, top: 110, child: words('Settle it.', 'Stone paper scissors, best of five.', size: 140, at: CrossAxisAlignment.center)),
       Positioned(
         left: 0,
@@ -184,20 +243,22 @@ void main() {
         child: Text('toli', textAlign: TextAlign.center, style: T.display(120)),
       ),
     ]);
-    await board('launch/story-1080x1920.png', 1080, 1920, C.genda, [
+    await board('launch/story-1080x1920.png', 1080, 1920, C.sun, [
       Positioned(left: 0, right: 0, top: 210, child: words('toli', 'Your gang. Your games.', size: 250, at: CrossAxisAlignment.center)),
       Positioned(left: 265, top: 720, child: phone('03-home', 550)),
     ]);
 
     // Store screenshots: one promise per screen.
     for (final (i, (shot, big, small, bg)) in [
-      ('03-home', 'Your phone\nis the server', 'Open a room. Share the code. Play.', C.genda),
-      ('15-doodle-vote-2', 'One word.\nEverybody draws', 'Then the room picks the best one.', C.aasman),
-      ('12-bingo', 'Bingo, the\nnotebook way', 'Take turns or let it call fast.', C.rani),
-      ('11-ttt', 'Three in a row.\nNo mercy', 'Against friends or the CPU.', C.mor),
-      ('14-rps-show', 'Settle it\nproperly', 'Up to eight hands at once.', C.mirch),
-      ('13-guess', 'Higher.\nLower. Got it', 'The range shrinks with every guess.', C.tota),
-      ('09-chat', 'Trash talk,\nsealed', 'Encrypted chat, stickers and files.', C.tint(C.jamun, .45)),
+      ('03-home', 'Your phone\nis the server', 'Open a room. Share the code. Play.', C.sun),
+      ('15-doodle-vote-2', 'One word.\nEverybody draws', 'Then the room picks the best one.', C.sky),
+      ('12-bingo', 'Bingo, the\nnotebook way', 'Take turns or let it call fast.', C.pink),
+      ('11-ttt', 'Three in a row.\nNo mercy', 'Against friends or the CPU.', C.blue),
+      ('14-rps-show', 'Settle it\nproperly', 'Up to eight hands at once.', C.coral),
+      ('13-guess', 'Higher.\nLower. Got it', 'The range shrinks with every guess.', C.green),
+      ('09-chat', 'Trash talk,\nsealed', 'Encrypted chat, voice, stickers and files.', C.tint(C.violet, .45)),
+      ('02-profile', 'Be a cloud.\nOr a cool guy', '18 characters, thousands of looks.', C.tint(C.blue, .35)),
+      ('06-stats', 'Keep score.\nForever', 'Every match, win and streak.', C.tint(C.green, .35)),
     ].indexed) {
       await board('launch/play-screens/${i + 1}-$shot.png', 1080, 1920, bg, [
         Positioned(left: 0, right: 0, top: 120, child: words(big, small, size: 112, at: CrossAxisAlignment.center)),
@@ -208,18 +269,18 @@ void main() {
     // The crew, for the README and the site.
     await board('docs/media/crew.png', 1600, 330, C.paper, [
       for (final (i, (look, mood)) in const [
-        ([2, 1, 0, 1, 3, 1], Mood.happy),
-        ([4, 6, 1, 0, 0, 0], Mood.idle),
-        ([1, 3, 0, 0, 4, 3], Mood.wink),
-        ([0, 4, 0, 0, 5, 2], Mood.cheer),
-        ([3, 5, 3, 1, 7, 4], Mood.idle),
-        ([5, 0, 0, 4, 6, 5], Mood.love),
-        ([0, 7, 2, 2, 1, 0], Mood.think),
+        ([3, 5, 1, 1, 0], Mood.idle),
+        ([shapeCount + 0, 0, 0, 0, 0], Mood.wink),
+        ([1, 3, 0, 1, 1], Mood.happy),
+        ([shapeCount + 4, 4, 0, 1, 0], Mood.cheer),
+        ([0, 0, 0, 0, 5], Mood.idle),
+        ([shapeCount + 7, 7, 0, 2, 0], Mood.idle),
+        ([4, 1, 0, 1, 7], Mood.love),
       ].indexed)
         Positioned(
-          left: 28 + i * 222,
-          top: i.isEven ? 30 : 60,
-          child: Buddy(look, size: 220, mood: mood, alive: false, gaze: Offset((i - 3) * -.2, .2)),
+          left: 20 + i * 224,
+          top: 20,
+          child: Buddy(look, size: 230, mood: mood, alive: false, gaze: Offset((i - 3) * -.25, .1)),
         ),
     ]);
     debugDisableShadows = true;

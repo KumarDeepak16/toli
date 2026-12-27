@@ -14,9 +14,10 @@ import '../net/code.dart';
 import '../net/files.dart';
 import '../net/room.dart';
 import 'buddy.dart';
-import 'history.dart';
+import 'invite.dart';
 import 'ink.dart';
 import 'kit.dart';
+import 'settings.dart';
 import 'theme.dart';
 
 /// Your own character says it. The number is what travels.
@@ -49,14 +50,50 @@ Future<void> openChat(BuildContext context, Room room) async {
   room.chat.read();
 }
 
+bool alone(Room r) => !r.players.value.any((p) => p.id != r.me.id && !p.isBot);
+
+/// Chat and voice need people. Offers to bring some in.
+Future<void> needPeople(BuildContext context, Room r) => sheet<void>(
+  context,
+  (c) => Column(
+    children: [
+      Buddy(r.me.look, size: 150, disc: false, mood: Mood.think),
+      const SizedBox(height: 10),
+      Text('Just you and the CPU', style: T.display(26)),
+      const SizedBox(height: 4),
+      Text(
+        'Invite friends to chat and talk while you play.',
+        textAlign: TextAlign.center,
+        style: T.body(16, color: C.dim),
+      ),
+      const SizedBox(height: 18),
+      Pill(
+        'Invite friends',
+        icon: SolarIconsBold.plain2,
+        onTap: () async {
+          Navigator.pop(c);
+          if (r is HostRoom && !await r.open()) return toast('No Wi-Fi or internet found', icon: SolarIconsBold.dangerCircle, color: C.coral);
+          if (context.mounted) await showInvite(context, r);
+        },
+      ),
+    ],
+  ),
+);
+
 class ChatDot extends StatelessWidget {
-  const ChatDot(this.room, {super.key, this.bg = C.mist});
+  const ChatDot(this.room, {super.key, this.size = 46});
   final Room room;
-  final Color bg;
+  final double size;
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: room.chat,
-    builder: (_, _) => Dot(SolarIconsBold.chatRoundLine, 'Chat', bg: bg, badge: room.chat.unread, onTap: () => openChat(context, room)),
+    builder: (_, _) => Dot(
+      SolarIconsBold.chatRoundLine,
+      'Chat',
+      size: size,
+      badge: room.chat.unread,
+      onTap: () => alone(room) && room.chat.items.isEmpty ? needPeople(context, room) : openChat(context, room),
+    ),
   );
 }
 
@@ -111,7 +148,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final x = await ImagePicker().pickImage(source: from, maxWidth: 1800, maxHeight: 1800, imageQuality: 84);
       if (x != null) await _attach(File(x.path), x.name, image: true);
     } on PlatformException {
-      toast('That photo could not be opened', icon: SolarIconsBold.dangerCircle, color: C.mirch);
+      toast('That photo could not be opened', icon: SolarIconsBold.dangerCircle, color: C.coral);
     }
   }
 
@@ -120,14 +157,14 @@ class _ChatScreenState extends State<ChatScreen> {
       final f = await FilePicker.pickFiles();
       if (f.isNotEmpty && f.first.path != null) await _attach(File(f.first.path!), f.first.name);
     } on PlatformException {
-      toast('That file could not be opened', icon: SolarIconsBold.dangerCircle, color: C.mirch);
+      toast('That file could not be opened', icon: SolarIconsBold.dangerCircle, color: C.coral);
     }
   }
 
   Future<void> _attach(File f, String name, {bool image = false}) async {
     final size = await f.length();
     if (size == 0 || size > maxFile)
-      return toast(size == 0 ? 'That file is empty' : 'Files can be up to 1 GB', icon: SolarIconsBold.dangerCircle, color: C.mirch);
+      return toast(size == 0 ? 'That file is empty' : 'Files can be up to 1 GB', icon: SolarIconsBold.dangerCircle, color: C.coral);
     final ext = name.split('.').last.toLowerCase();
     var w = 0, h = 0;
     final isImage = image || const ['jpg', 'jpeg', 'png', 'webp', 'gif'].contains(ext);
@@ -150,10 +187,13 @@ class _ChatScreenState extends State<ChatScreen> {
     final ink = Drawing();
     final s = await sheet<Strokes>(
       context,
-      color: C.genda,
+      color: C.tint(C.sun, .5),
       (c) => Column(
         children: [
-          Pad(ink),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: AspectRatio(aspectRatio: .92, child: Pad(ink)),
+          ),
           const SizedBox(height: 14),
           InkTools(ink),
           const SizedBox(height: 14),
@@ -176,10 +216,10 @@ class _ChatScreenState extends State<ChatScreen> {
       (c) => Row(
         children: [
           for (final (icon, color, label, go) in [
-            (SolarIconsBold.gallery, C.rani, 'Photo', () => _photo(ImageSource.gallery)),
-            (SolarIconsBold.camera, C.mor, 'Camera', () => _photo(ImageSource.camera)),
-            (SolarIconsBold.pen2, C.genda, 'Doodle', _doodle),
-            (SolarIconsBold.file, C.tota, 'File', _file),
+            (SolarIconsBold.gallery, C.pink, 'Photo', () => _photo(ImageSource.gallery)),
+            (SolarIconsBold.camera, C.blue, 'Camera', () => _photo(ImageSource.camera)),
+            (SolarIconsBold.pen2, C.sun, 'Doodle', _doodle),
+            (SolarIconsBold.file, C.green, 'File', _file),
           ])
             Expanded(
               child: Tap(
@@ -190,9 +230,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 label: label,
                 child: Column(
                   children: [
-                    _Tile(icon, color),
+                    Tile(color, size: 62, child: Icon(icon, size: 29, color: C.paper)),
                     const SizedBox(height: 8),
-                    Text(label, style: T.body(16, weight: 650)),
+                    Text(label, style: T.body(14, weight: 600)),
                   ],
                 ),
               ),
@@ -235,108 +275,94 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Bar(
-            'Chat',
-            action: ValueListenableBuilder(
-              valueListenable: room.players,
-              builder: (_, ps, _) => _Stack([
-                for (final p in ps)
-                  if (!p.isBot) p,
-              ]),
-            ),
-          ),
-          Expanded(
-            child: ListenableBuilder(
-              listenable: room.chat,
-              builder: (_, _) {
-                final items = room.chat.items;
-                if (items.isEmpty) return const _Empty();
-                return ChatList(
-                  items: items,
-                  me: room.me.id,
-                  who: room.player,
-                  files: room.files,
-                  scroll: _scroll,
-                  onFetch: (m) => room is HostRoom ? (room as HostRoom).fetch(m) : (room as GuestRoom).fetch(m),
-                );
-              },
-            ),
-          ),
-          Container(
-            padding: EdgeInsets.fromLTRB(12, 8, 12, 10 + MediaQuery.paddingOf(context).bottom),
-            child: Fit(
-              pad: EdgeInsets.zero,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Dot(SolarIconsOutline.addCircle, 'Send something', onTap: _more),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _text,
-                      minLines: 1,
-                      maxLines: 5,
-                      maxLength: 2000,
-                      textCapitalization: TextCapitalization.sentences,
-                      style: T.body(17),
-                      decoration: InputDecoration(
-                        hintText: 'Say something',
-                        hintStyle: T.body(17, color: C.dim),
-                        counterText: '',
-                        filled: true,
-                        fillColor: C.mist,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.fromLTRB(18, 14, 6, 13),
-                        suffixIcon: Tap(
-                          onTap: _stickers,
-                          label: 'Stickers',
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 12),
-                            child: Icon(SolarIconsBold.stickerSmileCircle2, size: 24, color: C.ink),
-                          ),
-                        ),
-                        suffixIconConstraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ValueListenableBuilder(
-                    valueListenable: _canSend,
-                    builder: (_, can, _) => AnimatedOpacity(
-                      duration: Ease.fast,
-                      opacity: can ? 1 : .35,
-                      child: Dot(SolarIconsBold.plain2, 'Send', bg: C.ink, fg: C.paper, onTap: can ? _send : null),
-                    ),
-                  ),
-                ],
+    body: Backdrop(
+      lookColor(room.me.look),
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Bar(
+              'Chat',
+              action: ValueListenableBuilder(
+                valueListenable: room.players,
+                builder: (_, ps, _) => _Stack([
+                  for (final p in ps)
+                    if (!p.isBot) p,
+                ]),
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: ListenableBuilder(
+                listenable: room.chat,
+                builder: (_, _) {
+                  final items = room.chat.items;
+                  if (items.isEmpty) return const _Empty();
+                  return ChatList(
+                    items: items,
+                    me: room.me.id,
+                    who: room.player,
+                    files: room.files,
+                    scroll: _scroll,
+                    onFetch: (m) => room is HostRoom ? (room as HostRoom).fetch(m) : (room as GuestRoom).fetch(m),
+                  );
+                },
+              ),
+            ),
+            Container(
+              padding: EdgeInsets.fromLTRB(12, 8, 12, 10 + MediaQuery.paddingOf(context).bottom),
+              child: Fit(
+                pad: EdgeInsets.zero,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Dot(SolarIconsOutline.addCircle, 'Send something', onTap: _more),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _text,
+                        minLines: 1,
+                        maxLines: 5,
+                        maxLength: 2000,
+                        textCapitalization: TextCapitalization.sentences,
+                        style: T.body(17),
+                        decoration: InputDecoration(
+                          hintText: 'Say something',
+                          hintStyle: T.body(17, color: C.dim),
+                          counterText: '',
+                          filled: true,
+                          fillColor: const Color(0xD9FFFFFF),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.fromLTRB(18, 14, 6, 13),
+                          suffixIcon: Tap(
+                            onTap: _stickers,
+                            label: 'Stickers',
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 12),
+                              child: Icon(SolarIconsBold.stickerSmileCircle2, size: 24, color: C.ink),
+                            ),
+                          ),
+                          suffixIconConstraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ValueListenableBuilder(
+                      valueListenable: _canSend,
+                      builder: (_, can, _) => AnimatedOpacity(
+                        duration: Ease.fast,
+                        opacity: can ? 1 : .35,
+                        child: Dot(SolarIconsBold.plain2, 'Send', bg: C.ink, fg: C.paper, onTap: can ? _send : null),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
-  );
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile(this.icon, this.color);
-  final IconData icon;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 66,
-    height: 66,
-    decoration: ShapeDecoration(
-      shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(22)),
-      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(color, C.paper, .32)!, color]),
-      shadows: [BoxShadow(color: color.withValues(alpha: .3), blurRadius: 14, offset: const Offset(0, 6))],
-    ),
-    child: Icon(icon, size: 32, color: C.paper),
   );
 }
 
@@ -366,9 +392,9 @@ class _Empty extends StatelessWidget {
     child: SingleChildScrollView(
       child: Column(
         children: [
-          Buddy(store.profile!.look, size: 130, mood: Mood.wink),
+          Buddy(store.profile!.look, size: 150, mood: Mood.wink, disc: false),
           const SizedBox(height: 18),
-          Text('Start the trash talk', style: T.display(26)),
+          Text('Start the trash talk', style: T.display(25)),
           const SizedBox(height: 6),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -437,12 +463,12 @@ class _Bubble extends StatelessWidget {
     final Widget body = switch (m.kind) {
       'text' => Container(
         padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
-        decoration: BoxDecoration(color: mine ? C.ink : C.tint(color, .76), borderRadius: radius),
+        decoration: BoxDecoration(color: mine ? C.ink : const Color(0xE6FFFFFF), borderRadius: radius),
         child: Text(m.body as String, style: T.body(17, color: mine ? C.paper : C.ink, height: 1.32)),
       ),
       'sticker' => Column(
         children: [
-          Buddy(who?.look ?? const [0, 0, 0, 0, 0, 0], size: 118, mood: stickers[(m.body as int) % stickers.length].$1),
+          Buddy(who?.look ?? const [0, 0, 0, 0, 0], size: 118, mood: stickers[(m.body as int) % stickers.length].$1),
           Text(stickers[(m.body as int) % stickers.length].$2, style: T.display(20)),
         ],
       ),
@@ -452,7 +478,7 @@ class _Bubble extends StatelessWidget {
         decoration: BoxDecoration(color: C.tint(color, .5), borderRadius: BorderRadius.circular(26)),
         child: Sketch((m.body as List).cast<List<int>>(), radius: 21),
       ),
-      _ => m.file!.isImage ? _Photo(m, files, max, onFetch) : _FileRow(m, files, max, onFetch, tint: C.tint(color, .76)),
+      _ => m.file!.isImage ? _Photo(m, files, max, onFetch) : _FileRow(m, files, max, onFetch, tint: const Color(0xE6FFFFFF)),
     };
     return Semantics(
       label: '${mine ? 'You' : who?.name ?? 'Someone'}: ${preview(m)}',
@@ -532,7 +558,7 @@ class _Progress extends StatelessWidget {
               value: v == 0 ? null : v,
               strokeWidth: 3.4,
               strokeCap: StrokeCap.round,
-              color: C.genda,
+              color: C.tint(C.sun, .5),
               backgroundColor: const Color(0x22888888),
             ),
     ),

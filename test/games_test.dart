@@ -112,11 +112,11 @@ void main() {
     }
     expect(
       d.act('a', {
-        's': [1, 10, -50, 5000],
+        's': [1, 10, -50, 9000],
       }, 0),
       isNull,
     );
-    expect(d.art['a']!.single, [1, 10, 0, 1000]);
+    expect(d.art['a']!.single, [1, 10, 0, 2400]);
     d.act('b', {
       's': [1, 10, 5, 5],
     }, 0);

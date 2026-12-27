@@ -54,14 +54,14 @@ class Drawing {
 
   void down(Offset p) {
     if (strokes.length >= Doodle.maxStrokes || _points > Doodle.maxPoints - 200) return toast('Canvas is full. Undo a little');
-    _now = [pen, size, p.dx.round(), p.dy.round()];
+    _now = [pen, size, p.dx.round().clamp(0, 1000), p.dy.round().clamp(0, 2400)];
     live.value++;
   }
 
   void move(Offset p) {
     final s = _now;
     if (s == null) return;
-    final x = p.dx.round().clamp(0, 1000), y = p.dy.round().clamp(0, 1000);
+    final x = p.dx.round().clamp(0, 1000), y = p.dy.round().clamp(0, 2400);
     // Tiny moves add data, not detail.
     if ((x - s[s.length - 2]).abs() + (y - s.last).abs() < 5) return;
     s
@@ -143,7 +143,8 @@ class _Live extends CustomPainter {
   bool shouldRepaint(_Live o) => o.ink != ink;
 }
 
-/// The square sheet you draw on. One finger draws, extra fingers are ignored.
+/// The sheet you draw on, as big as the space it gets. One finger draws, extra
+/// fingers are ignored.
 class Pad extends StatefulWidget {
   const Pad(this.ink, {super.key, this.enabled = true});
   final Drawing ink;
@@ -166,48 +167,40 @@ class _PadState extends State<Pad> {
   }
 
   @override
-  Widget build(BuildContext context) => AspectRatio(
-    aspectRatio: 1,
-    child: LayoutBuilder(
-      builder: (_, b) {
-        Offset at(PointerEvent e) => e.localPosition * (1000 / b.maxWidth);
-        return Semantics(
-          label: 'Drawing canvas',
-          child: Listener(
-            behavior: HitTestBehavior.opaque,
-            onPointerDown: (e) {
-              if (_finger != null || !widget.enabled) return;
-              _finger = e.pointer;
-              widget.ink.down(at(e));
-            },
-            onPointerMove: (e) => e.pointer == _finger ? widget.ink.move(at(e)) : null,
-            onPointerUp: (e) {
-              if (e.pointer != _finger) return;
-              _finger = null;
-              widget.ink.up();
-            },
-            onPointerCancel: (e) {
-              if (e.pointer != _finger) return;
-              _finger = null;
-              widget.ink.up();
-            },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: ColoredBox(
-                color: C.paper,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    RepaintBoundary(child: CustomPaint(painter: _Done(widget.ink))),
-                    RepaintBoundary(child: CustomPaint(painter: _Live(widget.ink))),
-                  ],
-                ),
-              ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, b) {
+      Offset at(PointerEvent e) => e.localPosition * (1000 / b.maxWidth);
+      void lift(PointerEvent e) {
+        if (e.pointer != _finger) return;
+        _finger = null;
+        widget.ink.up();
+      }
+
+      return Semantics(
+        label: 'Drawing canvas',
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (e) {
+            if (_finger != null || !widget.enabled) return;
+            _finger = e.pointer;
+            widget.ink.down(at(e));
+          },
+          onPointerMove: (e) => e.pointer == _finger ? widget.ink.move(at(e)) : null,
+          onPointerUp: lift,
+          onPointerCancel: lift,
+          child: ColoredBox(
+            color: C.paper,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(child: CustomPaint(painter: _Done(widget.ink))),
+                RepaintBoundary(child: CustomPaint(painter: _Live(widget.ink))),
+              ],
             ),
           ),
-        );
-      },
-    ),
+        ),
+      );
+    },
   );
 }
 
@@ -347,8 +340,22 @@ class _SketchPainter extends CustomPainter {
   _SketchPainter(this.items, this.t) : super(repaint: t);
   final List<(int, Path)> items;
   final Animation<double> t;
+
   @override
-  void paint(Canvas c, Size s) => _draw(c, s, items.take((items.length * t.value).ceil()));
+  void paint(Canvas c, Size s) {
+    if (items.isEmpty) return;
+    // Phones have different shapes, so a drawing is centred and scaled to fit.
+    final box = items.map((e) => e.$2.getBounds()).reduce((a, b) => a.expandToInclude(b)).inflate(40);
+    final k = min(s.width / max(box.width, 620), s.height / max(box.height, 620));
+    c
+      ..clipRect(Offset.zero & s)
+      ..translate(s.width / 2 - box.center.dx * k, s.height / 2 - box.center.dy * k)
+      ..scale(k);
+    for (final (pen, path) in items.take((items.length * t.value).ceil())) {
+      c.drawPath(path, Paint()..color = C.pens[pen]);
+    }
+  }
+
   @override
   bool shouldRepaint(_SketchPainter o) => o.items != items;
 }

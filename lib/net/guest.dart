@@ -196,6 +196,8 @@ class GuestRoom extends Room {
         _resumeFiles();
       case 'get':
         files.serve(link, m);
+      case 'sig':
+        if (m['from'] case final String from) _hear(from, m['d']);
       case 'err':
         if (m['text'] case final String t) _notify('error', t);
       case 'bye':
@@ -221,6 +223,9 @@ class GuestRoom extends Room {
     if (link == null || f == null || !_ready.contains(f.id)) return _notify('error', 'Not ready yet. Try again in a moment');
     files.fetch(link, f);
   }
+
+  @override
+  void signal(String to, Json d) => _link?.send({'t': 'sig', 'to': to, 'd': d});
 
   @override
   void act(Json a) {

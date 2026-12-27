@@ -95,6 +95,7 @@ class RpsView extends StatelessWidget {
                                 lost: best >= 0 && hands[id] != best,
                                 from: -1,
                                 label: nameOf(room, id),
+                                over: two,
                               ),
                           ],
                         ),
@@ -139,12 +140,16 @@ class RpsView extends StatelessWidget {
                         onTap: !show && inIt && mine == null && m.phase == Phase.play ? () => room.act({'h': h}) : null,
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(30)),
+                          decoration: BoxDecoration(
+                            color: const Color(0xA6FFFFFF),
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(color: const Color(0xE6FFFFFF)),
+                          ),
                           child: Column(
                             children: [
-                              GameArt(_names[h], size: 74),
+                              Prop('h-${_names[h]}', size: 78),
                               const SizedBox(height: 4),
-                              Text('${_names[h][0].toUpperCase()}${_names[h].substring(1)}', style: T.body(16, weight: 700)),
+                              Text('${_names[h][0].toUpperCase()}${_names[h].substring(1)}', style: T.body(15, weight: 620)),
                             ],
                           ),
                         ),
@@ -173,9 +178,13 @@ class _Hand extends StatefulWidget {
     required this.from,
     required this.label,
     this.clash = false,
+    this.over = false,
   });
   final int? hand;
   final bool ready, won, lost, clash;
+
+  /// Reaches in from the top, facing you.
+  final bool over;
   final double size;
   final List<int>? look;
   final int from;
@@ -241,12 +250,21 @@ class _HandState extends State<_Hand> with SingleTickerProviderStateMixin {
                     AnimatedSwitcher(
                       duration: Ease.fast,
                       child: widget.hand != null
-                          ? GameArt(_names[widget.hand!], key: ValueKey(widget.hand), size: widget.size)
+                          ? Transform.rotate(
+                              key: ValueKey(widget.hand),
+                              angle: widget.over ? pi : 0,
+                              child: Prop('h-${_names[widget.hand!]}', size: widget.size),
+                            )
                           : Container(
                               key: const ValueKey('hidden'),
-                              decoration: const BoxDecoration(color: Color(0x40FFFFFF), shape: BoxShape.circle),
+                              decoration: const BoxDecoration(color: Color(0x66FFFFFF), shape: BoxShape.circle),
                               child: Center(
-                                child: Buddy(widget.look ?? const [0, 0, 0, 0, 0, 0], size: widget.size * .72, mood: widget.ready ? Mood.wink : Mood.think),
+                                child: Buddy(
+                                  widget.look ?? const [0, 0, 0, 0, 0],
+                                  size: widget.size * .84,
+                                  mood: widget.ready ? Mood.wink : Mood.think,
+                                  disc: false,
+                                ),
                               ),
                             ),
                     ),
@@ -255,7 +273,7 @@ class _HandState extends State<_Hand> with SingleTickerProviderStateMixin {
               ),
               SizedBox(
                 width: max(widget.size, 62),
-                child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T.body(15, weight: 700)),
+                child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: T.body(14, weight: 620)),
               ),
             ],
           ),

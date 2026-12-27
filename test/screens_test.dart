@@ -1,17 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/about.dart';
 import 'package:toli/ui/chat.dart';
-import 'package:toli/ui/history.dart';
 import 'package:toli/ui/home.dart';
+import 'package:toli/ui/invite.dart';
+import 'package:toli/ui/rules.dart';
 import 'package:toli/ui/kit.dart';
 import 'package:toli/ui/profile.dart';
 import 'package:toli/ui/room_screen.dart';
-import 'package:toli/ui/settings.dart';
 import 'package:toli/ui/setup.dart';
 import 'package:toli/ui/splash.dart';
 
@@ -51,17 +52,43 @@ void main() {
     host(7);
     await shoot(t, '05-lobby-full', () => const RoomScreen(), on: ['small', 'phone']);
   });
-  testWidgets('history, settings, about', (t) async {
-    await shoot(t, '06-history-empty', () => const HistoryScreen(), on: ['phone']);
+  testWidgets('sheets: invite, invited, rules', (t) async {
+    final h = host(2);
+    Widget button(void Function(BuildContext) f) => Builder(
+      builder: (c) => Scaffold(
+        body: Center(child: Pill('open', onTap: () => f(c))),
+      ),
+    );
+    Future<void> tap(WidgetTester t) => t.tap(find.text('open'));
+    await shoot(t, '05-invite', () => button((c) => showInvite(c, h)), then: tap);
+    await shoot(t, '05-invited', () => button((c) => showInvited(c, h.code)), then: tap);
+    await shoot(t, '04-rules', () => button((c) => showRules(c, 'bingo')), then: tap);
+  });
+  testWidgets('stats, settings, about', (t) async {
+    await shoot(t, '06-stats-empty', () => const Home(), on: ['phone'], then: (t) => t.tap(find.byIcon(SolarIconsOutline.chart)));
     final h = host(3);
     final all = [for (final p in h.players.value) p.id];
-    for (final (i, k) in ['ttt', 'doodle', 'bingo', 'rps', 'guess'].indexed) {
+    for (final (i, k) in ['ttt', 'doodle', 'bingo', 'rps', 'guess', 'bingo', 'doodle'].indexed) {
       final m = play(k, k == 'ttt' ? all.take(2).toList() : all, (m) => m.phase == Phase.matchEnd, seed: i);
-      store.addMatch(MatchView(m.view(h.me.id, 0)), [for (final id in m.all) h.player(id)!], 'x');
+      store.addMatch(MatchView(m.view(i.isEven ? h.me.id : all[1], 0)..['champs'] = i == 3 ? [] : [i > 3 || i == 1 ? h.me.id : all[1]]), [
+        for (final id in m.all) h.player(id)!,
+      ], 'x');
     }
-    await shoot(t, '06-history', () => const HistoryScreen());
-    await shoot(t, '07-settings', () => const SettingsScreen());
+    await shoot(t, '06-stats', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.chart)));
+    await shoot(t, '07-settings', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.settings)));
     await shoot(t, '08-about', () => const AboutScreen());
+    await shoot(t, '08-about-end', () => const AboutScreen(), on: ['phone'], then: (t) => t.drag(find.byType(ListView), const Offset(0, -900)));
+    await shoot(
+      t,
+      '08-privacy',
+      () => Builder(
+        builder: (c) => Scaffold(
+          body: Center(child: Pill('open', onTap: () => showPrivacy(c))),
+        ),
+      ),
+      then: (t) => t.tap(find.text('open')),
+    );
+    await shoot(t, '03-home-played', () => const Home(), on: ['phone']);
   });
   testWidgets('chat', (t) async {
     final h = host(3);

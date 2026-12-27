@@ -17,6 +17,8 @@ class Fx {
 
   void stop() => room.match.removeListener(_onChange);
 
+  static String _art(String kind) => kind == 'rps' ? 'assets/cast/h-scissors.webp' : 'assets/cast/g-$kind.webp';
+
   void _onChange() {
     final m = room.match.value, old = _old;
     _old = m;
@@ -26,7 +28,7 @@ class Fx {
     if (fresh && m.phase == Phase.intro) {
       Sound.play('roll');
       Sound.say(m.round >= m.bestOf && m.bestOf > 1 ? 'last_round' : 'ready', after: 420);
-      if (!Device.inFront) Device.notify('Toli', '${infoOf(m.kind).name} is starting');
+      if (!Device.inFront) Device.notify('${infoOf(m.kind).name} is starting', 'Your gang is waiting', _art(m.kind));
       return;
     }
     if (old?.phase != m.phase && (m.phase == Phase.roundEnd || m.phase == Phase.matchEnd)) return _end(m, playing, me);
@@ -37,7 +39,7 @@ class Fx {
       Sound.play('turn', .6);
       Buzz.solid();
       if (_spokenTurn.add('${m.id}/${m.round}')) Sound.say('your_turn', after: 120);
-      if (!Device.inFront) Device.notify('Your turn', infoOf(m.kind).name);
+      if (!Device.inFront) Device.notify('Your turn', infoOf(m.kind).name, _art(m.kind));
     }
     switch (m.kind) {
       case 'ttt':
@@ -72,7 +74,7 @@ class Fx {
         if (step == 'draw') {
           Sound.play('roll');
           Sound.say('draw_now', after: 2700);
-          if (!Device.inFront) Device.notify('Time to draw', '${g['word']}');
+          if (!Device.inFront) Device.notify('Time to draw', '${g['word']}', _art(m.kind));
         } else if (step == 'collect') {
           Sound.say('times_up');
           Buzz.solid();

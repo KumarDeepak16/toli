@@ -31,7 +31,7 @@ class Player {
   final String id;
   String name;
 
-  /// [body, colour, eyes, mouth, top, extra]
+  /// [body, colour, eyes, mouth, topper]
   List<int> look;
 
   /// CPU strength, or null for a person.
@@ -57,7 +57,7 @@ String? cleanName(Object? v) {
 }
 
 List<int>? cleanLook(Object? v) {
-  if (v is! List || v.length != 6 || v.any((x) => x is! int || x < 0 || x > 31)) return null;
+  if (v is! List || v.length != 5 || v.any((x) => x is! int || x < 0 || x > 31)) return null;
   return v.cast<int>();
 }
 
@@ -201,6 +201,18 @@ abstract class Room {
   final _notices = StreamController<Notice>.broadcast();
   Stream<Notice> get notices => _notices.stream;
 
+  final _signals = StreamController<(String, Json)>.broadcast();
+
+  /// Small private notes between phones in the room, used to set up live voice.
+  Stream<(String, Json)> get signals => _signals.stream;
+
+  /// Sends a note to one player, or to everyone with '*'.
+  void signal(String to, Json d);
+
+  void _hear(String from, Object? d) {
+    if (d is Json && !_signals.isClosed) _signals.add((from, d));
+  }
+
   /// Runs once for every finished match, for history.
   void Function(MatchView m, List<Player> players)? onMatchEnd;
 
@@ -239,5 +251,6 @@ abstract class Room {
 
   void _dispose() {
     _notices.close();
+    _signals.close();
   }
 }

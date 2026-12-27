@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:solar_icons/solar_icons.dart';
 
-import '../core/app.dart';
 import '../games/game.dart';
 import '../net/room.dart';
 import 'art.dart';
 import 'buddy.dart';
 import 'home.dart';
 import 'kit.dart';
+import 'rules.dart';
 import 'theme.dart';
 
 class Setup {
@@ -74,13 +75,15 @@ class _SetupSheetState extends State<SetupSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(g.name, style: T.display(30)),
+                  Text(g.name, style: T.display(27)),
                   const SizedBox(height: 4),
-                  Text(g.tagline, style: T.body(17, color: C.dim)),
+                  Text(g.tagline, style: T.body(15, color: C.dim)),
+                  const SizedBox(height: 8),
+                  Pill('Rules', icon: SolarIconsBold.infoCircle, small: true, wide: false, color: C.mist, onTap: () => showRules(context, g.kind)),
                 ],
               ),
             ),
-            GameArt(g.kind, size: 84),
+            GameArt(g.kind, size: 92),
           ],
         ),
         if (widget.solo) ...[
@@ -98,7 +101,7 @@ class _SetupSheetState extends State<SetupSheet> {
                         duration: Ease.fast,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: i == _rival ? C.tint(C.looks[r.look[1]], .72) : C.mist,
+                          color: i == _rival ? C.tint(lookColor(r.look), .72) : C.mist,
                           borderRadius: BorderRadius.circular(26),
                           border: Border.all(width: 2.5, color: i == _rival ? C.ink : Colors.transparent),
                         ),
@@ -106,7 +109,7 @@ class _SetupSheetState extends State<SetupSheet> {
                           children: [
                             Buddy(r.look, size: 64, mood: i == _rival ? Mood.happy : Mood.idle),
                             const SizedBox(height: 6),
-                            Text(r.name, style: T.body(16, weight: 700)),
+                            FittedBox(child: Text(r.name, style: T.body(15, weight: 650))),
                           ],
                         ),
                       ),
@@ -155,7 +158,6 @@ class _SetupSheetState extends State<SetupSheet> {
         ],
         const SizedBox(height: 26),
         Pill(_seats.length < 2 && !widget.solo ? 'Pick at least 2' : 'Start', onTap: _seats.length < 2 && !widget.solo ? null : _go),
-        SizedBox(height: Calm.on.value ? 0 : 2),
       ],
     );
   }

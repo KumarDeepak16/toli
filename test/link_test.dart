@@ -118,7 +118,7 @@ void main() {
       expect(cleanName(bad), isNull);
     }
     expect(cleanLook([1, 2, 3]), isNull);
-    expect(cleanLook([1, 2, 3, 4, 5, 99]), isNull);
+    expect(cleanLook([1, 2, 3, 4, 99]), isNull);
     final id = randomId();
     expect(FileMeta.parse({'id': '../../etc', 'name': 'a', 'size': 1, 'mime': 'x'}), isNull);
     expect(FileMeta.parse({'id': id, 'name': 'a', 'size': -1, 'mime': 'x'}), isNull);

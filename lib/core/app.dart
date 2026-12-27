@@ -33,7 +33,9 @@ abstract final class Device {
 
   static void listen(Future<void> Function(MethodCall) on) => _ch.setMethodCallHandler(on);
   static void awake(bool on) => call<void>('awake', on);
-  static void notify(String title, String body) => call<void>('notify', {'title': title, 'body': body});
+
+  /// [picture] is an asset shown beside the text, usually someone's face.
+  static void notify(String title, String body, [String? picture]) => call<void>('notify', {'title': title, 'body': body, 'picture': picture});
   static bool get inFront =>
       WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused && WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden;
 }
@@ -80,6 +82,10 @@ abstract final class Sound {
     void go() => Device.call<void>('play', {'path': 'assets/voice/$name.mp3', 'volume': 1.0});
     after == 0 ? go() : Timer(Duration(milliseconds: after), go);
   }
+
+  /// Longer speech, one at a time. Completes when it ends or is hushed.
+  static Future<void> tell(String name) async => Device.call<void>('speak', 'assets/voice/$name.mp3');
+  static void hush() => Device.call<void>('hush');
 
   static void sayOne(List<String> of, {int after = 0}) => say(of[Random().nextInt(of.length)], after: after);
 }
