@@ -6,7 +6,8 @@
 
 **Party games between phones. One of your phones is the server.**
 
-[![Download](https://img.shields.io/badge/Android-download-191824?style=for-the-badge&logo=android&logoColor=white)](release/toli.apk)
+[![Download](https://img.shields.io/badge/Android-download-191824?style=for-the-badge&logo=android&logoColor=white)](https://github.com/KumarDeepak16/toli/releases/latest/download/toli.apk)
+[![Version](https://img.shields.io/github/v/release/KumarDeepak16/toli?style=for-the-badge&color=f7508f&label=version)](https://github.com/KumarDeepak16/toli/releases/latest)
 [![Licence](https://img.shields.io/badge/licence-MIT-ffb92e?style=for-the-badge)](LICENSE)
 [![Flutter](https://img.shields.io/badge/made_with-Flutter-4a86ff?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 
@@ -48,7 +49,7 @@ Every game has a CPU at three strengths, a turn timer, spoken rules, and best of
 
 ## Install
 
-Download [`toli.apk`](release/toli.apk) and open it on the phone. It needs Android 8 or newer. If Android says the app does not fit the phone, it is an older 32-bit one: use [`toli-32bit.apk`](release/toli-32bit.apk).
+Download the latest [`toli.apk`](https://github.com/KumarDeepak16/toli/releases/latest/download/toli.apk) and open it on the phone. It needs Android 8 or newer. If Android says the app does not fit the phone, it is an older 32-bit one: use [`toli-32bit.apk`](https://github.com/KumarDeepak16/toli/releases/latest/download/toli-32bit.apk).
 
 ## How it works
 

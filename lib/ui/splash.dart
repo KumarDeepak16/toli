@@ -79,16 +79,14 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     ),
   );
 
-  Widget _hill(BoxConstraints b, int i, double top, Color color) => Positioned(
+  Widget _hill(BoxConstraints b, double top, double late, CustomPainter painter) => Positioned(
     left: 0,
     right: 0,
-    top: b.maxHeight * top,
-    height: b.maxHeight * (1 - top),
+    top: top,
+    height: b.maxHeight - top,
     child: SlideTransition(
-      position: Tween(begin: Offset(0, .5 - i * .2), end: Offset.zero).animate(_hills),
-      child: RepaintBoundary(
-        child: CustomPaint(painter: _Hill(color, flip: i == 1)),
-      ),
+      position: Tween(begin: Offset(0, late), end: Offset.zero).animate(_hills),
+      child: RepaintBoundary(child: CustomPaint(painter: painter)),
     ),
   );
 
@@ -97,10 +95,18 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     backgroundColor: splashColor,
     body: LayoutBuilder(
       builder: (_, b) {
-        final w = min(b.maxWidth, 520.0);
+        final w = min(b.maxWidth, 520.0), crest = b.maxHeight * .73;
+        final beat = Calm.on.value ? kAlwaysCompleteAnimation : _c;
+        Widget gang({required bool front}) => Positioned(
+          left: (b.maxWidth - w) / 2,
+          width: w,
+          // The crest crosses the hoodies just above where their pictures end.
+          top: crest - w * .385,
+          child: Gang(beat, entrance: true, front: front),
+        );
         return Stack(
           children: [
-            _hill(b, 0, .60, const Color(0xFF26243A)),
+            _hill(b, b.maxHeight * .60, .5, const _Wave(Color(0xFF26243A))),
             Align(
               alignment: const Alignment(0, -.46),
               child: Column(
@@ -111,14 +117,22 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                 ],
               ),
             ),
+            gang(front: false),
+            _hill(b, crest, .3, _Dome(const Color(0xFF343150), w * .05)),
+            gang(front: true),
             Positioned(
-              left: (b.maxWidth - w) / 2,
-              width: w,
-              top: b.maxHeight * .76 + 34 - w * .355,
-              child: Gang(Calm.on.value ? kAlwaysCompleteAnimation : _c, entrance: true),
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.paddingOf(context).bottom + 16,
+              child: FadeTransition(
+                opacity: _line,
+                child: Text(
+                  'Version $appVersion\nby 1619.in',
+                  textAlign: TextAlign.center,
+                  style: T.body(14.5, weight: 540, color: const Color(0xFFB9B5D0)),
+                ),
+              ),
             ),
-            // In front, and there first: their cut edges never show.
-            _hill(b, 1, .76, const Color(0xFF343150)),
           ],
         );
       },
@@ -126,17 +140,11 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   );
 }
 
-class _Hill extends CustomPainter {
-  const _Hill(this.color, {required this.flip});
+class _Wave extends CustomPainter {
+  const _Wave(this.color);
   final Color color;
-  final bool flip;
   @override
   void paint(Canvas c, Size s) {
-    if (flip) {
-      c
-        ..translate(s.width, 0)
-        ..scale(-1, 1);
-    }
     c.drawPath(
       Path()
         ..moveTo(0, 34)
@@ -149,5 +157,25 @@ class _Hill extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Hill o) => false;
+  bool shouldRepaint(_Wave o) => false;
+}
+
+/// A wide, even hill: highest in the middle, [drop] lower at the sides.
+class _Dome extends CustomPainter {
+  const _Dome(this.color, this.drop);
+  final Color color;
+  final double drop;
+  @override
+  void paint(Canvas c, Size s) => c.drawPath(
+    Path()
+      ..moveTo(0, drop)
+      ..quadraticBezierTo(s.width / 2, -drop, s.width, drop)
+      ..lineTo(s.width, s.height + 2)
+      ..lineTo(0, s.height + 2)
+      ..close(),
+    Paint()..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_Dome o) => o.drop != drop;
 }

@@ -1,7 +1,7 @@
 """Second half of make_voice.py: listens to every take with Whisper, keeps the
 clearest one, trims and levels it, and writes assets/voice.
 
-python tool/pick_voice.py <takes dir> <assets/voice> <kokoro.onnx> <voices.bin>
+python tool/pick_voice.py <takes dir> <assets/voice> <kokoro.onnx> <voices.bin> [only,these,names]
 Lines without a good take are read by Kokoro instead.
 """
 import glob, json, os, re, subprocess, sys
@@ -11,6 +11,7 @@ from faster_whisper import WhisperModel
 from kokoro_onnx import Kokoro
 
 takes, out, model, voices = sys.argv[1:5]
+only = set(sys.argv[5].split(",")) if len(sys.argv) > 5 else None
 lines = json.load(open(f"{takes}/lines.json", encoding="utf8"))
 ear, mouth = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=6), Kokoro(model, voices)
 hindi = lambda s: bool(re.search("[\u0900-\u097f]", s))
@@ -40,10 +41,12 @@ def hear(path, text):
 
 
 for name, text in lines.items():
+    if only and name not in only: continue
     best = (0, None, "")
     for f in glob.glob(f"{takes}/{name}.*.wav"):
         same, sure, got = hear(f, text)
         if same * .7 + sure * .3 > best[0]: best = (same * .7 + sure * .3, f, got)
+        if best[0] >= .93: break  # clear enough, no need to hear the rest
     if best[0] >= .8: y, sr = sf.read(best[1]); who = "svara"
     else:
         y, sr = mouth.create(text.replace("Number ", "") if re.fullmatch(r"n\d+", name) else text, voice="hf_alpha" if hindi(text) else "af_heart", speed=.95, lang="hi" if hindi(text) else "en-us"); who = "kokoro"

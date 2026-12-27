@@ -1,0 +1,50 @@
+# Push a tag such as v1.0.1 and this tests, builds, signs and publishes the APKs.
+# The download link .../releases/latest/download/toli.apk then serves the new version.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag and pubspec must agree
+        run: |
+          version=$(sed -nE 's/^version: ([0-9.]+)\+[0-9]+$/\1/p' pubspec.yaml)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "::error::Tag is $GITHUB_REF_NAME but pubspec.yaml says $version"; exit 1; }
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+        run: |
+          # Without the real key phones would refuse the update, so stop here.
+          test -n "$KEYSTORE" && test -n "$KEY_PROPERTIES" || { echo "::error::Add the KEYSTORE and KEY_PROPERTIES secrets first, see CONTRIBUTING.md"; exit 1; }
+          printf %s "$KEYSTORE" | base64 -d > android/toli-release.jks
+          printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd build/app/outputs/flutter-apk
+          mv app-arm64-v8a-release.apk toli.apk
+          mv app-armeabi-v7a-release.apk toli-32bit.apk
+          sha256sum toli.apk toli-32bit.apk > sha256.txt
+          # The part of the changelog for this version.
+          awk -v v="## ${GITHUB_REF_NAME#v}" '$0==v{on=1;next} /^## /{on=0} on' "$GITHUB_WORKSPACE/CHANGELOG.md" > notes.md
+          gh release create "$GITHUB_REF_NAME" toli.apk toli-32bit.apk sha256.txt --repo "$GITHUB_REPOSITORY" --title "Toli ${GITHUB_REF_NAME#v}" --notes-file notes.md --latest

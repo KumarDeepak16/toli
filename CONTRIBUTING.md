@@ -21,3 +21,12 @@ Add it to the `games` list, give it a screen in `lib/ui/games/`, and `test/match
 ## Art and sound
 
 Characters and objects are shapes in [tool/render/scene.glsl](tool/render/scene.glsl), rendered by `node tool/render/render.mjs out`. Sounds come from [tool/make_audio.py](tool/make_audio.py). Icons and banners come from `flutter test tool/make_brand.dart`.
+
+Voices take two steps: [tool/make_voice.py](tool/make_voice.py) speaks every line several times, [tool/pick_voice.py](tool/pick_voice.py) keeps the clearest take.
+
+## Releasing
+
+1. Raise the version in `pubspec.yaml` (also the number after `+`) and in `lib/core/app.dart`, and add a section to `CHANGELOG.md`.
+2. Tag it and push the tag: `git tag v1.0.1 && git push origin v1.0.1`.
+
+GitHub tests, builds, signs and publishes the APKs. It needs two repository secrets: `KEYSTORE`, the signing key file as base64, and `KEY_PROPERTIES`, the text of `android/key.properties`.
