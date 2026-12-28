@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.1.1
+
+- Rewind by its real rules: one sings, the others hear it in reverse, sing it back, hear their own try in reverse, and have 2 chances for 1 point. Then the next one sings, and everyone sings equally often
+- See and hear the other side: the singer gets every try, and CPUs sing back too
+- After recording, the screen says what to do next
+- Everyone in a room needs this version, because Rewind changed
+
 ## 1.1.0
 
 - Ludo for 2 to 4: a die that tumbles, squares that stay lit behind a walking piece, a number when pieces share a square, fireworks at home, and your own corner always at the bottom left

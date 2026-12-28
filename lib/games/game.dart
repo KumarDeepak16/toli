@@ -67,6 +67,7 @@ const games = [
     'pieces': ('Length', [4, 2], ['Classic, 4 pieces', 'Quick, 2 pieces']),
   }),
   GameInfo('ulta', 'Rewind', 'Sing it, flip it, guess it', 8, {
+    'turns': ('Songs each', [1, 2, 3], ['1', '2', '3']),
     'secs': ('Guessing time', [120, 60, 180], ['2 min', '1 min', '3 min']),
     'rec': ('Length of the song', [8, 5, 15], ['8 s', '5 s', '15 s']),
   }),
@@ -135,6 +136,9 @@ class Match {
     }
     return null;
   }
+
+  /// In Rewind everyone sings equally often, or some would have more chances for a point.
+  int get rounds => kind == 'ulta' ? seats.length * opt('turns') : bestOf;
 
   int opt(String k) => intOf(opts[k]) ?? infoOf(kind).options[k]!.$2.first;
 
@@ -218,7 +222,13 @@ class Match {
       for (final b in bots.keys) {
         if (!_botAt.containsKey(b) && seats.contains(b) && game.bot(b, bots[b]!) != null) {
           // In Bingo a number is read out first, so CPUs take a breath. Ludo has many small turns, so they hurry.
-          final (wait, more) = kind == 'ludo' ? (350, 500) : (kind == 'bingo' && game.view(b)['turn'] != null ? 1700 : 700, 1100);
+          // In Rewind each step takes a moment, as singing does.
+          final (wait, more) = switch (kind) {
+            'ludo' => (350, 500),
+            'bingo' when game.view(b)['turn'] != null => (1700, 1100),
+            'ulta' => (5000, 4000),
+            _ => (700, 1100),
+          };
           _botAt[b] = now + wait + rng.nextInt(more);
         }
       }
@@ -234,7 +244,11 @@ class Match {
         if (wins[s] == top) s,
     ];
     // Majority ends it early. A tie after the last round gets two deciders at most.
-    final done = leaders.length == 1 ? (top > bestOf ~/ 2 || round >= bestOf) : round >= bestOf + (bestOf == 1 ? 0 : 2);
+    final done = kind == 'ulta'
+        ? round >= rounds
+        : leaders.length == 1
+        ? (top > bestOf ~/ 2 || round >= bestOf)
+        : round >= bestOf + (bestOf == 1 ? 0 : 2);
     if (done) {
       _end(leaders.length == seats.length ? [] : leaders);
     } else {
@@ -269,7 +283,7 @@ class Match {
     return {
       'id': id,
       'kind': kind,
-      'bestOf': bestOf,
+      'bestOf': rounds,
       if (phase == Phase.roundEnd) 'ready': [...ready],
       'opts': opts,
       'seats': seats,

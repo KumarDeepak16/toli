@@ -51,7 +51,7 @@ class _SetupSheetState extends State<SetupSheet> {
   }
 
   void _go() {
-    final s = Setup(_bestOf, _opts, _rival, [
+    final s = Setup(widget.game.kind == 'ulta' ? 1 : _bestOf, _opts, _rival, [
       for (final p in _here)
         if (_seats.contains(p.id)) p.id,
     ]);
@@ -150,8 +150,10 @@ class _SetupSheetState extends State<SetupSheet> {
             ],
           ),
         ],
-        label('Best of'),
-        Choice([for (final b in _best) '$b'], _best.indexOf(_bestOf), (i) => setState(() => _bestOf = _best[i])),
+        if (g.kind != 'ulta') ...[
+          label('Best of'),
+          Choice([for (final b in _best) '$b'], _best.indexOf(_bestOf), (i) => setState(() => _bestOf = _best[i])),
+        ],
         for (final e in g.options.entries) ...[
           label(e.value.$1),
           Choice(e.value.$3, e.value.$2.indexOf(_opts[e.key] as int), (i) => setState(() => _opts[e.key] = e.value.$2[i])),

@@ -55,6 +55,16 @@ class Wav {
     return _build((i) => _s(i) * k);
   }
 
+  /// Quicker and higher, like a cartoon: how a CPU sings.
+  Uint8List squeaky() {
+    final out = Uint8List.fromList(bytes), d = ByteData.sublistView(out), fast = (rate * 1.35).round();
+    // The phone's recorder always writes the format right after the 12 byte head.
+    d
+      ..setUint32(24, fast, Endian.little)
+      ..setUint32(28, fast * 2, Endian.little);
+    return out;
+  }
+
   Uint8List _build(double Function(int i) at) {
     final out = Uint8List.fromList(bytes), d = ByteData.sublistView(out, _at);
     for (var i = 0; i < _samples; i++) {

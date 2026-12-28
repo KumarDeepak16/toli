@@ -12,9 +12,9 @@ const _rules = {
     'Go all the way around and up your lane. Home needs the exact number. First with every piece home wins.',
   ],
   'ulta': [
-    'One player sings and writes down the song. Everyone else gets it in reverse.',
-    'Listen first. Then record yourself singing the same strange sound, and play yours in reverse: it starts to sound like the song.',
-    'Type the name of the song. After the first right answer the others get 20 more seconds. Everyone who has it wins. If nobody does, the singer wins.',
+    'One player sings a song and writes down its name. The others hear it in reverse.',
+    'Sing that reverse sound yourself, same tune and style. Then your own try is played in reverse, and the song comes out.',
+    'Name the song. You have 2 chances, and it is worth 1 point. Then the next player sings. The most points win. No hints!',
   ],
   'doodle': [
     'One player picks a word.',

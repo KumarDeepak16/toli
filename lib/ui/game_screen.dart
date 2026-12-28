@@ -195,6 +195,8 @@ class _Clock extends StatelessWidget {
               ? null
               : m.round > m.bestOf
               ? FittedBox(child: Text('Decider', style: T.body(12, weight: 700, height: 1)))
+              : m.bestOf > 7
+              ? FittedBox(child: Text('${m.round} of ${m.bestOf}', style: T.body(12, weight: 700, height: 1)))
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -514,7 +516,7 @@ class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
     List<int> look(String id) => room.player(id)?.look ?? const [0, 0, 0, 0, 0];
     final heroes = (w.isEmpty ? m.all : w).take(3).toList(), size = const [250.0, 170.0, 128.0][heroes.length - 1];
     final said = switch (w) {
-      [] => 'Tie!',
+      [] => m.kind == 'ulta' ? 'No point!' : 'Tie!',
       [final one] => one == room.me.id ? 'You win!' : '${nameOf(room, one)} wins!',
       _ => 'Shared win!',
     };

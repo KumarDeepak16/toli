@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
@@ -50,10 +51,17 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
   final _title = TextEditingController(), _guess = TextEditingController();
   _Tape? _playing;
 
-  /// The song, forwards and backwards. The others only ever get the second, and turn it around once the round is over.
+  /// The song that came from the other side, forwards and backwards. It is turned around once the round is over.
   _Tape? _song, _back;
 
-  /// What was recorded on this phone, by the singer or by someone copying the tape, and the same in reverse.
+  /// The one sent from here, when this phone sang.
+  _Tape? _sent;
+  Wav? _sentRaw;
+
+  /// What the others made of it, already turned around: the key and the tape of each player's newest try.
+  final _tries = <String, (String, _Tape?)>{};
+
+  /// The newest recording of this phone, first the own song, later the copy of the tape, and the same in reverse.
   _Tape? _take, _flip;
   Wav? _raw;
 
@@ -70,6 +78,7 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
   }
 
   Json get _g => widget.m.g!;
+
   String get _by => _g['by'] as String;
   bool get _mine => _by == widget.room.me.id;
   bool get _over => widget.m.phase != Phase.play;
@@ -100,7 +109,18 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
   }
 
   void _sync(Json? was) {
-    if (_g['step'] == 'guess' && _back == null) unawaited(_fetch());
+    if (was?['step'] == 'sing' && _g['step'] == 'guess' && _mine) {
+      _stop();
+      _sent = _take;
+      _sentRaw = _raw;
+      _take = _flip = _raw = null;
+    }
+    if (_g['step'] == 'guess' && !_mine && _back == null) unawaited(_fetch());
+    if (_mine) {
+      for (final MapEntry(:key, :value) in (_g['copies'] as Map).cast<String, String>().entries) {
+        if (_tries[key]?.$1 != value) unawaited(_hear(key, value));
+      }
+    }
     // The round is over: everyone hears how it really goes.
     if (_over && was != null && _g['title'] != null && widget.m.winners != null && _song != null && !_revealed) {
       _revealed = true;
@@ -132,7 +152,7 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
     if (wav != null) _heardFirst();
   }
 
-  void _heardFirst() => WidgetsBinding.instance.addPostFrameCallback((_) => mounted && !_mine && !_over ? _play(_back!) : null);
+  void _heardFirst() => WidgetsBinding.instance.addPostFrameCallback((_) => mounted && !_over ? _play(_back!) : null);
 
   Future<Wav?> _load(String from, String key) async {
     final f = await SoundPost.now?.tape(from, key);
@@ -171,6 +191,7 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
       _take = _tape(w);
       _flip = _tape(Wav.parse(w.reversed())!);
     });
+    if (!_mine) widget.room.act({'copy': SoundPost.now?.keepTape(w.reversed())});
     _play(_flip!);
   }
 
@@ -178,9 +199,20 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
     if (_title.text.trim().isEmpty) return nope('Write the name of the song');
     FocusScope.of(context).unfocus();
     _stop();
-    _song = _take;
-    _back = _flip;
     widget.room.act({'song': _title.text, 'tape': SoundPost.now?.keepTape(_raw!.reversed())});
+  }
+
+  /// Someone sang it back: the singer hears what came out. A CPU has no voice, so it borrows the singer's.
+  Future<void> _hear(String id, String key) async {
+    _tries[id] = (key, null);
+    final wav = key.isEmpty ? Wav.parse(_sentRaw?.squeaky() ?? Uint8List(0)) : await _load(id, key);
+    if (!mounted || wav == null || _tries[id]?.$1 != key) return;
+    final t = _tape(wav);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _tries[id] = (key, t));
+      if (!_over && _playing == null) _play(t);
+    });
   }
 
   void _say() {
@@ -191,35 +223,41 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final room = widget.room, step = _g['step'], who = nameOf(room, _by);
-    final out = (_g['out'] as List).contains(room.me.id), title = _g['title'] as String?;
-    final got = (_g['right'] as List).contains(room.me.id), call = (_g['right'] as List).isNotEmpty;
-    final asking = step == 'guess' && !_over && !_mine && _in && !out && !got;
-    final guesses = (_g['guesses'] as List).cast<List>();
-    final wrong = asking ? guesses.where((g) => g[0] == room.me.id).lastOrNull : null;
+    final room = widget.room, me = room.me.id, step = _g['step'], who = nameOf(room, _by), title = _g['title'] as String?;
+    final got = (_g['right'] as List).contains(me), used = _used(me), last = (_g['last'] as Map)[me] as String?;
+    final singing = step == 'sing' && !_over && _mine && _in;
+    final asking = step == 'guess' && !_over && !_mine && _in && !_did(me);
+    final sangIt = _take != null || (_g['copies'] as Map).containsKey(me);
+    // Those the others wait for.
+    final busy = step == 'sing' ? [_by] : widget.m.seats.where((s) => s != me && s != _by && !_did(s)).toList();
+    final one = busy.length == 1 ? nameOf(room, busy.first) : null;
     final (String text, String? sub) = _over
         ? (title ?? 'No song this time', null)
+        : singing
+        ? (_take == null ? ('Sing something', 'Up to ${_longest.inSeconds} seconds') : ('Name it and send', null))
         : step == 'sing'
-        ? (_mine ? ('Sing something', 'Up to ${_longest.inSeconds} seconds') : ('$who is singing', null))
-        : _mine
-        ? ('${_guessing.length == 1 ? nameOf(room, _guessing.first) : 'They'} ${_guessing.length == 1 ? 'is' : 'are'} guessing', null)
+        ? ('$who is singing', null)
         : asking
-        ? (
-            wrong != null
-                ? 'Not ${wrong[1]}'
-                : !_heard
-                ? 'Listen'
-                : _take == null
-                ? 'Now sing it the same way'
-                : 'Which song is it?',
-            call ? 'Last call. Someone has it' : null,
-          )
-        : (got ? 'You got it!' : (out ? 'You gave up' : '$who sang this'), null);
+        ? !_heard
+              ? ('Listen to $who', null)
+              : !sangIt
+              ? ('Now sing it the same way', null)
+              : (used == 0 ? 'Which song is it?' : 'Not $last', used == 0 ? '${Ulta.chances} chances' : 'Last chance')
+        : got
+        ? ('You got it!', '1 point')
+        : one == null
+        ? (busy.isEmpty ? 'One moment' : 'They are guessing', null)
+        : ((_g['copies'] as Map).containsKey(busy.first) ? '$one is guessing' : '$one is listening', null);
+    // The singer follows whoever moved last.
+    final near = busy.where((s) => (_g['copies'] as Map).containsKey(s)).lastOrNull ?? busy.firstOrNull;
     return Column(
       children: [
         const SizedBox(height: 4),
         Status(text, sub: sub),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        // Two players see each other big anyway.
+        if (step == 'guess' && widget.m.seats.length > 2) _others(),
+        const SizedBox(height: 10),
         Expanded(
           child: Center(
             child: SingleChildScrollView(
@@ -227,12 +265,13 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
               child: Column(
                 children: [
                   if (_over) ...[
-                    if (_song ?? _back case final s?) _card(s, who, back: s == _back),
-                  ] else if (step == 'sing')
-                    ..._mine && _in ? _sing() : [..._face(_by, Mood.cheer)]
-                  else if (_mine)
-                    ..._theirs(guesses)
-                  else ...[
+                    if (_sent ?? _song ?? _back case final s?) _card(s, who, back: s == _back),
+                    if (_flip case final f?) _card(f, 'Your try'),
+                    for (final MapEntry(:key, :value) in _tries.entries)
+                      if (value.$2 case final t?) _card(t, [nameOf(room, key), ?(_g['last'] as Map)[key]].join(': ')),
+                  ] else if (singing)
+                    ..._sing()
+                  else if (asking) ...[
                     if (_back case final b?)
                       _card(b, who)
                     else if (_failed)
@@ -242,7 +281,24 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
                         padding: EdgeInsets.all(22),
                         child: CircularProgressIndicator(strokeWidth: 3, color: C.ink),
                       ),
-                    if (asking && _heard) ..._try(),
+                    if (_heard) ..._try(),
+                  ] else if (near != null) ...[
+                    Buddy(room.player(near)?.look ?? const [0, 0, 0, 0, 0], size: 170, mood: step == 'sing' ? Mood.cheer : Mood.think, disc: false),
+                    const SizedBox(height: 14),
+                    const _Live(size: Size(190, 44)),
+                    if (_mine) ...[
+                      const SizedBox(height: 16),
+                      if (_tries[near]?.$2 case final t?) _card(t, 'Try of ${nameOf(room, near)}'),
+                      if ((_g['last'] as Map)[near] case final String guess) ...[
+                        const SizedBox(height: 6),
+                        Text('$guess?', textAlign: TextAlign.center, style: T.display(26)),
+                        // Only spelled wrong: the singer can let it count.
+                        if (!(room.player(near)?.isBot ?? true)) ...[
+                          const SizedBox(height: 10),
+                          Pill('Right!', icon: SolarIconsBold.checkCircle, small: true, wide: false, color: C.green, onTap: () => room.act({'yes': near})),
+                        ],
+                      ],
+                    ],
                   ],
                   // Room for the floating button.
                   const SizedBox(height: 60),
@@ -251,36 +307,53 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
             ),
           ),
         ),
-        if (asking && (_heard || _failed)) _answerBar(),
+        if (asking && _heard && sangIt) _answerBar(),
       ],
     );
   }
 
-  Iterable<String> get _guessing => widget.m.seats.where((s) => s != _by && !(_g['out'] as List).contains(s) && !(_g['right'] as List).contains(s));
+  int _used(String id) => (_g['used'] as Map)[id] as int? ?? 0;
 
-  /// Someone busy on another phone.
-  List<Widget> _face(String id, Mood mood) => [
-    Buddy(widget.room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 170, mood: mood, disc: false),
-    const SizedBox(height: 14),
-    const _Live(size: Size(190, 44)),
-  ];
+  /// Named it, gave up, or used every chance.
+  bool _did(String id) => (_g['right'] as List).contains(id) || (_g['out'] as List).contains(id) || _used(id) >= Ulta.chances;
 
-  /// What the singer sees: who is at it, and the newest guess. One that is only spelled wrong can be taken.
-  List<Widget> _theirs(List<List> guesses) {
-    final g = guesses.lastOrNull, by = g?[0] as String? ?? _guessing.firstOrNull;
-    return [
-      if (by != null) ..._face(by, g == null ? Mood.think : Mood.happy),
-      if (g != null) ...[
-        const SizedBox(height: 14),
-        Text('${g[1]}', textAlign: TextAlign.center, style: T.display(26)),
-        const SizedBox(height: 10),
-        if (g[2] != true)
-          Pill('Right!', icon: SolarIconsBold.checkCircle, small: true, wide: false, color: C.green, onTap: () => widget.room.act({'yes': guesses.length - 1})),
+  /// How far everyone is, one small chip each.
+  Widget _others() {
+    final small = T.body(14.5, weight: 620, height: 1.1);
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final id in widget.m.seats)
+          if (id != widget.room.me.id && id != _by)
+            Container(
+              padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+              decoration: BoxDecoration(color: const Color(0xB3FFFFFF), borderRadius: BorderRadius.circular(22)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Buddy(widget.room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 32, alive: false),
+                  const SizedBox(width: 8),
+                  if ((_g['right'] as List).contains(id)) ...[
+                    const Icon(SolarIconsBold.checkCircle, size: 18, color: C.green),
+                    const SizedBox(width: 5),
+                    Text('Got it', style: small),
+                  ] else if (_over || _did(id))
+                    Text('Missed it', style: small)
+                  else ...[
+                    const _Live(size: Size(28, 16)),
+                    const SizedBox(width: 7),
+                    Text((_g['copies'] as Map).containsKey(id) ? 'Guessing' : 'Listening', style: small),
+                  ],
+                ],
+              ),
+            ),
       ],
-    ];
+    );
   }
 
-  /// The singer: record, listen both ways, name it, send it.
+  /// First: record, listen both ways, name it, send it.
   List<Widget> _sing() => [
     _deck(124, 'Tap and sing'),
     if (_take != null) ...[
@@ -291,7 +364,7 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
     ],
   ];
 
-  /// The others, once they heard the tape: sing the same sound, play that in reverse, and hear the song in it.
+  /// Then, once the tape was heard: sing the same sound, play that in reverse, and hear the song in it.
   List<Widget> _try() => [
     const SizedBox(height: 14),
     _deck(108, 'Tap and sing'),
@@ -299,8 +372,8 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
     Pill('Give up', small: true, wide: false, color: C.paper, onTap: () => widget.room.act({'out': true})),
   ];
 
-  /// Record in the middle, your own take on the left, the same in reverse on the right. The singer and
-  /// those who guess get the same three.
+  /// Record in the middle, your own take on the left, the same in reverse on the right. The same three
+  /// for the own song and for the copy.
   Widget _deck(double size, String idle) => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.start,

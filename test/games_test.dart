@@ -203,11 +203,12 @@ void main() {
 
   group('ulta gaana', () {
     final key = 'tape-${'a' * 32}';
+    final copy = {'copy': 'tape-${'b' * 32}'};
     Ulta sung(List<String> seats, {Map<String, int> bots = const {}}) => Ulta([...seats], Random(1), secs: 60, bots: bots)
       ..start(0)
       ..act(seats.first, {'song': 'Kal Ho Naa Ho', 'tape': key}, 0);
 
-    test('only the singer sends the song, and the title stays secret', () {
+    test('one sings, the others sing it back and have two chances for one point', () {
       final u = Ulta(['a', 'b', 'c'], Random(1), secs: 60)..start(0);
       expect(u.act('b', {'song': 'x', 'tape': key}, 0), isNotNull);
       for (final bad in [
@@ -221,16 +222,48 @@ void main() {
       }
       expect(u.act('a', {'song': ' Tum  Hi Ho ', 'tape': key}, 0), isNull);
       expect(u.view('a')['title'], 'Tum Hi Ho');
-      expect('${u.view('b')}'.contains('Tum'), isFalse);
-      expect('${u.view('watcher')}'.contains('Tum'), isFalse);
+      expect(u.act('b', {'guess': 'Tum hi ho'}, 0), isNotNull, reason: 'first sing it back');
+      expect(u.act('b', {'copy': 'nonsense'}, 0), isNotNull);
+      expect(u.act('b', copy, 0), isNull);
+      // Only the singer hears the try, or c would hear the song in it.
+      expect((u.view('a')['copies']['b'], u.view('c')['copies']['b']), (copy['copy'], ''));
+      u.act('b', {'guess': 'Wrong song'}, 500);
+      expect(u.winners, isNull);
       expect(u.act('b', {'guess': 'tumhi ho'}, 1000), isNull);
       // The rest get a last call, and the right answer does not leak to them.
       expect((u.winners, u.deadline), (null, 1000 + Ulta.lastMs));
       expect('${u.view('c')}'.toLowerCase().contains('tum'), isFalse);
-      expect(u.act('b', {'guess': 'again'}, 1100), isNotNull);
-      expect(u.act('c', {'guess': 'Tum hi ho'}, 2000), isNull);
-      expect(u.winners, ['b', 'c'], reason: 'everyone who has it wins');
+      u
+        ..act('c', copy, 1100)
+        ..act('c', {'guess': 'Kesariya'}, 1100);
+      expect(u.winners, isNull);
+      u.act('c', {'guess': 'Channa mereya'}, 1200);
+      expect(u.winners, ['b'], reason: 'two chances are all');
+      expect(u.act('c', {'guess': 'Tum hi ho'}, 1300), isNotNull);
       expect(u.view('watcher')['title'], 'Tum Hi Ho');
+    });
+
+    test('everyone sings equally often, most points win', () {
+      for (final (n, turns) in [(2, 1), (2, 3), (3, 2)]) {
+        final ids = 'abc'.split('').take(n).toList();
+        final m = Match(id: 'x', kind: 'ulta', bestOf: 1, opts: {'turns': turns}, seats: ids, bots: const {}, rng: Random(1))..begin(0);
+        final sang = <String, int>{};
+        for (var now = 0; m.phase != Phase.matchEnd; now = m.wakeAt ?? now) {
+          m.wake(now);
+          if (m.phase != Phase.play) continue;
+          final g = m.game as Ulta;
+          sang[g.singer] = (sang[g.singer] ?? 0) + 1;
+          m.act(g.singer, {'song': 'Kesariya', 'tape': key}, now);
+          for (final s in ids.where((s) => s != g.singer)) {
+            m.act(s, copy, now);
+            // Only a ever knows it.
+            m.act(s, {'guess': s == 'a' ? 'Kesariya' : 'No idea'}, now);
+            if (s != 'a') m.act(s, {'guess': 'Still none'}, now);
+          }
+        }
+        expect(sang, {for (final s in ids) s: turns});
+        expect((m.round, m.wins['a'], m.matchWinners.join()), (n * turns, (n - 1) * turns, 'a'));
+      }
     });
 
     test('spelling is forgiven, other songs are not', () {
@@ -250,41 +283,39 @@ void main() {
     });
 
     test('the singer may take a guess that was only spelled wrong', () {
-      final u = sung(['a', 'b', 'c']);
-      expect(u.act('a', {'yes': 0}, 0), isNotNull, reason: 'no answers yet');
-      expect(u.act('b', {'guess': 'wrong one'}, 0), isNull);
-      expect(u.act('c', {'guess': 'KHNH'}, 0), isNull);
-      expect(u.act('b', {'yes': 1}, 0), isNotNull, reason: 'only the singer judges');
-      expect(u.winners, isNull);
-      expect(u.act('a', {'yes': 1}, 0), isNull);
-      expect(u.act('a', {'yes': 1}, 0), isNotNull);
-      expect(u.winners, isNull);
-      u.act('b', {'out': true}, 0);
-      expect(u.winners, ['c']);
+      final u = sung(['a', 'b', 'c'])..act('b', copy, 0);
+      expect(u.act('a', {'yes': 'b'}, 0), isNotNull, reason: 'no guess yet');
+      u.act('b', {'guess': 'KHNH'}, 0);
+      expect(u.act('c', {'yes': 'b'}, 0), isNotNull, reason: 'only the singer judges');
+      expect(u.act('a', {'yes': 'b'}, 0), isNull);
+      expect(u.act('a', {'yes': 'b'}, 0), isNotNull);
+      expect(u.right, ['b']);
+    });
+
+    test('a CPU sings, and sings back before its two guesses', () {
       final cpu = Ulta(['x', 'b'], Random(1), secs: 60, bots: {'x': 1})..start(0);
       expect(cpu.act('x', cpu.bot('x', 1)!, 0), isNull);
-      expect(cpu.act('b', {'guess': Ulta.clips[cpu.clip!].$2}, 0), isNull);
+      cpu
+        ..act('b', copy, 0)
+        ..act('b', {'guess': Ulta.clips[cpu.clip!].$2}, 0);
       expect(cpu.winners, ['b']);
+      final u = sung(['me', 'x'], bots: {'x': 0});
+      expect(u.bot('x', 0), {'copy': true});
+      var moves = 0;
+      for (; u.winners == null; moves++) {
+        expect(u.act('x', u.bot('x', 0)!, 0), isNull);
+      }
+      expect(moves, lessThanOrEqualTo(3));
     });
 
     test('nobody gets it, everybody gives up, people leave', () {
-      final late_ = sung(['a', 'b'])..timeout(0);
-      expect(late_.winners, ['a']);
-      final silent = Ulta(['a', 'b'], Random(1), secs: 60)
-        ..start(0)
-        ..timeout(0);
-      expect(silent.winners, isEmpty);
+      expect((sung(['a', 'b'])..timeout(0)).winners, isEmpty);
       final quit = sung(['a', 'b', 'c'])..act('b', {'out': true}, 0);
-      expect(quit.act('b', {'guess': 'Kal ho naa ho'}, 0), isNotNull);
+      expect(quit.act('b', copy, 0), isNotNull);
       expect(quit.winners, isNull);
       quit.remove('c', 0);
-      expect(quit.winners, ['a'], reason: 'nobody is left to guess');
+      expect(quit.winners, isEmpty, reason: 'nobody is left to guess');
       expect((sung(['a', 'b', 'c'])..remove('a', 0)).winners, isEmpty);
-      final many = sung(['a', 'b']);
-      for (var i = 0; i < Ulta.maxTries; i++) {
-        expect(many.act('b', {'guess': 'try number $i'}, 0), isNull);
-      }
-      expect(many.act('b', {'guess': 'Kal ho naa ho'}, 0), isNotNull);
     });
 
     test('every CPU clip is in the app, both ways', () {

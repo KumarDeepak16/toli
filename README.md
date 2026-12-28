@@ -22,7 +22,7 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 | | Players | What happens |
 |---|---|---|
 | **Ludo** | 2 to 4 | Roll, race, send rivals back, bring everyone home. Classic with 4 pieces or quick with 2 |
-| **Rewind** | 2 to 8 | Sing a song, the others hear it in reverse. They sing that sound, play theirs in reverse, and name the song |
+| **Rewind** | 2 to 8 | One sings, the others hear it in reverse, sing that sound back, hear their try in reverse, and have 2 chances to name the song. Then the next one sings |
 | **Doodle** | 2 to 8 | One player picks a word, everybody draws it, the room votes |
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
 | **Tic Tac Toe** | 2 | Three in a row |

@@ -2,14 +2,16 @@ import 'dart:math';
 
 import 'game.dart';
 
-/// One player sings, everyone else hears it backwards and names the song.
+/// One player sings a song. The others hear it in reverse, sing that sound, hear their own try in
+/// reverse and have two chances to name the song. Everyone who does gets the point. The next round
+/// someone else sings.
 ///
-/// Only the backwards tape leaves the singer's phone, and only its key passes through
-/// here. The title stays with the host until the round is over.
+/// Only a reversed tape leaves the singer's phone, and only its key passes through here. The title
+/// stays with the host until the round is over.
 class Ulta extends Game {
   Ulta(super.seats, super.rng, {required this.secs, this.bots = const {}}) : singer = seats.first;
 
-  static const singMs = 90000, botMs = 9000, lastMs = 20000, maxTries = 12;
+  static const singMs = 90000, lastMs = 25000, chances = 2;
 
   /// What a CPU "sings": clips the app ships, also backwards as `assets/rev/<n>.mp3`.
   /// File, title, length in ms.
@@ -37,14 +39,12 @@ class Ulta extends Game {
   String? title, tape;
   int? clip;
 
-  /// [player, text, right]
-  final List<List<Object?>> guesses = [];
+  /// Who sang the sound back, and the tape of that try, already turned around. Only the singer hears it.
+  /// Empty for a CPU.
+  final Map<String, String> copies = {};
+  final Map<String, List<String>> guesses = {};
   final Set<String> out = {};
-
-  /// Who has it. The first one gives the rest a last call, then all of them win.
   final List<String> right = [];
-
-  Iterable<String> get _guessers => seats.where((s) => s != singer);
 
   @override
   void start(int now) => timer(now, singMs);
@@ -56,13 +56,16 @@ class Ulta extends Game {
     if (step == 'sing') 'turn': singer,
     'tape': tape,
     'clip': clip,
-    // A right answer would tell it to those who still guess.
-    'guesses': [
-      for (final g in guesses) g[2] == true && winners == null && pid != singer && pid != g[0] ? [g[0], null, true] : g,
-    ],
+    'copies': {for (final MapEntry(:key, :value) in copies.entries) key: pid == singer ? value : ''},
     'right': right,
     'out': [...out],
-    if (winners != null || pid == singer) 'title': title,
+    'used': {for (final MapEntry(:key, :value) in guesses.entries) key: value.length},
+    // A right answer would tell it to those who still guess.
+    'last': {
+      for (final MapEntry(:key, :value) in guesses.entries)
+        if (winners != null || pid == singer || pid == key || !right.contains(key)) key: value.last,
+    },
+    if (winners != null || pid == singer || right.contains(pid)) 'title': title,
   };
 
   static final _key = RegExp(r'^tape-[0-9a-f]{32}$');
@@ -87,69 +90,75 @@ class Ulta extends Game {
         tape = key;
       }
       step = 'guess';
-      timer(now, _guessers.every(bots.containsKey) ? botMs : secs * 1000);
+      timer(now, secs * 1000);
       return null;
     }
     if (pid == singer) {
-      final i = intOf(a['yes']);
-      if (i == null || i < 0 || i >= guesses.length) return 'Tap the right answer';
-      if (right.contains(guesses[i][0])) return 'They have it already';
-      guesses[i][2] = true;
-      _got(guesses[i][0]! as String, now);
+      // A guess that was only spelled wrong may count.
+      final who = a['yes'];
+      if (who is! String || !guesses.containsKey(who) || _done(who)) return 'Tap the right answer';
+      _got(who, now);
       return null;
     }
-    if (out.contains(pid)) return 'You gave up this one';
-    if (right.contains(pid)) return 'You have it already';
+    if (_done(pid)) return right.contains(pid) ? 'You have it already' : 'No chances left';
     if (a['out'] == true) {
       out.add(pid);
-      _allOut();
+      _check();
       return null;
     }
-    if (guesses.where((g) => g[0] == pid).length >= maxTries) return 'No tries left';
+    if (a['copy'] case final Object key) {
+      if (bots.containsKey(pid)) {
+        copies[pid] = '';
+      } else if (key is String && _key.hasMatch(key)) {
+        copies[pid] = key;
+      } else {
+        return 'Record it first';
+      }
+      return null;
+    }
+    if (!copies.containsKey(pid)) return 'Sing it back first';
     final text = _text(a['guess'], 60);
     if (text == null) return 'Write your guess';
-    final hit = same(text, title!);
-    guesses.add([pid, text, hit]);
-    if (hit) _got(pid, now);
+    (guesses[pid] ??= []).add(text);
+    if (same(text, title!)) {
+      _got(pid, now);
+    } else {
+      _check();
+    }
     return null;
   }
 
+  bool _done(String s) => out.contains(s) || right.contains(s) || (guesses[s]?.length ?? 0) >= chances;
+
   void _got(String pid, int now) {
     right.add(pid);
-    if (_nobodyLeft) return finish([...right]);
-    if (right.length == 1) timer(now, min(lastMs, (deadline ?? now) - now));
+    _check();
+    // The others get a last call. A CPU never hurries people.
+    if (winners == null && !bots.containsKey(pid)) timer(now, min(lastMs, (deadline ?? now) - now));
   }
 
-  bool get _nobodyLeft => _guessers.every((s) => out.contains(s) || right.contains(s) || bots.containsKey(s));
-
-  void _allOut() {
-    if (_nobodyLeft && (out.isNotEmpty || right.isNotEmpty)) finish(right.isEmpty ? [singer] : [...right]);
-  }
-
-  @override
-  void timeout(int now) {
-    if (step == 'sing') return finish([]);
-    if (_guessers.every(bots.containsKey)) {
-      for (final b in _guessers) {
-        if (rng.nextDouble() < const [.2, .45, .7][bots[b]!.clamp(0, 2)]) {
-          guesses.add([b, title, true]);
-          return finish([b]);
-        }
-      }
-    }
-    finish(right.isEmpty ? [singer] : [...right]);
+  void _check() {
+    if (seats.every((s) => s == singer || _done(s))) finish([...right]);
   }
 
   @override
-  Json? bot(String pid, int level) => step == 'sing' && pid == singer ? const {'clip': true} : null;
+  void timeout(int now) => finish([...right]);
+
+  @override
+  Json? bot(String pid, int level) {
+    if (step == 'sing') return pid == singer ? const {'clip': true} : null;
+    if (pid == singer || _done(pid)) return null;
+    if (!copies.containsKey(pid)) return const {'copy': true};
+    final knows = rng.nextDouble() < const [.2, .4, .6][level.clamp(0, 2)];
+    return {'guess': knows ? title : clips[rng.nextInt(clips.length)].$2};
+  }
 
   @override
   void remove(String pid, int now) {
     seats.remove(pid);
-    out.remove(pid);
     right.remove(pid);
     if (winners != null) return;
-    pid == singer ? finish([]) : _allOut();
+    pid == singer ? finish([]) : _check();
   }
 
   /// Close enough: spelling differs a lot when Hindi is written in English letters.

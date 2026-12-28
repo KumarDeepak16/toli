@@ -45,7 +45,7 @@ void main() {
                   rng: Random(n * best + bots),
                 ),
               );
-              expect(m.round, lessThanOrEqualTo(best + 2));
+              expect(m.round, lessThanOrEqualTo(g.kind == 'ulta' ? m.rounds : best + 2));
               expect(m.matchWinners.every(seats.contains), isTrue);
             }
           }

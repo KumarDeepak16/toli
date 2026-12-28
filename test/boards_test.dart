@@ -240,54 +240,93 @@ void main() {
         await beat();
         expect(find.bySemanticsLabel('Stop playing'), findsOneWidget, reason: 'it plays in reverse by itself');
         expect(find.text('Send'), findsOneWidget);
+        expect(find.text('Name it and send'), findsOneWidget);
       },
     );
-    // The other side: a singer at work, then a listener at work.
+    // The other side: a singer at work, then someone who listens.
+    final song = {'song': 'Tum hi ho', 'tape': 'tape-${'c' * 32}'}, copy = {'copy': 'tape-${'d' * 32}'};
     h.put(m: game([ids[1], ids[0]]));
-    await shoot(t, '18-ulta-they-sing', () => const RoomScreen(), on: ['phone']);
-    h.put(m: game([ids[0], ids[1]])..act(ids[0], {'song': 'Tum hi ho', 'tape': 'tape-${'c' * 32}'}, 1));
+    await shoot(t, '18-ulta-they-sing', () => const RoomScreen(), on: ['phone'], then: (t) async => expect(find.text('Asha is singing'), findsOneWidget));
+    h.put(m: game([ids[0], ids[1]])..act(ids[0], song, 1));
     await shoot(
       t,
       '18-ulta-they-listen',
       () => const RoomScreen(),
       on: ['phone'],
       then: (t) async {
-        expect(find.text('Asha is guessing'), findsOneWidget);
+        expect(find.text('Asha is listening'), findsOneWidget);
         await t.tap(find.bySemanticsLabel('Voice, sounds and chat'));
       },
     );
-    // Someone else sings, this phone guesses.
-    final cpu = game([ids[1], ids[0], ids[2]], bots: {ids[1]: 1});
+    // Against a CPU: record, send, and its try comes back to be heard.
+    final mine = game([ids[0], ids[1]], bots: {ids[1]: 1});
+    h.put(m: mine);
+    await shoot(
+      t,
+      '18-ulta-answer',
+      () => const RoomScreen(),
+      on: ['phone'],
+      then: (t) async {
+        await t.tap(find.bySemanticsLabel('Record'));
+        await beat();
+        await t.tap(find.bySemanticsLabel('Stop'));
+        await beat();
+        mine.act(ids[0], song, 1);
+        h.put(m: mine);
+        await beat();
+        expect(find.text('Asha is listening'), findsOneWidget);
+        mine.wake(mine.wakeAt!);
+        h.put(m: mine);
+        await beat();
+        await beat();
+        expect(find.text('Asha is guessing'), findsOneWidget);
+        expect(find.bySemanticsLabel('Stop: Try of Asha'), findsOneWidget, reason: 'it plays by itself');
+      },
+    );
+    // Someone else sings, this phone listens, sings it back and guesses.
+    final cpu = game([ids[1], ids[0]], bots: {ids[1]: 1});
     cpu.wake(cpu.wakeAt!);
     expect((cpu.game as Ulta).step, 'guess');
-    cpu.act(ids[2], {'guess': 'Kesariya'}, 1);
     h.put(m: cpu);
     await shoot(
       t,
       '18-ulta-guess',
       () => const RoomScreen(),
       then: (t) async {
-        // The tape comes first, then your own try.
-        expect(find.text('Type the song'), findsNothing);
+        // The tape comes first, then your own try, then the guess.
+        expect(find.text('Listen to Asha'), findsOneWidget);
+        expect(find.bySemanticsLabel('Record'), findsNothing);
         await t.pump(const Duration(seconds: 9));
         await beat();
-        expect(find.text('Type the song'), findsOneWidget);
+        expect(find.text('Type the song'), findsNothing);
         await t.ensureVisible(find.bySemanticsLabel('Record'));
         await t.tap(find.bySemanticsLabel('Record'));
         await beat();
         await t.tap(find.bySemanticsLabel('Stop'));
         await beat();
         expect(find.bySemanticsLabel('Stop playing'), findsOneWidget);
-        expect(find.text('Which song is it?'), findsOneWidget);
+        expect(find.text('Type the song'), findsOneWidget);
+        expect(find.text('2 chances'), findsOneWidget);
       },
     );
-    cpu.act(ids[2], {'guess': Ulta.clips[(cpu.game as Ulta).clip!].$2}, 1);
+    cpu
+      ..act(ids[0], copy, 1)
+      ..act(ids[0], {'guess': 'Kesariya'}, 1);
+    h.put(m: cpu);
+    await shoot(
+      t,
+      '18-ulta-last-chance',
+      () => const RoomScreen(),
+      on: ['phone'],
+      then: (t) async => expect(find.text('Last chance'), findsNothing, reason: 'the tape comes first after coming back'),
+    );
+    cpu.act(ids[0], {'out': true}, 1);
     h.put(m: cpu);
     await shoot(t, '18-ulta-end', () => const RoomScreen(), on: ['phone', 'small']);
-    // The singer judges.
+    // The singer follows the others.
     final judge = game(ids)
-      ..act(ids[0], {'song': 'Tum hi ho', 'tape': 'tape-${'c' * 32}'}, 1)
-      ..act(ids[1], {'guess': 'Channa mereya'}, 1)
+      ..act(ids[0], song, 1)
+      ..act(ids[2], copy, 1)
       ..act(ids[2], {'guess': 'THH'}, 1);
     h.put(m: judge);
     await shoot(t, '18-ulta-judge', () => const RoomScreen(), on: ['phone', 'small'], then: (t) async => expect(find.text('Right!'), findsOneWidget));
