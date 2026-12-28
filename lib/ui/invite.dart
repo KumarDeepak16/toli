@@ -15,7 +15,7 @@ import 'theme.dart';
 String inviteText(Room r) => '${r.me.name} wants to play on Toli.\nTap to join the room:\n${inviteLink(r.code)}\n\nCode: ${prettyCode(r.code)}';
 
 /// For friends who do not have the app yet.
-const shareText = 'Come play Toli with me. Five party games for the gang, free, no account.\nGet the app: $site';
+const shareText = 'Come play Toli with me. Ludo, Rewind, Bingo, Doodle and more for the gang. Free, no account.\nGet the app: $site';
 
 Future<void> shareApp() => SharePlus.instance.share(ShareParams(text: shareText));
 

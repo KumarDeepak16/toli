@@ -23,7 +23,7 @@ void main() {
     for (final g in games) {
       for (final n in [
         2,
-        if (g.max > 2) ...[3, 8],
+        if (g.max > 2) ...[3, g.max],
       ]) {
         for (final best in [1, 3, 5, 7]) {
           for (var bots = 0; bots <= n; bots++) {

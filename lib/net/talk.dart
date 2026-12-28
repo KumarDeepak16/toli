@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -18,6 +19,7 @@ class Talk extends ChangeNotifier {
   late final StreamSubscription<(String, Map<String, dynamic>)> _sub;
   late Set<String> _known;
   final Map<String, RTCPeerConnection> _out = {}, _in = {};
+  final Map<String, List<RTCRtpReceiver>> _heard = {};
   MediaStream? _mic;
 
   /// Who has a microphone on right now.
@@ -27,9 +29,28 @@ class Talk extends ChangeNotifier {
   final Set<String> hearing = {};
   final Set<String> _said = {};
 
+  /// Silenced on this phone only. They stay connected, so sound is back at once.
+  final Set<String> muted = {};
+
+  /// Microphone on, but silenced by its owner.
+  final Set<String> silent = {};
+
+  /// How loud each voice is right now, 0 to 1. Changes about five times a second.
+  final ValueNotifier<Map<String, double>> levels = ValueNotifier(const {});
+  Timer? _meter;
+
+  /// The floating panel with everyone in the call.
+  final ValueNotifier<bool> open = ValueNotifier(false);
+
+  /// Part of the call: talking, or listening to someone.
+  bool get joined => micOn || hearing.any(live.contains);
+
+  /// Who plays the voice of this phone.
+  Iterable<String> get listeners => _out.keys;
+
   /// Waiting for a yes or no.
   String? asking;
-  bool micOn = false, busy = false;
+  bool micOn = false, busy = false, hush = false;
 
   /// Turns the microphone on or off. Returns a reason when it cannot.
   Future<String?> toggle() async {
@@ -46,6 +67,8 @@ class Talk extends ChangeNotifier {
         'video': false,
       });
       micOn = true;
+      hush = false;
+      open.value = true;
       room.signal('*', {'k': 'live', 'on': true});
       return null;
     } catch (_) {
@@ -72,6 +95,39 @@ class Talk extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Silences the own microphone without leaving.
+  void setHush(bool on) {
+    hush = on;
+    for (final t in _mic?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
+      t.enabled = !on;
+    }
+    room.signal('*', {'k': 'silent', 'on': on});
+    notifyListeners();
+  }
+
+  /// Silences one voice on this phone.
+  void setMuted(String who, bool on) {
+    on ? muted.add(who) : muted.remove(who);
+    _apply(who);
+    notifyListeners();
+  }
+
+  void _apply(String who) {
+    for (final r in _heard[who] ?? const <RTCRtpReceiver>[]) {
+      r.track?.enabled = !muted.contains(who);
+    }
+  }
+
+  /// Out of the call: microphone off, and nobody is heard any more.
+  Future<void> leave() async {
+    for (final p in [...hearing]) {
+      _said.add(p);
+      mute(p);
+    }
+    open.value = false;
+    await quiet();
+  }
+
   void answer(bool yes) {
     final who = asking;
     asking = null;
@@ -82,6 +138,8 @@ class Talk extends ChangeNotifier {
 
   void hear(String who) {
     hearing.add(who);
+    muted.remove(who);
+    open.value = true;
     room.signal(who, {'k': 'hear'});
     notifyListeners();
   }
@@ -104,31 +162,87 @@ class Talk extends ChangeNotifier {
         case 'live':
           if (d['on'] == true) {
             live.add(from);
+            d['m'] == true ? silent.add(from) : silent.remove(from);
             // Someone already allowed does not have to ask again.
             hearing.contains(from) ? room.signal(from, {'k': 'hear'}) : _next();
           } else {
             live.remove(from);
+            silent.remove(from);
             _said.remove(from);
             if (asking == from) asking = null;
             _close(_in, from);
             _next();
           }
+        case 'silent' when live.contains(from):
+          d['on'] == true ? silent.add(from) : silent.remove(from);
+          notifyListeners();
         case 'hear':
           await _offer(from);
         case 'offer' when hearing.contains(from) && d['sdp'] is String:
           _close(_in, from);
           final pc = _in[from] = await createPeerConnection(_ice);
+          pc.onConnectionState = (s) => _again(from, pc, s);
           await pc.setRemoteDescription(RTCSessionDescription(d['sdp'] as String, 'offer'));
+          _heard[from] = await pc.getReceivers();
+          _apply(from);
           final a = await _ready(pc, await pc.createAnswer({}));
           room.signal(from, {'k': 'answer', 'sdp': a});
-          await Helper.setSpeakerphoneOn(true);
+          await Helper.setSpeakerphoneOnButPreferBluetooth();
+          _measure();
         case 'answer' when d['sdp'] is String:
           await _out[from]?.setRemoteDescription(RTCSessionDescription(d['sdp'] as String, 'answer'));
+          _measure();
+          notifyListeners();
         case 'bye':
           _close(_out, from);
+          notifyListeners();
       }
     } catch (e) {
       debugPrint('talk: $e');
+    }
+  }
+
+  /// A line that broke is asked for again, as long as both still want it.
+  void _again(String from, RTCPeerConnection pc, RTCPeerConnectionState s) {
+    if (s != RTCPeerConnectionState.RTCPeerConnectionStateFailed || _in[from] != pc) return;
+    _close(_in, from);
+    if (hearing.contains(from) && live.contains(from)) room.signal(from, {'k': 'hear'});
+  }
+
+  /// Reads how loud everyone is, only while a line is up.
+  void _measure() => _meter ??= Timer.periodic(const Duration(milliseconds: 200), (_) => _read());
+
+  bool _reading = false;
+  Future<void> _read() async {
+    if (_in.isEmpty && _out.isEmpty) {
+      _meter?.cancel();
+      _meter = null;
+      levels.value = const {};
+      return;
+    }
+    if (_reading) return;
+    _reading = true;
+    try {
+      Future<double> loud(RTCPeerConnection? pc, String type) async {
+        for (final r in await pc?.getStats() ?? const <StatsReport>[]) {
+          if (r.type == type && r.values['audioLevel'] is num) return (r.values['audioLevel'] as num).toDouble();
+        }
+        return 0;
+      }
+
+      final next = <String, double>{};
+      for (final MapEntry(key: who, value: pc) in {..._in}.entries) {
+        next[who] = muted.contains(who) ? 0 : await loud(pc, 'inbound-rtp');
+      }
+      if (micOn && !hush) next[room.me.id] = await loud(_out.values.firstOrNull, 'media-source');
+      // Up at once, down softly. Speech is quiet on this scale, so it is spread out.
+      if (_meter != null) {
+        levels.value = {for (final e in next.entries) e.key: max(min(1, sqrt(e.value) * 1.6), (levels.value[e.key] ?? 0) * .55)};
+      }
+    } catch (_) {
+      // A line that is just closing has no numbers.
+    } finally {
+      _reading = false;
     }
   }
 
@@ -172,13 +286,14 @@ class Talk extends ChangeNotifier {
     };
     for (final gone in _known.difference(now)) {
       live.remove(gone);
+      silent.remove(gone);
       if (asking == gone) asking = null;
       _close(_in, gone);
       _close(_out, gone);
     }
     if (micOn) {
       for (final fresh in now.difference(_known)) {
-        room.signal(fresh, {'k': 'live', 'on': true});
+        room.signal(fresh, {'k': 'live', 'on': true, 'm': hush});
       }
     }
     _known = now;
@@ -191,6 +306,8 @@ class Talk extends ChangeNotifier {
   void dispose() {
     room.players.removeListener(_onPlayers);
     _sub.cancel();
+    _meter?.cancel();
+    _meter = null;
     for (final t in _mic?.getTracks() ?? const <MediaStreamTrack>[]) {
       t.stop();
     }

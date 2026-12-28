@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:toli/net/code.dart';
@@ -37,3 +38,26 @@ Future<HostRoom> hostOn(int port, {Duration hold = seatHold}) async {
 }
 
 Uint8List noise(int n) => Uint8List.fromList(List.generate(n, (i) => (i * 7 + i ~/ 251) & 255));
+
+/// A mono 16 bit WAV of [n] samples, as the phone records it.
+Uint8List tone(int n) {
+  final d = ByteData(44 + n * 2);
+  void tag(int at, String t) => [for (final (i, c) in t.codeUnits.indexed) d.setUint8(at + i, c)];
+  tag(0, 'RIFF');
+  d.setUint32(4, 36 + n * 2, Endian.little);
+  tag(8, 'WAVEfmt ');
+  d
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 1, Endian.little)
+    ..setUint16(22, 1, Endian.little)
+    ..setUint32(24, 16000, Endian.little)
+    ..setUint32(28, 32000, Endian.little)
+    ..setUint16(32, 2, Endian.little)
+    ..setUint16(34, 16, Endian.little);
+  tag(36, 'data');
+  d.setUint32(40, n * 2, Endian.little);
+  for (var i = 0; i < n; i++) {
+    d.setInt16(44 + i * 2, (6000 * sin(i / 9) * (.3 + .7 * sin(i / 9000).abs())).round(), Endian.little);
+  }
+  return d.buffer.asUint8List();
+}

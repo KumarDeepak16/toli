@@ -16,7 +16,7 @@ part 'guest.dart';
 part 'host.dart';
 
 const maxPlayers = 8;
-const protocol = 2;
+const protocol = 3;
 
 /// How long a seat is kept for someone who dropped.
 const seatHold = Duration(seconds: 90);
@@ -185,6 +185,7 @@ class MatchView {
   List<String> get all => (j['all'] as List).cast();
   Map<String, int> get wins => (j['wins'] as Map).cast();
   List<String>? get winners => (j['winners'] as List?)?.cast();
+  List<String> get last => (j['last'] as List? ?? const []).cast();
   List<String> get champs => (j['champs'] as List).cast();
   Duration get span => Duration(milliseconds: j['span'] as int);
   Json? get g => (j['g'] as Map?)?.cast();

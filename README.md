@@ -11,7 +11,7 @@
 [![Licence](https://img.shields.io/badge/licence-MIT-ffb92e?style=for-the-badge)](LICENSE)
 [![Flutter](https://img.shields.io/badge/made_with-Flutter-4a86ff?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
 
-<img src="docs/media/demo.webp" alt="The splash and home screen, a Bingo round, and Stone Paper Scissors being played" width="92%">
+<img src="docs/media/demo.webp" alt="The splash and home screen, a Ludo match, and Stone Paper Scissors being played" width="92%">
 
 </div>
 
@@ -21,30 +21,33 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 
 | | Players | What happens |
 |---|---|---|
+| **Ludo** | 2 to 4 | Roll, race, send rivals back, bring everyone home. Classic with 4 pieces or quick with 2 |
+| **Rewind** | 2 to 8 | Sing a song, the others hear it in reverse. They sing that sound, play theirs in reverse, and name the song |
 | **Doodle** | 2 to 8 | One player picks a word, everybody draws it, the room votes |
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
 | **Tic Tac Toe** | 2 | Three in a row |
 | **Stone Paper Scissors** | 2 to 8 | All hands at once, losers drop out |
 | **Guess the Number** | 2 to 8 | Everyone hides a number. Crack the next player's before yours is cracked |
 
-Every game has a CPU at three strengths, a turn timer, spoken rules, and best of 1, 3, 5 or 7.
+Every game has a CPU at three strengths, a turn timer, short rules, and best of 1, 3, 5 or 7.
 
 <div align="center">
-<img src="docs/media/profile.webp" width="19%" alt="Picking a player"> <img src="docs/media/doodle-pick.webp" width="19%" alt="Picking a word to draw"> <img src="docs/media/doodle-vote-2.webp" width="19%" alt="Voting on drawings"> <img src="docs/media/ttt.webp" width="19%" alt="Tic Tac Toe"> <img src="docs/media/guess.webp" width="19%" alt="Guess the Number">
+<img src="docs/media/ludo.webp" width="16%" alt="A Ludo match"> <img src="docs/media/profile.webp" width="16%" alt="Picking a player"> <img src="docs/media/doodle-pick.webp" width="16%" alt="Picking a word to draw"> <img src="docs/media/doodle-vote-2.webp" width="16%" alt="Voting on drawings"> <img src="docs/media/ttt.webp" width="16%" alt="Tic Tac Toe"> <img src="docs/media/guess.webp" width="16%" alt="Guess the Number">
 <br>
-<img src="docs/media/lobby.webp" width="19%" alt="A room with its code"> <img src="docs/media/chat.webp" width="19%" alt="Chat with stickers, a drawing and a file"> <img src="docs/media/setup.webp" width="19%" alt="Match settings"> <img src="docs/media/stats.webp" width="19%" alt="Stats and level"> <img src="docs/media/home.webp" width="19%" alt="Home">
+<img src="docs/media/rewind.webp" width="16%" alt="Rewind: a tape in reverse and three buttons"> <img src="docs/media/lobby.webp" width="16%" alt="A room with its code"> <img src="docs/media/chat.webp" width="16%" alt="Chat with stickers, a drawing and a file"> <img src="docs/media/setup.webp" width="16%" alt="Match settings"> <img src="docs/media/stats.webp" width="16%" alt="Stats and level"> <img src="docs/media/home.webp" width="16%" alt="Home">
 </div>
 
 ## More than games
 
-- **Chat** with stickers, drawings, photos and files, saved on your phone. The **Chat** button on the home screen opens a room just for talking
+- **Chat** with 24 stickers your own character acts out, drawings, photos and files, saved on your phone. The **Chat** button on the home screen opens a room just for talking
 - **Live voice** that starts only after the other side says yes
 - **Invites** by link, QR code or an 8 letter code
 - **19 characters** with their own eyes, mouths, colours and headwear
 - **Levels and stats** that grow with every match
 - **Reconnect** after a lost signal. A room closes about two minutes after its host leaves the app
 - **Your rooms** stay in a list. Open one again and its code, friends and chat are still there
-- **Funny sounds** after every round, and a board to send them to friends mid-game
+- **Meme clips** for winners and losers after every round, none twice until all have played, and a board to send them mid-game
+- **Your own sounds**: record up to 3 seconds, name it, send it. It stays on your phone; a friend's phone fetches it once
 - **Updates** from GitHub inside the app. Android asks before it installs, and only accepts files signed with the same key
 - **Lighter motion** in battery saver and on phones with little memory
 
@@ -64,13 +67,14 @@ flowchart LR
 
 Only one phone is the server: the one that opened the room. Everyone else just connects to it.
 
-The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card or the secret number.
+The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card, the secret number or the name of the song. The host also rolls the Ludo die.
 
 On the same Wi-Fi or hotspot, phones find each other directly. Over the internet, they first swap a sealed note through a public [ntfy](https://ntfy.sh) relay, then talk phone to phone. There is no relay for the game itself, so some mobile networks will not connect. A hotspot always helps.
 
 ## Privacy
 
 - Names, chats, drawings and history stay on the phones in the room
+- The microphone is used only while you record or talk. Songs for Rewind live in temporary files, and friends' sounds are cleared when the next room opens
 - Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
 - No analytics, no account, no tracking
 - On start, the app asks GitHub whether there is a newer version. GitHub sees your IP address, nothing about you

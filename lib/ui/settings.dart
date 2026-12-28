@@ -8,6 +8,7 @@ import 'about.dart';
 import 'buddy.dart';
 import 'invite.dart';
 import 'kit.dart';
+import 'my_sounds.dart';
 import 'profile.dart';
 import 'theme.dart';
 import 'update.dart';
@@ -76,11 +77,25 @@ class _SettingsTabState extends State<SettingsTab> {
             child: Column(
               children: [
                 _switch(SolarIconsBold.volumeLoud, C.blue, 'sound', 'Sounds', 'Taps, wins and warnings'),
-                _switch(SolarIconsBold.soundwave, C.pink, 'voice', 'Voices', 'Oh no, shabash and the rest', after: () => Sound.say('shabash')),
-                _switch(SolarIconsBold.hashtagSquare, C.violet, 'numbers', 'Bingo numbers', 'Read out loud as they are called'),
+                _switch(SolarIconsBold.musicNote, C.pink, 'voice', 'Meme clips', 'After rounds and big moments', after: () => Sound.own('any')),
                 _switch(SolarIconsBold.smartphoneVibration, C.coral, 'haptics', 'Vibration', 'A small buzz on moves'),
                 _switch(SolarIconsBold.batteryHalf, C.green, 'calm', 'Less motion', 'Turns on by itself in battery saver', or: false, after: Calm.refresh),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Tap(
+            onTap: () => showMySounds(context),
+            child: const Glass(
+              radius: 30,
+              pad: EdgeInsets.fromLTRB(14, 6, 18, 6),
+              child: SettingRow(
+                icon: SolarIconsBold.microphone,
+                color: C.coral,
+                title: 'Create your own sounds',
+                text: 'Record, name it, send it to friends',
+                end: Icon(SolarIconsOutline.altArrowRight, size: 20),
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -144,9 +159,9 @@ class _SettingsTabState extends State<SettingsTab> {
 
 /// Title bar shared by pushed screens.
 class Bar extends StatelessWidget {
-  const Bar(this.title, {super.key, this.action, this.under});
+  const Bar(this.title, {super.key, this.action});
   final String title;
-  final Widget? action, under;
+  final Widget? action;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
@@ -154,15 +169,7 @@ class Bar extends StatelessWidget {
       children: [
         Dot(SolarIconsOutline.altArrowLeft, 'Back', onTap: () => Navigator.pop(context)),
         const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: T.display(23)),
-              ?under,
-            ],
-          ),
-        ),
+        Expanded(child: Text(title, style: T.display(23))),
         ?action,
       ],
     ),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -11,7 +10,7 @@ import 'level.dart';
 import 'store.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.0.2';
+const appVersion = '1.1.0';
 
 late Store store;
 
@@ -80,19 +79,21 @@ abstract final class Sound {
     'lose',
     'draw',
     'roll',
-  ];
-  static const _voices = [
-    'oh_no', 'arre_yaar', 'shabash', 'wah', 'your_turn', 'ready', 'draw_now', 'times_up', 'vote', 'you_win', 'tie', //
-    'bingo', 'stone', 'paper', 'scissors', 'higher', 'lower', 'last_round', 'welcome', 'level_up', //
-    'bhains', 'khatam', 'baap_re', 'kya_tha', 'aag', 'maza', 'king', 'barabar', 'hosh', 'phir_se', 'kismat',
+    'dice',
+    'hop1',
+    'hop2',
+    'hop3',
+    'hop4',
+    'hop5',
+    'hop6',
+    'out',
+    'cut',
+    'star',
+    'home',
   ];
 
   /// Every clip kept ready. A test checks that each one is in the app.
-  static final files = [
-    for (final s in _sfx) 'assets/sfx/$s.mp3',
-    for (final v in _voices) 'assets/voice/$v.mp3',
-    for (var i = 1; i <= 25; i++) 'assets/voice/n$i.mp3',
-  ];
+  static final files = [for (final s in _sfx) 'assets/sfx/$s.mp3'];
 
   static void init() {
     Device.call<void>('load', files);
@@ -104,87 +105,85 @@ abstract final class Sound {
     }, onError: (_) {});
   }
 
-  /// Meme clips, named my-win-Some_name.mp3 (or lose, any). Any file added is picked up.
+  /// Meme clips, named my-win-Some_name.mp3 (or lose, any, and for Ludo cut, out, six, home, safe).
+  /// Any file added is picked up.
   static List<String> extra = const [];
-  static final _extra = RegExp(r'^assets/voice/(my-(?:win|lose|any)-\w+)\.mp3$');
+  static final _extra = RegExp(r'^assets/voice/(my-(?:win|lose|any|cut|out|six|home|safe)-\w+)\.mp3$');
 
-  /// Sounds players can send each other.
-  static Map<String, String> get board => {
-    for (final e in extra) e: e.split('-').last.replaceAll('_', ' '),
-    'bhains': 'Gayi bhains',
-    'khatam': 'Khel khatam',
-    'baap_re': 'Baap re',
-    'kya_tha': 'Ye kya tha?',
-    'aag': 'Aag laga di',
-    'maza': 'Maza aa gaya',
-    'king': 'King',
-    'hosh': 'Hosh uda diye',
-    'kismat': 'Kismat kharab',
-    'shabash': 'Shabash',
-    'arre_yaar': 'Arre yaar',
-    'boing': 'Boing',
-    'trombone': 'Sad trombone',
-  };
+  /// Sounds players can send each other, by the second word of the file name.
+  static Map<String, Map<String, String>> get groups {
+    Map<String, String> of(bool Function(String mood) take) => {
+      for (final e in extra)
+        if (take(e.split('-')[1])) e: e.split('-').last.replaceAll('_', ' '),
+    };
+    return {
+      'Winning side': of((m) => m != 'lose' && m != 'any' && m != 'safe'),
+      'Losing side': {...of((m) => m == 'lose'), 'trombone': 'Sad trombone'},
+      'Just for fun': {...of((m) => m == 'any' || m == 'safe'), 'boing': 'Boing'},
+    };
+  }
 
-  /// Plays one of [board]. A name this build does not know gives a plain boing.
+  /// Plays one of [groups]. A name this build does not know gives a plain boing.
   static void send(String key) {
-    if (extra.contains(key)) return play1('assets/voice/$key.mp3');
-    if (_voices.contains(key)) return say(key);
+    if (extra.contains(key)) return unawaited(play1('assets/voice/$key.mp3'));
     play(_sfx.contains(key) ? key : 'boing');
   }
 
-  static void play(String name, [double volume = .8]) {
-    if (store.flag('sound')) Device.call<void>('play', {'path': 'assets/sfx/$name.mp3', 'volume': volume});
+  static void play(String name, [double volume = .8, int after = 0]) {
+    void go() => Device.call<void>('play', {'path': 'assets/sfx/$name.mp3', 'volume': volume});
+    if (store.flag('sound')) after == 0 ? go() : Timer(Duration(milliseconds: after), go);
   }
 
-  static void say(String name, {int after = 0}) {
-    if (!store.flag('voice')) return;
-    void go() => Device.call<void>('play', {'path': 'assets/voice/$name.mp3', 'volume': 1.0});
-    after == 0 ? go() : Timer(Duration(milliseconds: after), go);
-  }
+  /// What is left to play, per mood. A clip comes back only after all others had their turn.
+  static final Map<String, List<String>> _bags = {};
+  static final _last = <String, String>{};
 
-  static Timer? _number;
-  static DateTime _numberAt = DateTime(0);
-
-  /// A Bingo number. Can be switched off alone. When calls come quickly, each
-  /// waits for the one before, and only the newest is still said.
-  static void number(int n) {
-    if (!store.flag('numbers')) return;
-    _number?.cancel();
-    final wait = 1250 - DateTime.now().difference(_numberAt).inMilliseconds;
-    _number = Timer(Duration(milliseconds: max(0, wait)), () {
-      _numberAt = DateTime.now();
-      say('n$n');
-    });
-  }
-
-  /// After a round, a meme clip takes the place of a voice line.
-  /// [mood] is win, lose or any.
-  static bool own(String mood, {int after = 0}) {
+  /// The next clip for [mood], the second word of the file name, or null when there is none.
+  static String? deal(String mood) {
     final all = [
       for (final e in extra)
-        if (e.startsWith('my-any') || e.startsWith('my-$mood')) e,
+        if (e.startsWith('my-$mood-')) e,
     ];
-    if (all.isEmpty || !store.flag('voice')) return false;
-    final pick = all[Random().nextInt(all.length)];
-    Timer(Duration(milliseconds: after), () => send(pick));
+    if (all.isEmpty) return null;
+    final bag = _bags[mood] ??= [];
+    if (bag.isEmpty) {
+      bag.addAll(all..shuffle());
+      // A new round of the bag never starts with the clip just heard.
+      if (bag.length > 1 && bag.last == _last[mood]) bag.insert(0, bag.removeLast());
+    }
+    return _last[mood] = bag.removeLast();
+  }
+
+  /// Plays a meme clip that fits the moment, if there is one.
+  static bool own(String mood, {int after = 0, int secs = 8}) {
+    final pick = store.flag('voice') ? deal(mood) : null;
+    if (pick == null) return false;
+    Timer(Duration(milliseconds: after), () => _busy ? _waiting = (pick, secs, DateTime.now()) : play1('assets/voice/$pick.mp3', secs));
     return true;
   }
 
   static Timer? _cut;
+  static bool _busy = false;
+  static int _run = 0;
+  static (String, int, DateTime)? _waiting;
 
-  /// One longer clip, cut after eight seconds so it never runs into the next round.
-  static void play1(String path) {
+  /// One longer clip, cut after [secs]. The game's own clips wait for the one before to
+  /// finish; only the newest waits, and not longer than a few seconds.
+  static Future<void> play1(String path, [int secs = 8]) async {
+    final run = ++_run;
+    _busy = true;
     _cut?.cancel();
-    Device.call<void>('speak', path);
-    _cut = Timer(const Duration(seconds: 8), hush);
+    _cut = Timer(Duration(seconds: secs), hush);
+    await Device.call<void>('speak', path);
+    if (run != _run) return;
+    _busy = false;
+    _cut?.cancel();
+    final next = _waiting;
+    _waiting = null;
+    if (next != null && DateTime.now().difference(next.$3) < const Duration(seconds: 4)) unawaited(play1('assets/voice/${next.$1}.mp3', next.$2));
   }
 
-  /// Longer speech, one at a time. Completes when it ends or is hushed.
-  static Future<void> tell(String name) async => Device.call<void>('speak', 'assets/voice/$name.mp3');
   static void hush() => Device.call<void>('hush');
-
-  static void sayOne(List<String> of, {int after = 0}) => say(of[Random().nextInt(of.length)], after: after);
 }
 
 abstract final class Buzz {

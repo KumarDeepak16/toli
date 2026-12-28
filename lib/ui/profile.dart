@@ -117,7 +117,6 @@ class _ProfileEditState extends State<ProfileEdit> {
     store.saveProfile(name, _look);
     if (!widget.first) return Navigator.pop(context);
     Sound.play('join');
-    Sound.say('welcome', after: 250);
     Navigator.of(context).pushReplacement(screen<void>(const Home()));
     WidgetsBinding.instance.addPostFrameCallback((_) => openInvite());
   }
@@ -253,7 +252,7 @@ class _ProfileEditState extends State<ProfileEdit> {
                   ),
                 ],
               ),
-              if (_burst > 0) Positioned.fill(child: Confetti(key: ValueKey(_burst))),
+              if (_burst > 0) Positioned.fill(child: Confetti(Party.confetti, key: ValueKey(_burst))),
             ],
           ),
         ),

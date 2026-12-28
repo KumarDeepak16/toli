@@ -8,8 +8,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:toli/core/app.dart';
-import 'package:toli/games/bingo.dart';
 import 'package:toli/games/game.dart';
+import 'package:toli/games/ludo.dart';
 import 'package:toli/games/rps.dart';
 import 'package:toli/ui/room_screen.dart';
 import 'package:toli/ui/splash.dart';
@@ -68,8 +68,8 @@ void main() {
     final scenes = <List<ui.Image>>[await film(t, () => const Splash(), (_) {})];
     late Match Function() next;
 
-    table('bingo', 3, (m) => m.phase == Phase.play && (m.game as Bingo).called.length == 3, (n) => next = n);
-    scenes.add(await film(t, () => const RoomScreen(), (i) => i > 8 && i % 11 == 0 ? next() : null));
+    table('ludo', 3, (m) => m.phase == Phase.play && (m.game as Ludo).at.values.expand((p) => p).where((p) => p > 0).length > 4, (n) => next = n);
+    scenes.add(await film(t, () => const RoomScreen(), (i) => i > 4 && i % 14 == 0 ? next() : null));
 
     table('rps', 1, (m) => m.phase == Phase.play && !(m.game as Rps).show, (n) => next = n);
     scenes.add(

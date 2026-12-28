@@ -2,6 +2,22 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.1.0
+
+- Ludo for 2 to 4: a die that tumbles, squares that stay lit behind a walking piece, a number when pieces share a square, fireworks at home, and your own corner always at the bottom left
+- Rewind for 2 to 8: sing a line, it reaches the others in reverse. They sing that sound, play theirs in reverse, and name the song
+- Your own sounds: record up to 3 seconds in Settings and send them to the room
+- 40 new meme clips, and your favourites stay on top of the sound board: hold one. Winners get winning clips, losers get losing ones, and none comes back until all have played
+- A home screen with the games as big and small tiles
+- 16 new stickers
+- No computer voices any more
+- Between rounds the winner jumps up for a moment with the points and the next round. No card to tap away
+- Live voice, sounds and chat float at the bottom, where the thumb is. Stickers are in the chat. A sticker pops up big for everyone, with small ones flying around it
+- Live voice: see who talks, mute one or all, or just yourself, without dropping the line
+- The connection is one small icon. Tap it to see who is here
+- A lighter, thinner timer
+- Everyone in a room needs this version, because older ones do not know the new games
+
 ## 1.0.2
 
 - Share this app: one tap in Settings sends friends the download link

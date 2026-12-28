@@ -47,7 +47,13 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    invited.addListener(_skip);
     _play();
+  }
+
+  /// Opened by an invite: straight to it, no show. Ends the wait on [_c] in [_play].
+  void _skip() {
+    if (invited.value != null) _c.value = 1;
   }
 
   Future<void> _play() async {
@@ -58,8 +64,10 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
       await WidgetsBinding.instance.endOfFrame;
     }
     if (!mounted) return;
-    Sound.play('intro', .9);
-    await _c.forward().orCancel.catchError((_) {});
+    if (invited.value == null) {
+      Sound.play('intro', .9);
+      await _c.forward().orCancel.catchError((_) {});
+    }
     if (!mounted) return;
     splashDone = true;
     Navigator.of(context).pushReplacement(screen<void>(store.profile == null ? const ProfileEdit(first: true) : const Home()));
@@ -68,6 +76,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    invited.removeListener(_skip);
     _name.dispose();
     _line.dispose();
     _hills.dispose();

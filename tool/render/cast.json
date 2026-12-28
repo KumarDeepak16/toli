@@ -102,5 +102,16 @@
   "h-scissors": {"def": {"THING": 7}, "col": {"1": "#cf8960", "3": "#f7508f", "8": "#e03a79", "10": "#e6a586"}, "view": [0, -0.02, 2.0, 7.5]},
   "logo": {"def": {"THING": 8, "GLOSS": 0.045, "ROUGH": 0.35}, "col": {"3": "#ffb320", "4": "#f7508f", "8": "#3b78ff"}, "view": [0, -0.09, 2.5, 7.5]},
   "g-x": {"def": {"THING": 9, "GLOSS": 0.05, "ROUGH": 0.22}, "col": {"3": "#3b78ff"}, "view": [0, 0, 2.0, 7.5]},
-  "g-o": {"def": {"THING": 10, "GLOSS": 0.05, "ROUGH": 0.22}, "col": {"3": "#ff6a3d"}, "view": [0, 0, 2.0, 7.5]}
+  "g-o": {"def": {"THING": 10, "GLOSS": 0.05, "ROUGH": 0.22}, "col": {"3": "#ff6a3d"}, "view": [0, 0, 2.0, 7.5]},
+  "g-ludo": {"def": {"THING": 13, "GLOSS": 0.07, "ROUGH": 0.10}, "col": {"3": "#ff6040", "8": "#3b78ff", "10": "#8b63f5"}, "view": [0.02, 0.06, 2.25, 7.5]},
+  "l-star": {"def": {"THING": 12}, "col": {"7": "#ffc02e"}, "view": [0, -0.02, 2.0, 7.5]},
+  "l-0": {"def": {"THING": 11, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#ff5236", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "k-0": {"def": {"THING": 14, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#ff5236", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "l-1": {"def": {"THING": 11, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#16a968", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "k-1": {"def": {"THING": 14, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#16a968", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "l-2": {"def": {"THING": 11, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#ffab14", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "k-2": {"def": {"THING": 14, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#ffab14", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "l-3": {"def": {"THING": 11, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#2f6dff", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "k-3": {"def": {"THING": 14, "GLOSS": 0.09, "ROUGH": 0.05}, "col": {"3": "#2f6dff", "5": "#ffffff", "7": "#f2b33a"}, "rim": "#ffffff", "view": [0, -0.03, 1.98, 7.5]},
+  "g-ulta": {"def": {"THING": 15, "GLOSS": 0.06, "ROUGH": 0.12}, "col": {"3": "#f7508f", "8": "#ffb320"}, "view": [0.02, 0.0, 2.15, 7.5]}
 }

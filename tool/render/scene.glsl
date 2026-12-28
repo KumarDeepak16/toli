@@ -264,6 +264,12 @@ void face(inout vec2 r,vec3 p,float s){ // small oval eyes and a smile on props
   vec3 m=p/s-vec3(0,-.06,0); float d=length(vec2(length(m.xy)-.105,m.z))-.022; d=max(d,m.y+.035); put(r,d*s,6.);
 }
 float palm(vec3 p){return box(p,vec3(.30,.28,.15),.13);}
+void pawn(inout vec2 r,vec3 p,float m){ // a Ludo piece: gold collar, gold foot, a friendly head
+  float d=box(vec3(length(p.xz)-.0,p.y+.80,0.),vec3(.50,.10,1.),.09); d=smin(d,cone(p,vec3(0,-.62,0),vec3(0,.10,0),.42,.21),.16);
+  put(r,min(d,length(p-vec3(0,.45,0))-.47),m);
+  put(r,tor(p-vec3(0,.035,0),.265,.07),7.); put(r,tor(p-vec3(0,-.665,0),.455,.05),7.);
+  face(r,p-vec3(0,.44,.445),1.10);
+}
 vec2 thing(vec3 p){
   vec2 r=vec2(1e3,0);
 #if THING==1 // pencil with a scribble
@@ -314,6 +320,32 @@ vec2 thing(vec3 p){
   float nail=ell(w-vec3(.095,.012,.418),vec3(.072,.055,.040));
  #endif
   put(r,d,1.); put(r,nail,10.);
+#elif THING==11||THING==14 // Ludo piece seen from above: white foot, gold ring, enamel top. 14 has a flat top for a number
+  vec3 w=p-vec3(0,THING==11?-.16:-.02,0); w.yz*=rot(-.86); float R=length(w.xz);
+  put(r,box(vec3(R,w.y+.10,0.),vec3(.82,.15,1.),.12),5.); put(r,tor(w-vec3(0,.055,0),.655,.050),7.);
+ #if THING==11
+  float d=ell(w-vec3(0,.06,0),vec3(.60,.26,.60)); d=smin(d,cone(w,vec3(0,.10,0),vec3(0,.50,0),.36,.20),.22); d=smin(d,length(w-vec3(0,.66,0))-.36,.05); put(r,d,3.);
+ #else
+  put(r,box(vec3(R,w.y-.10,0.),vec3(.60,.13,1.),.12),3.);
+ #endif
+#elif THING==12 // gold star
+  vec3 w=p; w.xz*=rot(.22); w.yz*=rot(-.16); w.z*=1.7; float d=ell(w,vec3(.44,.44,.44));
+  for(int i=0;i<5;i++){float a=float(i)*2.*PI/5.+PI*.5; d=smin(d,cone(w,vec3(0),vec3(cos(a),sin(a),0)*.70,.42,.19),.10);} put(r,d*.58,7.);
+#elif THING==15 // a cassette whose reels are eyes, and a note behind it
+  vec3 a=p-vec3(-.04,-.10,.10); a.xz*=rot(-.30); a.yz*=rot(-.16); a.xy*=rot(.07);
+  put(r,box(a,vec3(.86,.58,.20),.13),3.); put(r,box(a-vec3(0,.05,.20),vec3(.68,.31,.02),.02),5.);
+  vec3 q=sx(a)-vec3(.33,.06,.235); put(r,max(length(q.xy)-.205,abs(q.z)-.02)-.012,6.); put(r,max(length(q.xy)-.115,abs(q.z)-.035)-.012,5.);
+  for(int i=0;i<3;i++){vec3 t=q; t.xy*=rot(float(i)*2.094+.4); put(r,box(t-vec3(0,.135,.012),vec3(.022,.05,.025),.01),5.);} put(r,length(q-vec3(0,0,.03))-.050,6.);
+  vec3 m=a-vec3(0,-.075,.235); float d=length(vec2(length(m.xy)-.10,m.z))-.022; put(r,max(d,m.y+.03),6.);
+  put(r,box(a-vec3(0,-.44,.20),vec3(.42,.085,.035),.03),8.);
+  vec3 n=p-vec3(.70,.52,-.30); n.xy*=rot(-.16); put(r,ell(n-vec3(-.12,-.26,0),vec3(.17,.13,.12)),8.); put(r,cap(n,vec3(.02,-.24,0),vec3(.02,.32,0),.048),8.); put(r,cone(n,vec3(.02,.32,0),vec3(.24,.12,0),.07,.035),8.);
+#elif THING==13 // a die with a face, and two pieces behind it
+  vec3 a=p-vec3(-.20,-.34,.25); a.xz*=rot(-.50); a.yz*=rot(-.34); a.xy*=rot(-.06); put(r,box(a,vec3(.52),.16),5.);
+  face(r,a-vec3(0,.03,.50),1.15);
+  for(int i=0;i<2;i++)for(int j=0;j<2;j++){vec2 k=vec2(float(i),float(j))*.46-.23; put(r,ell(a-vec3(k.x,.52,k.y),vec3(.085,.022,.085)),10.); put(r,ell(a-vec3(.52,k.x,k.y),vec3(.022,.085,.085)),6.);}
+  put(r,ell(a-vec3(0,.52,0),vec3(.085,.022,.085)),10.);
+  vec3 u=p-vec3(.56,.20,-.35); u.xy*=rot(.16); u.yz*=rot(-.22); vec2 q=vec2(1e3,0); pawn(q,u/.88,3.); q.x*=.88; if(q.x<r.x)r=q;
+  vec3 v=p-vec3(-.52,.46,-.70); v.xy*=rot(-.18); v.yz*=rot(-.22); q=vec2(1e3,0); pawn(q,v/.66,8.); q.x*=.66; if(q.x<r.x)r=q;
 #elif THING==8 // the logo: three friends in a hug
   vec3 a=p-vec3(0,-.46,.30); float d=ell(a,vec3(.66,.62,.52)); d=smin(d,ell(a-vec3(0,-.35,0),vec3(.74,.45,.52)),.2); put(r,d,3.);
   face(r,a-vec3(0,.07,.515),1.22);

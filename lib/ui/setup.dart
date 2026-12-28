@@ -33,7 +33,7 @@ final _last = <String, Setup>{};
 class _SetupSheetState extends State<SetupSheet> {
   static const _best = [1, 3, 5, 7];
   late final _was = _last[widget.game.kind];
-  late int _bestOf = _was?.bestOf ?? 3, _rival = _was?.rival ?? 1;
+  late int _bestOf = _was?.bestOf ?? (widget.game.kind == 'ludo' ? 1 : 3), _rival = _was?.rival ?? 1;
   late final Json _opts = {for (final e in widget.game.options.entries) e.key: _was?.opts[e.key] ?? e.value.$2.first};
   late final List<Player> _here = [
     for (final p in widget.players)

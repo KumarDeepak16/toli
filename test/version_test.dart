@@ -15,8 +15,8 @@ void main() {
     // Names used in code but missing from the list would stay silent.
     final said = {
       for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
-        for (final line in f.readAsLinesSync().where((l) => RegExp(r'Sound\.(say|sayOne|play)\(').hasMatch(l)))
-          for (final m in RegExp(r"'([a-z_]+)'").allMatches(line.substring(line.indexOf(RegExp(r'Sound\.(say|sayOne|play)\('))))) m[1]!,
+        for (final line in f.readAsLinesSync().where((l) => RegExp(r'Sound\.play\(').hasMatch(l)))
+          for (final m in RegExp(r"'([a-z_]+)'").allMatches(line.substring(line.indexOf(RegExp(r'Sound\.play\('))))) m[1]!,
     };
     expect(said.where((n) => !Sound.files.any((f) => f.endsWith('/$n.mp3'))), isEmpty);
   });

@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,24 +14,213 @@ import '../core/app.dart';
 import '../net/code.dart';
 import '../net/files.dart';
 import '../net/room.dart';
+import 'art.dart';
 import 'buddy.dart';
 import 'invite.dart';
 import 'ink.dart';
 import 'kit.dart';
+import 'people.dart';
 import 'settings.dart';
 import 'theme.dart';
 
-/// Your own character says it. The number is what travels.
+/// Your own character says it, some with a thing in hand. The number is what
+/// travels, so new ones go at the end.
 const stickers = [
-  (Mood.cheer, 'Shabash!'),
-  (Mood.sad, 'Arre yaar'),
-  (Mood.shock, 'Oh no!'),
-  (Mood.think, 'Hmm'),
-  (Mood.love, 'Love it'),
-  (Mood.angry, 'Cheating!'),
-  (Mood.sleep, 'So slow'),
-  (Mood.wink, 'Easy game'),
+  (Mood.cheer, 'Shabash!', null),
+  (Mood.sad, 'Arre yaar', null),
+  (Mood.shock, 'Oh no!', null),
+  (Mood.think, 'Hmm', null),
+  (Mood.love, 'Love it', null),
+  (Mood.angry, 'Cheating!', null),
+  (Mood.sleep, 'So slow', null),
+  (Mood.wink, 'Easy game', null),
+  (Mood.happy, 'Namaste', 'h-paper'),
+  (Mood.cheer, 'Six aaya!', 'g-ludo'),
+  (Mood.wink, 'Kaat diya', 'l-0'),
+  (Mood.sad, 'Kat gaya', 'l-3'),
+  (Mood.angry, 'Badla lunga', 'h-stone'),
+  (Mood.cheer, 'Star hoon', 'l-star'),
+  (Mood.happy, 'Good game', 'h-scissors'),
+  (Mood.shock, 'Baap re!', 'g-guess'),
+  (Mood.cheer, 'Bingo!', 'g-bingo'),
+  (Mood.happy, 'Dekho art', 'g-doodle'),
+  (Mood.think, 'Ruko zara', null),
+  (Mood.love, 'Thank you', null),
+  (Mood.sad, 'Sorry na', null),
+  (Mood.cheer, 'Ek aur!', null),
+  (Mood.shock, 'Kya tha ye?', null),
+  (Mood.sleep, 'Good night', null),
 ];
+
+class StickerArt extends StatelessWidget {
+  const StickerArt(this.look, this.n, {super.key, required this.size, this.alive = true});
+  final List<int> look;
+  final int n;
+  final double size;
+  final bool alive;
+  @override
+  Widget build(BuildContext context) {
+    final (mood, _, prop) = stickers[n % stickers.length];
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Buddy(look, size: size, mood: mood, alive: alive),
+        if (prop != null)
+          Positioned(
+            right: -size * .10,
+            bottom: -size * .04,
+            child: Transform.rotate(angle: .16, child: Prop(prop, size: size * .46)),
+          ),
+      ],
+    );
+  }
+}
+
+/// All stickers, said by your own character.
+Future<void> showStickers(BuildContext context, Room room, ValueChanged<int> pick) => sheet<void>(
+  context,
+  (c) => GridView.count(
+    crossAxisCount: 4,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    childAspectRatio: .78,
+    children: [
+      for (final (i, (_, text, _)) in stickers.indexed)
+        Tap(
+          label: text,
+          onTap: () {
+            Navigator.pop(c);
+            pick(i);
+          },
+          child: Column(
+            children: [
+              Expanded(child: FittedBox(child: StickerArt(room.me.look, i, size: 80, alive: false))),
+              Text(text, maxLines: 1, style: T.body(14, weight: 650)),
+            ],
+          ),
+        ),
+    ],
+  ),
+);
+
+/// The newest sticker, big for a moment above the game, whoever sent it, with small copies of it
+/// flying up around it like confetti.
+class StickerPop extends StatefulWidget {
+  const StickerPop(this.room, {super.key});
+  final Room room;
+  @override
+  State<StickerPop> createState() => _StickerPopState();
+}
+
+class _StickerPopState extends State<StickerPop> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+  String? _seen;
+  ChatMsg? _m;
+
+  @override
+  void initState() {
+    super.initState();
+    _seen = widget.room.chat.items.lastOrNull?.id;
+    widget.room.chat.addListener(_look);
+  }
+
+  void _look() {
+    final m = widget.room.chat.items.lastOrNull;
+    if (m == null || m.id == _seen) return;
+    _seen = m.id;
+    if (m.kind != 'sticker' || chatOpen || !mounted) return;
+    // Seen here, so it is not news in the chat.
+    if (m.from != widget.room.me.id && widget.room.chat.unread > 0) widget.room.chat.unread--;
+    setState(() => _m = m);
+    _c.forward(from: 0).then((_) => mounted && _m == m ? setState(() => _m = null) : null);
+  }
+
+  @override
+  void dispose() {
+    widget.room.chat.removeListener(_look);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _m, p = m == null ? null : widget.room.player(m.from);
+    if (m == null || p == null) return const SizedBox();
+    final big = Align(
+      alignment: const Alignment(0, .42),
+      child: AnimatedBuilder(
+        animation: _c,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            StickerArt(p.look, m.body as int, size: 150),
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.fromLTRB(16, 7, 16, 7),
+              decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(20)),
+              child: Text(preview(m), style: T.body(17, weight: 700, color: C.paper)),
+            ),
+          ],
+        ),
+        builder: (_, child) {
+          final t = _c.value, up = Ease.pop.transform((t / .16).clamp(0, 1)), gone = ((t - .84) / .16).clamp(0.0, 1.0);
+          return Opacity(
+            opacity: (t / .06).clamp(0, 1) * (1 - gone),
+            child: Transform.translate(
+              offset: Offset(0, Calm.on.value ? 0 : -24 * gone),
+              child: Transform.scale(scale: Calm.on.value ? 1 : .6 + .4 * up, child: child),
+            ),
+          );
+        },
+      ),
+    );
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          if (!Calm.on.value)
+            Positioned.fill(
+              child: Flow(
+                delegate: _Fly(_c),
+                children: [for (var i = 0; i < 12; i++) StickerArt(p.look, m.body as int, size: 46.0 + i * 7 % 30, alive: false)],
+              ),
+            ),
+          Positioned.fill(child: big),
+        ],
+      ),
+    );
+  }
+}
+
+/// Moves its children from the bottom to the top, swaying, each at its own pace. Nothing is built again.
+class _Fly extends FlowDelegate {
+  _Fly(this.t) : super(repaint: t);
+  final Animation<double> t;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) => constraints.loosen();
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final area = context.size, n = context.childCount;
+    for (var i = 0; i < n; i++) {
+      final s = context.getChildSize(i)!, late = (i * 5 % n) / n * .34;
+      final k = ((t.value - late) / .66).clamp(0.0, 1.0);
+      if (k == 0 || k == 1) continue;
+      // 7 and 12 share no factor, so neighbours in time are apart on the screen.
+      final x = (i * 7 % n + .5) / n * area.width + sin(k * 5 + i) * 16, y = area.height * (1.05 - k * (.75 + i % 4 * .1));
+      context.paintChild(
+        i,
+        opacity: ((1 - k) * 3).clamp(0, 1),
+        transform: Matrix4.translationValues(x, y, 0)
+          ..rotateZ(sin(k * 4 + i * 2) * .3)
+          ..translateByDouble(-s.width / 2, -s.height / 2, 0, 1),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Fly old) => old.t != t;
+}
 
 String preview(ChatMsg m) => switch (m.kind) {
   'text' => m.body as String,
@@ -247,33 +437,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _stickers() {
     FocusScope.of(context).unfocus();
-    sheet<void>(
-      context,
-      (c) => GridView.count(
-        crossAxisCount: 4,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: .78,
-        children: [
-          for (final (i, (mood, text)) in stickers.indexed)
-            Tap(
-              label: text,
-              onTap: () {
-                Navigator.pop(c);
-                _say('sticker', i);
-              },
-              child: Column(
-                children: [
-                  Expanded(
-                    child: FittedBox(child: Buddy(room.me.look, size: 80, mood: mood, alive: false)),
-                  ),
-                  Text(text, maxLines: 1, style: T.body(14, weight: 650)),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
+    showStickers(context, room, (n) => _say('sticker', n));
   }
 
   @override
@@ -286,7 +450,6 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Bar(
               'Chat',
-              under: ServerLight(room),
               action: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -297,6 +460,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         if (!p.isBot) p,
                     ]),
                   ),
+                  const SizedBox(width: 8),
+                  NetDot(room, size: 46),
                   if (room.chatFirst) ...[const SizedBox(width: 8), Dot(SolarIconsBold.userPlus, 'Invite', onTap: () => showInvite(context, room))],
                 ],
               ),
@@ -495,7 +660,7 @@ class _Bubble extends StatelessWidget {
       ),
       'sticker' => Column(
         children: [
-          Buddy(who?.look ?? const [0, 0, 0, 0, 0], size: 118, mood: stickers[(m.body as int) % stickers.length].$1),
+          StickerArt(who?.look ?? const [0, 0, 0, 0, 0], m.body as int, size: 118),
           Text(stickers[(m.body as int) % stickers.length].$2, style: T.display(20)),
         ],
       ),

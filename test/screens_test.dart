@@ -5,6 +5,7 @@ import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
 import 'package:toli/core/store.dart';
 import 'package:toli/games/game.dart';
+import 'package:toli/main.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/about.dart';
@@ -17,6 +18,11 @@ import 'package:toli/ui/profile.dart';
 import 'package:toli/ui/room_screen.dart';
 import 'package:toli/ui/setup.dart';
 import 'package:toli/ui/splash.dart';
+
+import 'package:toli/net/talk.dart';
+
+import 'package:toli/ui/theme.dart';
+import 'package:toli/ui/voice.dart';
 
 import 'stage.dart';
 
@@ -33,6 +39,24 @@ void main() {
   }
 
   testWidgets('splash', (t) => shoot(t, '01-splash', () => const Splash(), ms: 2200));
+  testWidgets('an invite ends the splash at once', (t) async {
+    addTearDown(() => invited.value = null);
+    for (final early in [true, false]) {
+      splashDone = false;
+      invited.value = early ? 'K7M29QXA' : null;
+      await t.pumpWidget(MaterialApp(key: UniqueKey(), theme: theme(), home: const Splash()));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+      }
+      expect(splashDone, early);
+      invited.value = 'K7M29QXA';
+      await t.pump();
+      await t.pump();
+      expect(splashDone, true);
+    }
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets('profile', (t) => shoot(t, '02-profile', () => const ProfileEdit(first: true)));
   testWidgets('settings: share the app', (t) async {
     final sent = <Object?>[];
@@ -92,7 +116,7 @@ void main() {
     await shoot(t, '06-stats-empty', () => const Home(), on: ['phone'], then: (t) => t.tap(find.byIcon(SolarIconsOutline.chart)));
     final h = host(3);
     final all = [for (final p in h.players.value) p.id];
-    for (final (i, k) in ['ttt', 'doodle', 'bingo', 'rps', 'guess', 'bingo', 'doodle'].indexed) {
+    for (final (i, k) in ['ttt', 'doodle', 'bingo', 'rps', 'guess', 'ludo', 'doodle'].indexed) {
       final m = play(k, k == 'ttt' ? all.take(2).toList() : all, (m) => m.phase == Phase.matchEnd, seed: i);
       store.addMatch(
         MatchView(m.view(i.isEven ? h.me.id : all[1], 0)..['champs'] = i == 3 ? [] : [i > 3 || i == 1 ? h.me.id : all[1]]),
@@ -128,6 +152,39 @@ void main() {
     currentRoom.value = h;
     await shoot(t, '09-chat-new', () => const RoomScreen(), on: ['phone'], then: (t) async => expect(find.text('Share this code'), findsOneWidget));
   });
+  testWidgets('the call shows who talks, and mutes one or all', (t) async {
+    final h = host(4), talk = Talk(h);
+    final [a, k, m, z] = friends.take(4).map((p) => p.id).toList();
+    talk
+      ..live.addAll([a, k, m])
+      ..hearing.addAll([a, k])
+      ..silent.add(k)
+      ..open.value = true
+      ..levels.value = {a: .7};
+    await shoot(
+      t,
+      '09-call',
+      () => Scaffold(body: Center(child: VoicePanel(h, talk))),
+      then: (t) async {
+        expect(find.bySemanticsLabel('Speaking'), findsOneWidget);
+        expect(find.text('Listen'), findsOneWidget, reason: 'nobody is heard without a yes');
+        await t.tap(find.bySemanticsLabel('Mute ${friends[0].name}'));
+        await t.pump();
+        expect(talk.muted, {a});
+        expect(talk.hearing, {a, k}, reason: 'muting keeps the line open');
+        await t.tap(find.text('Mute all'));
+        await t.pump();
+        expect(talk.muted, {a, k});
+        await t.tap(find.text('Hear all'));
+        await t.pump();
+        expect(talk.muted, isEmpty);
+      },
+    );
+    expect(z, isNotEmpty);
+    await talk.leave();
+    expect((talk.joined, talk.open.value), (false, false));
+    talk.dispose();
+  });
   testWidgets('rooms are kept', (t) async {
     final a = friends[0], b = friends[1];
     store
@@ -157,6 +214,25 @@ void main() {
     ]);
     add(k, 'file', {'id': randomId(), 'name': 'winning-strategy-final-v7.pdf', 'size': 2400000, 'mime': 'application/pdf'});
     await shoot(t, '09-chat', () => ChatScreen(h));
+  });
+  testWidgets('a sticker flies over the screen and is not left unread', (t) async {
+    final h = host(3);
+    // Another test may have left the chat open.
+    chatOpen = false;
+    await shoot(
+      t,
+      '09-sticker',
+      () => const RoomScreen(),
+      then: (t) async {
+        h.chat.put(ChatMsg(randomId(), friends[1].id, 'sticker', 9, at: 1766800000000, seq: 1));
+        await t.pump();
+        for (var i = 0; i < 9; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(Flow), findsOneWidget);
+        expect(h.chat.unread, 0);
+      },
+    );
   });
   testWidgets('very long chat stays lazy', (t) async {
     final h = host(1);

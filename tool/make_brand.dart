@@ -211,6 +211,8 @@ void main() {
         '14-rps-show',
         '15-doodle-vote-2',
         '16-end',
+        '17-ludo',
+        '18-ulta-guess',
         '02-profile',
         '06-stats',
       ]) {
@@ -264,16 +266,16 @@ void main() {
           top: h * .42,
           child: words('toli', 'Your gang.\nYour games.', size: h * .26),
         ),
-        Positioned(left: w * .36, top: h * .20, child: phone('14-rps-show', w * .18)),
+        Positioned(left: w * .36, top: h * .20, child: phone('17-ludo', w * .18)),
         Positioned(left: w * .565, top: h * .10, child: phone('03-home', w * .18)),
-        Positioned(left: w * .77, top: h * .20, child: phone('12-bingo', w * .18)),
+        Positioned(left: w * .77, top: h * .20, child: phone('18-ulta-guess', w * .18)),
       ]);
     }
 
     // Square and story posts.
     await board('launch/post-square-1080.png', 1080, 1080, C.pink, [
-      Positioned(left: 70, top: 76, child: words('Friends,\nnot servers.', 'Five party games between your phones.', size: 118)),
-      Positioned(left: 190, top: 500, child: phone('12-bingo', 330)),
+      Positioned(left: 70, top: 76, child: words('Friends,\nnot servers.', 'Seven party games between your phones.', size: 118)),
+      Positioned(left: 190, top: 500, child: phone('17-ludo', 330)),
       Positioned(left: 560, top: 580, child: phone('05-lobby', 330)),
     ]);
     await board('launch/post-square-challenge-1080.png', 1080, 1080, C.coral, [
@@ -296,6 +298,8 @@ void main() {
     // Store screenshots: one promise per screen.
     for (final (i, (shot, big, small, bg)) in [
       ('03-home', 'Your phone\nis the server', 'Open a room. Share the code. Play.', C.sun),
+      ('17-ludo', 'Ludo, the\nreal rules', 'Roll, race, and send them back.', C.violet),
+      ('18-ulta-guess', 'Sing it.\nIn reverse', 'Can they still name the song?', C.teal),
       ('15-doodle-vote-2', 'One word.\nEverybody draws', 'Then the room picks the best one.', C.sky),
       ('12-bingo', 'Bingo, the\nnotebook way', 'Take turns or let it call fast.', C.pink),
       ('11-ttt', 'Three in a row.\nNo mercy', 'Against friends or the CPU.', C.blue),

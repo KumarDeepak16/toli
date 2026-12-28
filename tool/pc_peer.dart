@@ -71,6 +71,10 @@ void main() {
                 if (v == -1) i,
             ];
             room.act({'i': free[r.nextInt(free.length)]});
+          case 'ludo' when g['turn'] == me.id && g['step'] == 'roll':
+            room.act({'roll': true});
+          case 'ludo' when g['turn'] == me.id && g['step'] == 'move':
+            room.act({'i': (g['can'] as List).first});
           case 'guess' when g['turn'] == me.id:
             room.act({'n': ((g['low'] as int) + (g['high'] as int)) ~/ 2});
           case 'rps' when g['show'] != true:

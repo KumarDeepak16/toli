@@ -6,7 +6,6 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../../core/app.dart';
 import '../../games/doodle.dart';
-import '../../games/game.dart';
 import '../../net/room.dart';
 import '../../net/talk.dart';
 import '../art.dart';
@@ -351,7 +350,6 @@ class _Gallery extends StatelessWidget {
               final side = min((b.maxWidth - 12) / 2, max((b.maxHeight - (rows - 1) * 12) / rows - _Card.foot, 120.0));
               return Center(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.only(bottom: m.phase == Phase.roundEnd ? 110 : 0),
                   child: Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 12,

@@ -12,7 +12,10 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioRecord
 import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.media.SoundPool
 import android.os.Build
 import android.os.PowerManager
@@ -24,6 +27,12 @@ import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.concurrent.thread
+import kotlin.math.abs
 
 /** The few things Flutter cannot do alone: sounds, battery state, notifications, room lifetime. */
 class MainActivity : FlutterActivity() {
@@ -91,6 +100,9 @@ class MainActivity : FlutterActivity() {
                         hush()
                         result.success(null)
                     }
+                    "record" -> record(call.argument("path")!!, call.argument("ms")!!, result)
+                    "recorded" -> result.success(recorded())
+                    "level" -> result.success(loud)
                     "power" -> result.success(saving() || weak())
                     "awake" -> {
                         if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -135,7 +147,9 @@ class MainActivity : FlutterActivity() {
         // A clip that cannot be played is simply over at once.
         runCatching {
             speaker!!.apply {
-                assets.openFd(asset(path!!)).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                // Recordings are files, everything else ships inside the app.
+                if (path!!.startsWith("/")) setDataSource(path)
+                else assets.openFd(asset(path)).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
                 setOnCompletionListener { hush() }
                 setOnErrorListener { _, _, _ -> hush(); true }
                 prepare()
@@ -149,6 +163,76 @@ class MainActivity : FlutterActivity() {
         speaker = null
         spoken?.success(null)
         spoken = null
+    }
+
+    @Volatile private var taking = false
+    private var taker: Thread? = null
+    private var taken = 0
+
+    /** Loudest sample of the last piece, 0 to 1. */
+    @Volatile private var loud = 0.0
+    private var asking: MethodChannel.Result? = null
+
+    /**
+     * Records mono 16 bit WAV, plain enough for Dart to turn it around.
+     * Answers "on" when recording, "ready" when the microphone was only just allowed, "no" otherwise.
+     */
+    private fun record(path: String, ms: Int, result: MethodChannel.Result) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            asking?.success("no")
+            asking = result
+            return requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
+        }
+        hush()
+        recorded()
+        val rate = 16000
+        val size = maxOf(8192, AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT))
+        val mic = runCatching {
+            AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size).also {
+                it.startRecording()
+                check(it.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+            }
+        }.getOrNull() ?: return result.success("no")
+        taking = true
+        taken = 0
+        taker = thread {
+            val sound = ByteArrayOutputStream()
+            val part = ByteArray(2048)
+            while (taking && sound.size() < ms * rate / 1000 * 2) {
+                val n = mic.read(part, 0, part.size)
+                if (n < 0) break
+                sound.write(part, 0, n)
+                var top = 0
+                for (i in 0 until n - 1 step 2) top = maxOf(top, abs((part[i + 1].toInt() shl 8) or (part[i].toInt() and 0xff)))
+                loud = top / 32768.0
+            }
+            loud = 0.0
+            runCatching { mic.stop() }
+            mic.release()
+            val n = sound.size()
+            val head = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN)
+                .put("RIFF".toByteArray()).putInt(36 + n).put("WAVEfmt ".toByteArray()).putInt(16)
+                .putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+                .put("data".toByteArray()).putInt(n)
+            runCatching { File(path).outputStream().use { it.write(head.array()); sound.writeTo(it) } }.onSuccess { taken = n }
+        }
+        result.success("on")
+    }
+
+    /** Ends a recording. False when there was none, or it was too short to keep. */
+    private fun recorded(): Boolean {
+        val t = taker ?: return false
+        taking = false
+        taker = null
+        t.join(1500)
+        return taken > 16000 * 2 / 4
+    }
+
+    override fun onRequestPermissionsResult(code: Int, names: Array<String>, grants: IntArray) {
+        super.onRequestPermissionsResult(code, names, grants)
+        if (code != 2) return
+        asking?.success(if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) "ready" else "no")
+        asking = null
     }
 
     private fun alert(title: String, body: String, picture: String?) {
@@ -167,6 +251,7 @@ class MainActivity : FlutterActivity() {
     override fun onPause() {
         super.onPause()
         hush()
+        recorded()
         if (roomOpen && !isFinishing) try {
             startForegroundService(Intent(this, RoomService::class.java).putExtra("host", hosting))
         } catch (_: IllegalStateException) {

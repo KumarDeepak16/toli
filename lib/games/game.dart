@@ -3,8 +3,10 @@ import 'dart:math';
 import 'bingo.dart';
 import 'doodle.dart';
 import 'guess.dart';
+import 'ludo.dart';
 import 'rps.dart';
 import 'tictactoe.dart';
+import 'ulta.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -61,6 +63,13 @@ class GameInfo {
 }
 
 const games = [
+  GameInfo('ludo', 'Ludo', 'Race everyone home', 4, {
+    'pieces': ('Length', [4, 2], ['Classic, 4 pieces', 'Quick, 2 pieces']),
+  }),
+  GameInfo('ulta', 'Rewind', 'Sing it, flip it, guess it', 8, {
+    'secs': ('Guessing time', [120, 60, 180], ['2 min', '1 min', '3 min']),
+    'rec': ('Length of the song', [8, 5, 15], ['8 s', '5 s', '15 s']),
+  }),
   GameInfo('doodle', 'Doodle', 'Everybody draws', 8, {
     'secs': ('Drawing time', [30, 60, 90], ['30 s', '60 s', '90 s']),
   }),
@@ -87,7 +96,10 @@ class Match {
       rng = rng ?? Random.secure(),
       wins = {for (final s in seats) s: 0};
 
-  static const introMs = 2000, nextIntroMs = 1200, roundEndMs = 5000;
+  static const introMs = 2000, nextIntroMs = 1600, roundEndMs = 1700;
+
+  /// Drawings and songs need a longer look than a finished board.
+  static const lookMs = {'doodle': 5000, 'ulta': 9000};
 
   final String id, kind;
   final int bestOf;
@@ -105,6 +117,9 @@ class Match {
   int? _phaseEnds;
   final Map<String, int> _botAt = {};
   List<String> matchWinners = [];
+
+  /// Who won the round before this one.
+  List<String> lastWinners = const [];
 
   /// People who tapped to go on after a round.
   final Set<String> ready = {};
@@ -126,6 +141,7 @@ class Match {
   void begin(int now) => _newRound(now);
 
   void _newRound(int now) {
+    if (round > 0) lastWinners = game.winners ?? const [];
     round++;
     // The opener moves one seat every round so nobody keeps the first move.
     final order = [for (var i = 0; i < seats.length; i++) seats[(i + round - 1) % seats.length]];
@@ -133,6 +149,8 @@ class Match {
       'doodle' => Doodle(order, rng, secs: opt('secs'), humans: order.where((s) => !bots.containsKey(s)).length),
       'bingo' => Bingo(order, rng, fast: opt('fast') == 1),
       'ttt' => TicTacToe(order, rng),
+      'ulta' => Ulta(order, rng, secs: opt('secs'), bots: bots),
+      'ludo' => Ludo(order, rng, pieces: opt('pieces')),
       'rps' => Rps(order, rng),
       _ => Guess(order, rng, max: opt('max')),
     };
@@ -199,8 +217,9 @@ class Match {
     if (w == null) {
       for (final b in bots.keys) {
         if (!_botAt.containsKey(b) && seats.contains(b) && game.bot(b, bots[b]!) != null) {
-          // In Bingo a number is read out first, so CPUs take a breath.
-          _botAt[b] = now + (kind == 'bingo' && game.view(b)['turn'] != null ? 1700 : 700) + rng.nextInt(1100);
+          // In Bingo a number is read out first, so CPUs take a breath. Ludo has many small turns, so they hurry.
+          final (wait, more) = kind == 'ludo' ? (350, 500) : (kind == 'bingo' && game.view(b)['turn'] != null ? 1700 : 700, 1100);
+          _botAt[b] = now + wait + rng.nextInt(more);
         }
       }
       return;
@@ -220,7 +239,7 @@ class Match {
       _end(leaders.length == seats.length ? [] : leaders);
     } else {
       phase = Phase.roundEnd;
-      _phaseEnds = now + roundEndMs + (kind == 'doodle' ? 3000 : 0);
+      _phaseEnds = now + (lookMs[kind] ?? roundEndMs);
     }
   }
 
@@ -261,6 +280,7 @@ class Match {
       'left': end == null ? null : max(0, end - now),
       'span': game.span,
       'winners': game.winners,
+      'last': lastWinners,
       'champs': matchWinners,
       'g': phase == Phase.intro ? null : game.view(pid),
     };

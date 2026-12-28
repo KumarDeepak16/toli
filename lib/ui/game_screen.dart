@@ -16,9 +16,12 @@ import 'chat.dart';
 import 'games/bingo_view.dart';
 import 'games/doodle_view.dart';
 import 'games/guess_view.dart';
+import 'games/ludo_view.dart';
 import 'games/rps_view.dart';
 import 'games/ttt_view.dart';
+import 'games/ulta_view.dart';
 import 'kit.dart';
+import 'people.dart';
 import 'player_card.dart';
 import 'theme.dart';
 import 'voice.dart';
@@ -42,60 +45,68 @@ class GameScreen extends StatelessWidget {
       if (m.kind == 'doodle' && m.phase == Phase.play && (step == 'draw' || step == 'collect') && m.seats.contains(room.me.id)) {
         return DrawScreen(m, room, talk, key: ValueKey('draw${m.id}${m.round}'));
       }
+      // Drawings and songs stay up for a while. Those who have seen enough tap, and all together move on.
+      final look = m.phase == Phase.roundEnd && Match.lookMs.containsKey(m.kind) && m.seats.contains(room.me.id);
+      final went = look && (m.j['ready'] as List? ?? const []).contains(room.me.id);
+      // Rewind types and records at the bottom, so there the dock is one button above that.
+      final floats = m.kind == 'ulta';
       return Scaffold(
-        body: Backdrop(
-          C.round(m.kind, m.id, m.round),
-          strong: true,
-          child: Stack(
-            children: [
-              SafeArea(
-                child: Shake(
-                  on: _lost(m),
-                  child: Fit(
-                    pad: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 4),
-                        _Header(m, room, talk, onLeave: onLeave),
-                        const SizedBox(height: 8),
-                        Seats(m, room, talk),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          child: AnimatedSwitcher(
-                            duration: Ease.base,
-                            switchInCurve: Ease.out,
-                            child: m.phase == Phase.intro || g == null
-                                ? _Intro(m, key: ValueKey('intro${m.id}${m.round}'))
-                                : KeyedSubtree(
-                                    key: ValueKey('${m.id}/${m.round}'),
-                                    child: switch (m.kind) {
-                                      'ttt' => TttView(m, room),
-                                      'bingo' => BingoView(m, room),
-                                      'guess' => GuessView(m, room),
-                                      'rps' => RpsView(m, room),
-                                      _ => DoodleView(m, room),
-                                    },
-                                  ),
+        body: GestureDetector(
+          onTap: look && !went ? () => room.act(const {'next': true}) : null,
+          child: Backdrop(
+            C.round(m.kind, m.id, m.round),
+            strong: true,
+            child: Stack(
+              children: [
+                SafeArea(
+                  child: Shake(
+                    on: _lost(m),
+                    child: Fit(
+                      pad: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Column(
+                        children: [
+                          const SizedBox(height: 4),
+                          _Header(m, room, talk, onLeave: onLeave),
+                          const SizedBox(height: 8),
+                          Seats(m, room, talk),
+                          const SizedBox(height: 8),
+                          Expanded(
+                            child: AnimatedSwitcher(
+                              duration: Ease.base,
+                              switchInCurve: Ease.out,
+                              child: m.phase == Phase.intro || g == null
+                                  ? (m.round == 1 ? _Intro(m, key: ValueKey('intro${m.id}')) : const SizedBox.expand())
+                                  : KeyedSubtree(
+                                      key: ValueKey('${m.id}/${m.round}'),
+                                      child: switch (m.kind) {
+                                        'ttt' => TttView(m, room),
+                                        'bingo' => BingoView(m, room),
+                                        'guess' => GuessView(m, room),
+                                        'ludo' => LudoView(m, room),
+                                        'ulta' => UltaView(m, room),
+                                        'rps' => RpsView(m, room),
+                                        _ => DoodleView(m, room),
+                                      },
+                                    ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                      ],
+                          if (look) Text(went ? 'Waiting for the others' : 'Tap to go on', style: T.body(15, weight: 640)),
+                          if (Dock.fits(context) && !floats) ...[const SizedBox(height: 8), Dock(room, talk)],
+                          const SizedBox(height: 10),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              if (m.phase == Phase.roundEnd) ...[
-                if (_word(m) case (final word, final color)?)
-                  Positioned.fill(
-                    child: Align(
-                      alignment: const Alignment(0, -.12),
-                      child: Slam(word, color, key: ValueKey('slam${m.round}')),
-                    ),
-                  ),
-                _RoundEnd(m, room, key: ValueKey('end${m.round}')),
+                if (floats && Dock.fits(context) && MediaQuery.viewInsetsOf(context).bottom == 0)
+                  Positioned(right: 14, bottom: MediaQuery.paddingOf(context).bottom + 74, child: FloatDock(room, talk)),
+                if (m.phase == Phase.roundEnd && m.winners!.contains(room.me.id))
+                  Positioned.fill(child: Confetti(Party.of(m), key: ValueKey('party${m.round}'))),
+                if (m.round > 1 && (m.phase == Phase.intro || m.phase == Phase.play))
+                  Positioned.fill(child: _Flash(m, room, key: ValueKey('flash${m.id}${m.round}'))),
+                if (m.phase == Phase.matchEnd) _MatchEnd(m, room, talk, solo: solo, onLeave: onLeave),
               ],
-              if (m.phase == Phase.matchEnd) _MatchEnd(m, room, talk, solo: solo, onLeave: onLeave),
-            ],
+            ),
           ),
         ),
       );
@@ -105,16 +116,6 @@ class GameScreen extends StatelessWidget {
 
 extension on GameScreen {
   bool _lost(MatchView m) => m.phase == Phase.roundEnd && m.seats.contains(room.me.id) && (m.winners?.isNotEmpty ?? false) && !m.winners!.contains(room.me.id);
-
-  /// What slams onto the screen when a round is over. Watchers get nothing.
-  (String, Color)? _word(MatchView m) {
-    final w = m.winners ?? const <String>[];
-    if (!m.seats.contains(room.me.id)) return null;
-    String of(List<String> all) => all[m.round % all.length];
-    if (w.isEmpty) return (of(const ['Tie!', 'Nobody!']), C.violet);
-    if (_lost(m)) return (of(const ['Oof!', 'Ouch!', 'Arre!', 'Nope!']), C.coral);
-    return (of(const ['Yes!', 'Boom!', 'Shabash!', 'Easy!']), const Color(0xFF17995E));
-  }
 }
 
 String nameOf(Room r, String id) => id == r.me.id ? 'You' : r.player(id)?.name ?? 'Someone';
@@ -156,16 +157,18 @@ class _Header extends StatelessWidget {
         Dot(SolarIconsOutline.altArrowLeft, 'Leave game', size: 40, onTap: onLeave),
         const SizedBox(width: 10),
         Expanded(
-          child: ValueListenableBuilder(
-            valueListenable: room.net,
-            builder: (_, net, _) =>
-                net == Net.off ? Text(infoOf(m.kind).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 650)) : ServerLight(room),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            // Small phones have all the buttons up here and no room for a name.
+            child: Text(Dock.fits(context) ? infoOf(m.kind).name : '', style: T.body(16, weight: 660)),
           ),
         ),
+        // Nothing in a CPU game, where no server runs.
+        ValueListenableBuilder(valueListenable: room.net, builder: (_, net, _) => net == Net.off ? const SizedBox() : NetDot(room)),
+        const SizedBox(width: 8),
         Group([
-          ChatDot(room, size: 36, bg: bare),
-          SoundDot(room, size: 36),
-          MicDot(room, talk, size: 36, bg: bare),
+          if (!Dock.fits(context)) ...[MicDot(room, talk, size: 36, bg: bare), SoundDot(room, size: 36), ChatDot(room, size: 36, bg: bare)],
           MoreDot(room, kind: m.kind, size: 36, onLeave: onLeave),
         ]),
       ],
@@ -212,7 +215,8 @@ class _Clock extends StatelessWidget {
   );
 }
 
-Widget clock(MatchView m, {double size = 40}) => m.endsAt != null && m.phase == Phase.play && !(m.kind == 'rps' && m.g?['show'] == true)
+Widget clock(MatchView m, {double size = 40}) =>
+    m.endsAt != null && m.phase == Phase.play && !(m.kind == 'rps' && m.g?['show'] == true) && m.g?['step'] != 'busy'
     ? Countdown(endsAt: m.endsAt!, span: m.span, size: size)
     : SizedBox.square(dimension: size);
 
@@ -244,7 +248,7 @@ class Seats extends StatelessWidget {
   }
 
   Widget _face(String id, double size, {bool score = true}) {
-    final speaking = id == room.me.id ? talk.micOn : talk.live.contains(id);
+    final speaking = id == room.me.id ? talk.micOn && !talk.hush : talk.live.contains(id) && !talk.silent.contains(id);
     return SizedBox.square(
       dimension: size,
       child: Stack(
@@ -458,13 +462,9 @@ class _Intro extends StatelessWidget {
           const SizedBox(height: 10),
           Rise(
             index: 2,
-            child: Text(
-              m.round == 1 ? infoOf(m.kind).name : (m.round > m.bestOf ? 'Decider' : 'Round ${m.round}'),
-              textAlign: TextAlign.center,
-              style: T.display(38),
-            ),
+            child: Text(infoOf(m.kind).name, textAlign: TextAlign.center, style: T.display(38)),
           ),
-          Rise(index: 4, child: Text(m.round >= m.bestOf && m.bestOf > 1 ? 'This one settles it' : infoOf(m.kind).tagline, style: T.body(17, weight: 540))),
+          Rise(index: 4, child: Text(infoOf(m.kind).tagline, style: T.body(17, weight: 540))),
           const SizedBox(height: 60),
         ],
       ),
@@ -472,82 +472,182 @@ class _Intro extends StatelessWidget {
   );
 }
 
-/// A short card at the bottom; the board stays visible above it.
-class _RoundEnd extends StatelessWidget {
-  const _RoundEnd(this.m, this.room, {super.key});
+/// Between two rounds, like in a fighting game: a sheet of colour sweeps over the board, the winner jumps
+/// up in front of a turning sun, and it sweeps off. The new round begins under it.
+class _Flash extends StatefulWidget {
+  const _Flash(this.m, this.room, {super.key});
   final MatchView m;
   final Room room;
+  @override
+  State<_Flash> createState() => _FlashState();
+}
+
+class _FlashState extends State<_Flash> with SingleTickerProviderStateMixin {
+  // Anyone who comes back in the middle of a round has missed it.
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1900), value: widget.m.phase == Phase.intro ? 0 : 1)..forward();
+  late final Widget _card = _build();
 
   @override
-  Widget build(BuildContext context) {
-    final w = m.winners ?? const <String>[], mine = w.contains(room.me.id), me = room.me.id;
-    // Everyone who tapped is ready; once all people are, the round starts at once.
-    final ready = (m.j['ready'] as List? ?? const []).cast<String>(), went = ready.contains(me);
-    final canGo = m.seats.contains(me) && !went;
-    final waiting = went
-        ? [
-            for (final s in m.seats)
-              if (!ready.contains(s) && !(room.player(s)?.isBot ?? false)) s,
-          ]
-        : const <String>[];
-    final String title;
-    if (w.isEmpty) {
-      title = 'Nobody takes it';
-    } else if (w.length > 1) {
-      title = 'Shared round';
-    } else {
-      title = mine ? 'Your round' : '${nameOf(room, w.first)} takes it';
-    }
-    return Stack(
-      children: [
-        if (mine) const Positioned.fill(child: Confetti()),
-        Align(
-          alignment: Alignment.bottomCenter,
-          child: Rise(
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 536),
-              padding: EdgeInsets.fromLTRB(12, 0, 12, 12 + MediaQuery.paddingOf(context).bottom),
-              child: Tap(
-                label: 'Next round',
-                onTap: canGo ? () => room.act(const {'next': true}) : null,
-                child: Glass(
-                  radius: 32,
-                  blur: true,
-                  fill: .86,
-                  pad: const EdgeInsets.fromLTRB(12, 10, 18, 10),
-                  child: Row(
-                    children: [
-                      for (final id in w.take(3)) Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 66, mood: Mood.cheer),
-                      if (w.isEmpty) Buddy(room.me.look, size: 66, mood: Mood.shock),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.display(22)),
-                            Text(
-                              waiting.isEmpty
-                                  ? canGo
-                                        ? 'Tap for the next round'
-                                        : 'Next round in a moment'
-                                  : 'Waiting for ${waiting.length == 1 ? nameOf(room, waiting.first) : '${waiting.length} others'}',
-                              style: T.body(15, color: C.dim),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (canGo) ...[const SizedBox(width: 8), const Icon(SolarIconsBold.roundAltArrowRight, size: 34)],
-                    ],
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  /// Comes up a little late, out of nothing much, with a small bounce.
+  Widget _pop(double from, Widget child, {double rise = 26, double small = .8}) => AnimatedBuilder(
+    animation: _c,
+    child: RepaintBoundary(child: child),
+    builder: (_, child) {
+      final t = Calm.on.value ? 1.0 : ((_c.value - from) / .2).clamp(0.0, 1.0), k = Ease.pop.transform(t);
+      return Opacity(
+        opacity: (t * 2.5).clamp(0, 1),
+        child: Transform.translate(
+          offset: Offset(0, rise * (1 - k)),
+          child: Transform.scale(scale: small + (1 - small) * k, child: child),
+        ),
+      );
+    },
+  );
+
+  Widget _build() {
+    final m = widget.m, room = widget.room, w = m.last, color = C.game(m.kind);
+    List<int> look(String id) => room.player(id)?.look ?? const [0, 0, 0, 0, 0];
+    final heroes = (w.isEmpty ? m.all : w).take(3).toList(), size = const [250.0, 170.0, 128.0][heroes.length - 1];
+    final said = switch (w) {
+      [] => 'Tie!',
+      [final one] => one == room.me.id ? 'You win!' : '${nameOf(room, one)} wins!',
+      _ => 'Shared win!',
+    };
+    return ColoredBox(
+      color: color,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          CustomPaint(painter: _Sun(_c, C.tint(color, .16))),
+          SafeArea(
+            child: Column(
+              children: [
+                const Spacer(flex: 3),
+                _pop(
+                  .08,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [for (final id in heroes) Buddy(look(id), size: size, disc: false, mood: w.isEmpty ? Mood.shock : Mood.cheer)],
+                    ),
+                  ),
+                  rise: 90,
+                  small: .6,
+                ),
+                const SizedBox(height: 10),
+                _pop(
+                  .17,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: FittedBox(
+                      child: Text(said, style: T.display(64, color: C.paper)),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                _pop(
+                  .25,
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(22, 9, 22, 9),
+                    decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(30)),
+                    child: Text(
+                      m.round > m.bestOf
+                          ? 'Decider'
+                          : m.round == m.bestOf
+                          ? 'Last round'
+                          : 'Round ${m.round}',
+                      style: T.display(24),
+                    ),
+                  ),
+                ),
+                const Spacer(flex: 3),
+                _pop(
+                  .32,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 52),
+                    child: Wrap(
+                      spacing: 16,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (final id in m.all)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Buddy(look(id), size: 34, alive: false),
+                              const SizedBox(width: 6),
+                              Text('${m.wins[id] ?? 0}', style: T.count(19).copyWith(color: C.paper)),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 26),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: _c,
+      child: _card,
+      builder: (_, child) {
+        final t = _c.value;
+        if (t == 1) return const SizedBox();
+        final come = Ease.out.transform((t / .2).clamp(0, 1)), go = Curves.easeInCubic.transform(((t - .84) / .16).clamp(0, 1));
+        return Calm.on.value ? Opacity(opacity: come * (1 - go), child: child) : ClipPath(clipper: _Sweep(come, go), child: child);
+      },
+    ),
+  );
+}
+
+/// Broad rays that turn slowly behind the winner.
+class _Sun extends CustomPainter {
+  _Sun(this.t, this.color) : super(repaint: t);
+  final Animation<double> t;
+  final Color color;
+
+  @override
+  void paint(Canvas c, Size s) {
+    const n = 12;
+    final r = s.longestSide, rays = Path();
+    for (var i = 0; i < n; i++) {
+      final a = i * 2 * pi / n;
+      rays.addPolygon([Offset.zero, Offset.fromDirection(a, r), Offset.fromDirection(a + pi / n, r)], true);
+    }
+    c
+      ..translate(s.width / 2, s.height * .4)
+      ..rotate(Calm.on.value ? 0 : t.value * .5)
+      ..drawPath(rays, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_Sun old) => old.color != color;
+}
+
+/// A slanted window that opens from the left and closes to the right.
+class _Sweep extends CustomClipper<Path> {
+  const _Sweep(this.come, this.go);
+  final double come, go;
+  @override
+  Path getClip(Size s) {
+    final lean = s.height * .22, full = s.width + lean, a = full * go, b = full * come;
+    return Path()..addPolygon([Offset(a, 0), Offset(b, 0), Offset(b - lean, s.height), Offset(a - lean, s.height)], true);
+  }
+
+  @override
+  bool shouldReclip(_Sweep old) => old.come != come || old.go != go;
 }
 
 class _MatchEnd extends StatelessWidget {
@@ -645,16 +745,20 @@ class _MatchEnd extends StatelessWidget {
                           height: 56,
                           child: Center(child: Text('Waiting for the host', style: T.body(17, weight: 600))),
                         ),
+                      if (Dock.fits(context)) ...[const SizedBox(height: 14), Dock(room, talk)],
                       const SizedBox(height: 14),
                     ],
                   ),
                 ),
               ),
-              if (won) const Positioned.fill(child: Confetti()),
+              if (won) Positioned.fill(child: Confetti(Party.of(m))),
               Positioned(
                 top: MediaQuery.paddingOf(context).top + 6,
                 right: 14,
-                child: Row(children: [MicDot(room, talk, size: 42), const SizedBox(width: 6), ChatDot(room, size: 42)]),
+                child: Group([
+                  if (!Dock.fits(context)) ...[MicDot(room, talk, size: 40, bg: bare), ChatDot(room, size: 40, bg: bare)],
+                  MoreDot(room, size: 40, onLeave: onLeave),
+                ]),
               ),
             ],
           ),

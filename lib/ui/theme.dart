@@ -12,6 +12,9 @@ abstract final class C {
   static const green = Color(0xFF22B573), violet = Color(0xFF8B63F5), sky = Color(0xFF45B8F5), slate = Color(0xFF6C7086);
   static const teal = Color(0xFF1FC4B2), lime = Color(0xFF8FD14F);
 
+  /// Ludo corners, clockwise.
+  static const ludo = [coral, green, sun, blue];
+
   /// Same order as the rendered bodies.
   static const looks = [lime, sun, pink, blue, violet, coral, teal, slate];
 
@@ -20,6 +23,8 @@ abstract final class C {
     'bingo' => pink,
     'ttt' => blue,
     'rps' => coral,
+    'ludo' => violet,
+    'ulta' => teal,
     _ => green,
   };
 

@@ -164,46 +164,6 @@ class Group extends StatelessWidget {
 /// Buttons inside a [Group] have no circle of their own.
 const bare = Color(0x00FFFFFF);
 
-/// A small light: is the room up, and in whose phone. Nothing in a CPU game,
-/// where no server runs.
-class ServerLight extends StatelessWidget {
-  const ServerLight(this.room, {super.key});
-  final Room room;
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: room.net,
-    builder: (_, net, _) {
-      final (color, text) = switch (net) {
-        Net.live => (C.green, room.isHost ? 'Server on' : 'Connected'),
-        Net.opening || Net.joining => (C.sun, 'Connecting'),
-        Net.reconnecting => (C.sun, 'Reconnecting'),
-        Net.off => (null, ''),
-        Net.lost || Net.closed => (C.coral, 'Server off'),
-      };
-      if (color == null) return const SizedBox();
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: T.body(12.5, weight: 560, color: C.dim, height: 1.15),
-            ),
-          ),
-        ],
-      );
-    },
-  );
-}
-
 /// Round icon button, 48 across so it is easy to hit.
 class Dot extends StatelessWidget {
   const Dot(this.icon, this.label, {super.key, this.onTap, this.bg = const Color(0xB3FFFFFF), this.fg = C.ink, this.badge = 0, this.size = 46});
@@ -605,81 +565,6 @@ class _Bit {
   final Color color;
 }
 
-/// One burst, then it is gone. Skipped with calm motion.
-/// One big word that slams onto the screen, stays a moment and fades.
-class Slam extends StatefulWidget {
-  const Slam(this.word, this.color, {super.key});
-  final String word;
-  final Color color;
-  @override
-  State<Slam> createState() => _SlamState();
-}
-
-class _SlamState extends State<Slam> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1700))..forward();
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: AnimatedBuilder(
-      animation: _c,
-      child: RepaintBoundary(
-        child: Transform.rotate(
-          angle: -.09,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 12),
-            decoration: lit(widget.color, radius: 30, depth: 7),
-            child: Text(widget.word, style: T.display(66, color: C.paper)),
-          ),
-        ),
-      ),
-      builder: (_, child) {
-        final t = _c.value, land = (t / .16).clamp(0.0, 1.0), gone = ((t - .72) / .28).clamp(0.0, 1.0);
-        final wob = t > .16 && t < .5 && !Calm.on.value ? sin((t - .16) * 70) * (.5 - t) * .16 : 0.0;
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            if (land == 1 && t < .5 && !Calm.on.value) Positioned.fill(child: CustomPaint(painter: _Rays((t - .16) / .34, widget.color))),
-            Opacity(
-              opacity: land * (1 - gone),
-              child: Transform.rotate(
-                angle: wob,
-                child: Transform.scale(scale: Calm.on.value ? 1 : 2.2 - 1.2 * Curves.easeInCubic.transform(land) - gone * .15, child: child),
-              ),
-            ),
-          ],
-        );
-      },
-    ),
-  );
-}
-
-class _Rays extends CustomPainter {
-  _Rays(this.t, this.color);
-  final double t;
-  final Color color;
-  @override
-  void paint(Canvas c, Size s) {
-    final o = s.center(Offset.zero),
-        p = Curves.easeOutCubic.transform(t.clamp(0, 1)),
-        ink = Paint()
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = 9 * (1 - t)
-          ..color = color;
-    for (var i = 0; i < 14; i++) {
-      final d = Offset.fromDirection(i * pi / 7 + .2);
-      c.drawLine(o + Offset(d.dx * 1.35, d.dy) * (90 + 60 * p), o + Offset(d.dx * 1.35, d.dy) * (110 + 120 * p), ink);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Rays o) => o.t != t;
-}
-
 /// Shakes its child once whenever [on] turns true.
 class Shake extends StatefulWidget {
   const Shake({super.key, required this.on, required this.child});
@@ -711,15 +596,28 @@ class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
   );
 }
 
+/// What fills the screen after a round: three for winners, one for losers.
+enum Party {
+  confetti,
+  stars;
+
+  /// Changes with every round, the same on every phone.
+  static Party of(MatchView m) => values[m.id.codeUnits.fold(m.round, (a, b) => a + b) % 2];
+}
+
+/// One burst, then it is gone. Skipped with calm motion.
 class Confetti extends StatefulWidget {
-  const Confetti({super.key});
+  const Confetti(this.party, {super.key});
+  final Party party;
   @override
   State<Confetti> createState() => _ConfettiState();
 }
 
 class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
-  final _bits = [for (var i = 0; i < 54; i++) _Bit(Random())];
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+  late final _bits = [
+    for (var i = 0; i < const [40, 26][widget.party.index]; i++) _Bit(Random()),
+  ];
   @override
   void initState() {
     super.initState();
@@ -735,42 +633,47 @@ class _ConfettiState extends State<Confetti> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: RepaintBoundary(
-      child: CustomPaint(size: Size.infinite, painter: _ConfettiPainter(_c, _bits)),
+      child: CustomPaint(size: Size.infinite, painter: _ConfettiPainter(_c, _bits, widget.party)),
     ),
   );
 }
 
 class _ConfettiPainter extends CustomPainter {
-  _ConfettiPainter(this.t, this.bits) : super(repaint: t);
+  _ConfettiPainter(this.t, this.bits, this.party) : super(repaint: t);
   final Animation<double> t;
   final List<_Bit> bits;
+  final Party party;
+
+  static final _star = Path()..addPolygon([for (var i = 0; i < 10; i++) Offset.fromDirection(i * pi / 5 - pi / 2, i.isEven ? 1 : .5)], true);
+
   @override
   void paint(Canvas canvas, Size size) {
     if (t.value == 0 || t.value == 1) return;
-    final s = t.value * 2.4;
-    final p = Paint();
+    final s = t.value * 2.6, fade = ((1 - t.value) * 4).clamp(0.0, 1.0), p = Paint();
     for (final b in bits) {
-      final y = 1.02 - b.up * s * 1.15 + .62 * s * s;
-      if (y > 1.1) continue;
-      p.color = b.color.withValues(alpha: ((1 - t.value) * 4).clamp(0, 1));
       canvas
         ..save()
-        ..translate((b.x + b.dx * s * .5) * size.width, y * size.height)
+        ..translate((b.x + b.dx * s * .5) * size.width, (1.02 - b.up * s * 1.15 + .62 * s * s) * size.height)
         ..rotate(b.spin * s * .5);
-      switch (b.shape) {
-        case 0:
-          canvas.drawCircle(Offset.zero, b.size / 2, p);
-        case 1:
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: b.size * 1.5, height: b.size * .6), const Radius.circular(3)),
-            p,
-          );
-        default:
-          canvas.drawArc(Rect.fromCircle(center: Offset.zero, radius: b.size * .6), 0, pi, true, p);
-      }
+      party == Party.stars ? _gold(canvas, b, p, fade) : _paper(canvas, b, p..color = b.color.withValues(alpha: fade));
       canvas.restore();
     }
   }
+
+  void _paper(Canvas canvas, _Bit b, Paint p) => switch (b.shape) {
+    0 => canvas.drawCircle(Offset.zero, b.size / 2, p),
+    1 => canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: b.size * 1.5, height: b.size * .6), const Radius.circular(3)), p),
+    _ => canvas.drawArc(Rect.fromCircle(center: Offset.zero, radius: b.size * .6), 0, pi, true, p),
+  };
+
+  void _gold(Canvas canvas, _Bit b, Paint p, double fade) => canvas
+    ..scale(b.size * .95)
+    ..drawPath(
+      _star,
+      p
+        ..color = (b.shape == 0 ? const Color(0xFFFFD66B) : C.sun).withValues(alpha: fade)
+        ..strokeJoin = StrokeJoin.round,
+    );
 
   @override
   bool shouldRepaint(_ConfettiPainter old) => false;
@@ -844,7 +747,7 @@ class _CountdownState extends State<Countdown> {
               child: child,
             ),
             child: Center(
-              child: Text('$_secs', style: T.count(widget.size * .38, color: C.paper)),
+              child: Text('$_secs', style: T.count(widget.size * .36, color: hot ? C.deep(C.coral) : C.ink)),
             ),
           ),
         ),
@@ -853,7 +756,7 @@ class _CountdownState extends State<Countdown> {
   }
 }
 
-/// A dark dial with a bright band that runs out; it turns red for the last seconds.
+/// A thin ring on white that runs out; it turns red for the last seconds.
 class _Dial extends CustomPainter {
   _Dial(this.left, {required this.hot});
   final double left;
@@ -861,21 +764,16 @@ class _Dial extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final o = s.center(Offset.zero), r = s.width / 2, w = r * .17, ring = Rect.fromCircle(center: o, radius: r - w * 1.15);
+    final o = s.center(Offset.zero), r = s.width / 2 - 2, ring = Rect.fromCircle(center: o, radius: r);
     Paint band(Color x) => Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = w
+      ..strokeWidth = 3
       ..color = x;
     c
-      ..drawCircle(o + Offset(0, r * .08), r, Paint()..color = const Color(0x26000000))
-      ..drawCircle(o, r, Paint()..color = hot ? C.coral : C.ink)
-      ..drawArc(ring, 0, 2 * pi, false, band(const Color(0x2EFFFFFF)));
-    if (left <= 0) return;
-    final end = -pi / 2 + 2 * pi * left;
-    c
-      ..drawArc(ring, -pi / 2, 2 * pi * left, false, band(hot ? C.paper : C.sun))
-      ..drawCircle(o + Offset.fromDirection(end, ring.width / 2), w * .82, Paint()..color = C.paper);
+      ..drawCircle(o, r, Paint()..color = const Color(0xB3FFFFFF))
+      ..drawCircle(o, r, band(const Color(0x1A15141B)));
+    if (left > 0) c.drawArc(ring, -pi / 2, 2 * pi * left, false, band(hot ? C.coral : C.ink));
   }
 
   @override

@@ -1,13 +1,21 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:solar_icons/solar_icons.dart';
 
-import '../core/app.dart';
 import '../games/game.dart';
 import 'art.dart';
 import 'kit.dart';
 import 'theme.dart';
 
 const _rules = {
+  'ludo': [
+    'Roll a six to bring a piece out. A six, a hit or a piece home earns another roll. Three sixes in a row lose the turn.',
+    'Land on a rival to send them back to their yard. Stars and coloured starts are safe.',
+    'Go all the way around and up your lane. Home needs the exact number. First with every piece home wins.',
+  ],
+  'ulta': [
+    'One player sings and writes down the song. Everyone else gets it in reverse.',
+    'Listen first. Then record yourself singing the same strange sound, and play yours in reverse: it starts to sound like the song.',
+    'Type the name of the song. After the first right answer the others get 20 more seconds. Everyone who has it wins. If nobody does, the singer wins.',
+  ],
   'doodle': [
     'One player picks a word.',
     'Everybody draws it before the timer runs out.',
@@ -31,29 +39,16 @@ const _rules = {
   ],
 };
 
-/// Three short steps, and a voice that reads them out.
-Future<void> showRules(BuildContext context, String kind) => sheet<void>(context, (_) => _Rules(kind)).whenComplete(Sound.hush);
+/// Three short steps.
+Future<void> showRules(BuildContext context, String kind) => sheet<void>(context, (_) => _Rules(kind));
 
-class _Rules extends StatefulWidget {
+class _Rules extends StatelessWidget {
   const _Rules(this.kind);
   final String kind;
-  @override
-  State<_Rules> createState() => _RulesState();
-}
-
-class _RulesState extends State<_Rules> {
-  bool _talking = false;
-
-  Future<void> _listen() async {
-    if (_talking) return Sound.hush();
-    setState(() => _talking = true);
-    await Sound.tell('rules_${widget.kind}');
-    if (mounted) setState(() => _talking = false);
-  }
 
   @override
   Widget build(BuildContext context) {
-    final g = infoOf(widget.kind), color = C.game(widget.kind);
+    final g = infoOf(kind), color = C.game(kind);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -68,11 +63,11 @@ class _RulesState extends State<_Rules> {
                 ],
               ),
             ),
-            GameArt(widget.kind, size: 84),
+            GameArt(kind, size: 84),
           ],
         ),
         const SizedBox(height: 12),
-        for (final (i, r) in _rules[widget.kind]!.indexed)
+        for (final (i, r) in _rules[kind]!.indexed)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
@@ -95,8 +90,6 @@ class _RulesState extends State<_Rules> {
               ],
             ),
           ),
-        const SizedBox(height: 14),
-        Pill(_talking ? 'Stop' : 'Read it to me', icon: _talking ? SolarIconsBold.stopCircle : SolarIconsBold.volumeLoud, onTap: _listen),
       ],
     );
   }

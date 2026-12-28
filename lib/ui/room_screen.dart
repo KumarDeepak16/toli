@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../core/post.dart';
 import '../games/game.dart';
 import '../net/code.dart';
 import '../net/room.dart';
 import '../net/talk.dart';
-import 'art.dart';
-import 'board.dart';
+import 'bento.dart';
 import 'buddy.dart';
 import 'chat.dart';
 import 'fx.dart';
@@ -17,6 +17,7 @@ import 'game_screen.dart';
 import 'home.dart';
 import 'invite.dart';
 import 'kit.dart';
+import 'people.dart';
 import 'more.dart';
 import 'player_card.dart';
 import 'setup.dart';
@@ -39,8 +40,10 @@ class _RoomScreenState extends State<RoomScreen> {
   late final _life = AppLifecycleListener(onHide: _talk.quiet);
   String? _asked;
   StreamSubscription<Notice>? _sub;
-  StreamSubscription<(String, Map<String, dynamic>)>? _sounds;
-  final Map<String, DateTime> _heard = {};
+  late final _post = SoundPost(
+    room,
+    onHeard: (p, name) => toast(name, title: p.name, look: p.look),
+  );
   bool _leaving = false;
 
   @override
@@ -50,7 +53,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _fx.start();
     _life;
     _sub = room.notices.listen(_onNotice);
-    _sounds = room.signals.listen((s) => s.$2['k'] == 'snd' ? hearSound(room, s.$1, s.$2['s'], _heard) : null);
+    _post;
     room.net.addListener(_toChat);
     _toChat();
   }
@@ -92,6 +95,8 @@ class _RoomScreenState extends State<RoomScreen> {
         if (!Device.inFront) return Device.notify(p.name, preview(m), facePicture(p.look));
         if (chatOpen) return;
         Sound.play('receive', .6);
+        // Stickers show themselves, big, instead of a line of text.
+        if (m.kind == 'sticker') return;
         toast(preview(m), title: p.name, look: p.look, onTap: () => openChat(context, room));
     }
   }
@@ -100,7 +105,7 @@ class _RoomScreenState extends State<RoomScreen> {
   void dispose() {
     room.net.removeListener(_toChat);
     _sub?.cancel();
-    _sounds?.cancel();
+    _post.close();
     _fx.stop();
     _life.dispose();
     _talk
@@ -149,7 +154,15 @@ class _RoomScreenState extends State<RoomScreen> {
         return Stack(
           children: [
             AnimatedSwitcher(duration: const Duration(milliseconds: 260), switchInCurve: Ease.out, switchOutCurve: Ease.out, child: child),
-            if (net == Net.reconnecting) const _Reconnecting(),
+            if (net == Net.reconnecting) _Reconnecting(room),
+            Positioned.fill(child: StickerPop(room)),
+            // Above the dock, or under the header where the buttons sit there.
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: MediaQuery.paddingOf(context).bottom + 20 + (m == null || Dock.fits(context) ? Dock.height : 0),
+              child: Center(child: VoicePanel(room, _talk)),
+            ),
           ],
         );
       },
@@ -158,24 +171,24 @@ class _RoomScreenState extends State<RoomScreen> {
 }
 
 class _Reconnecting extends StatelessWidget {
-  const _Reconnecting();
+  const _Reconnecting(this.room);
+  final Room room;
   @override
   Widget build(BuildContext context) => Positioned(
     left: 0,
     right: 0,
-    bottom: MediaQuery.paddingOf(context).bottom + 18,
+    top: MediaQuery.paddingOf(context).top + 4,
     child: Center(
       child: Rise(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 20, 12),
-          decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(26)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2.4, color: C.sun)),
-              const SizedBox(width: 12),
-              Text('Reconnecting. Your seat is safe', style: T.body(16, color: C.paper, weight: 600)),
-            ],
+        child: Tap(
+          label: 'Reconnecting. Your seat is safe',
+          onTap: () => showPeople(context, room),
+          child: Container(
+            width: 44,
+            height: 44,
+            padding: const EdgeInsets.all(13),
+            decoration: const BoxDecoration(color: C.ink, shape: BoxShape.circle),
+            child: const CircularProgressIndicator(strokeWidth: 2.6, color: C.sun),
           ),
         ),
       ),
@@ -250,95 +263,62 @@ class _Lobby extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     body: Backdrop(
       lookColor(room.me.look),
-      child: SafeArea(
-        bottom: false,
-        child: Fit(
-          pad: const EdgeInsets.symmetric(horizontal: 14),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Dot(SolarIconsOutline.altArrowLeft, 'Leave room', onTap: onLeave),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        room.isHost ? 'Your room' : "${room.player((room as GuestRoom).hostId)?.name ?? 'The'} room",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: T.display(23),
-                      ),
+      child: Stack(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Fit(
+              pad: const EdgeInsets.symmetric(horizontal: 14),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Dot(SolarIconsOutline.altArrowLeft, 'Leave room', onTap: onLeave),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            room.isHost ? 'Your room' : "${room.player((room as GuestRoom).hostId)?.name ?? 'The'} room",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: T.display(23),
+                          ),
+                        ),
+                        Group([MoreDot(room, size: 42, onLeave: onLeave)]),
+                      ],
                     ),
-                    Group([
-                      ChatDot(room, size: 42, bg: bare),
-                      SoundDot(room, size: 42),
-                      MicDot(room, talk, size: 42, bg: bare),
-                      MoreDot(room, size: 42, onLeave: onLeave),
-                    ]),
-                  ],
-                ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: EdgeInsets.only(bottom: 32 + Dock.height + MediaQuery.paddingOf(context).bottom),
+                      children: [
+                        _Ticket(room),
+                        const SizedBox(height: 10),
+                        _Gang(room, talk),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
+                          child: Text(room.isHost ? 'Pick a game' : 'The host picks a game', style: T.display(21)),
+                        ),
+                        Bento(
+                          note: (g) => g.max == 2 ? '2 play' : '2 to ${g.max}',
+                          onTap: (g) =>
+                              room.isHost ? _start(context, g) : toast('Only the host can start. Nudge them in chat', icon: SolarIconsBold.chatRoundLine),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.only(bottom: 28 + MediaQuery.paddingOf(context).bottom),
-                  children: [
-                    _Ticket(room),
-                    const SizedBox(height: 10),
-                    _Gang(room, talk),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
-                      child: Text(room.isHost ? 'Pick a game' : 'The host picks a game', style: T.display(21)),
-                    ),
-                    LayoutBuilder(
-                      builder: (_, b) {
-                        final n = b.maxWidth > 480 ? 5 : 3, w = (b.maxWidth - (n - 1) * 8) / n;
-                        return Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            for (final (i, g) in games.indexed)
-                              Rise(
-                                index: i,
-                                child: Tap(
-                                  label: g.name,
-                                  onTap: room.isHost
-                                      ? () => _start(context, g)
-                                      : () => toast('Only the host can start. Nudge them in chat', icon: SolarIconsBold.chatRoundLine),
-                                  child: SizedBox(
-                                    width: w,
-                                    child: Glass(
-                                      radius: 26,
-                                      glow: C.game(g.kind),
-                                      pad: const EdgeInsets.fromLTRB(8, 10, 8, 12),
-                                      child: Column(
-                                        children: [
-                                          GameArt(g.kind, size: w * .66),
-                                          const SizedBox(height: 6),
-                                          SizedBox(
-                                            height: 34,
-                                            child: Center(
-                                              child: Text(g.name, textAlign: TextAlign.center, maxLines: 2, style: T.body(14, weight: 650, height: 1.15)),
-                                            ),
-                                          ),
-                                          Text(g.max == 2 ? '2 play' : '2 to ${g.max}', style: T.body(12.5, color: C.dim)),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 12 + MediaQuery.paddingOf(context).bottom,
+            child: Center(child: Dock(room, talk)),
+          ),
+        ],
       ),
     ),
   );
@@ -362,23 +342,23 @@ class _Ticket extends StatelessWidget {
           children: [
             Row(
               children: [
-                AnimatedContainer(
-                  duration: Ease.base,
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: live ? C.green : (opening ? C.sun : C.dim)),
-                ),
-                const SizedBox(width: 9),
+                NetDot(room, size: 44),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    live
-                        ? (room.isHost ? 'Server on, in this phone' : "Server on, in ${room.player((room as GuestRoom).hostId)?.name ?? 'the host'}'s phone")
-                        : (opening ? 'Opening the room' : 'Server off'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: T.body(15, weight: 620),
+                  child: Semantics(
+                    label: live ? 'Room code ${room.code.split('').join(' ')}' : null,
+                    excludeSemantics: true,
+                    child: AnimatedSwitcher(
+                      duration: Ease.slow,
+                      switchInCurve: Ease.out,
+                      child: FittedBox(
+                        key: ValueKey('$live${room.code}'),
+                        child: Text(live ? prettyCode(room.code) : '···· ····', style: T.display(46, color: live ? C.ink : const Color(0x44000000))),
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 10),
                 if (room case final HostRoom h)
                   Toggle(live || opening, label: 'Room server', (on) async {
                     if (on) {
@@ -386,21 +366,10 @@ class _Ticket extends StatelessWidget {
                     } else if (alone(h) || await confirm(context, 'Turn the server off?', 'Everyone who joined drops out.', 'Turn it off')) {
                       await h.shut('The host closed the room');
                     }
-                  }),
+                  })
+                else
+                  const SizedBox(width: 44),
               ],
-            ),
-            const SizedBox(height: 8),
-            Semantics(
-              label: live ? 'Room code ${room.code.split('').join(' ')}' : null,
-              excludeSemantics: true,
-              child: AnimatedSwitcher(
-                duration: Ease.slow,
-                switchInCurve: Ease.out,
-                child: FittedBox(
-                  key: ValueKey('$live${room.code}'),
-                  child: Text(live ? prettyCode(room.code) : '···· ····', style: T.display(46, color: live ? C.ink : const Color(0x44000000))),
-                ),
-              ),
             ),
             const SizedBox(height: 10),
             if (live)

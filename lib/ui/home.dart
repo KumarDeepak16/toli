@@ -8,6 +8,7 @@ import '../core/level.dart';
 import '../core/store.dart';
 import '../games/game.dart';
 import 'art.dart';
+import 'bento.dart';
 import 'buddy.dart';
 import 'join.dart';
 import 'kit.dart';
@@ -254,24 +255,8 @@ class _Play extends StatelessWidget {
               ],
             ),
           ),
-          // Short names in a row of three, long ones get the wide tiles.
-          for (final (row, wide) in [(games.where((g) => g.name.length < 12).toList(), false), (games.where((g) => g.name.length >= 12).toList(), true)])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: Row(
-                children: [
-                  for (final (i, g) in row.indexed) ...[
-                    if (i > 0) const SizedBox(width: 9),
-                    Expanded(
-                      child: Rise(
-                        index: i + (wide ? 4 : 1),
-                        child: _Tile(g, wide: wide, onTap: () => onSolo(g)),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+          Bento(onTap: onSolo),
+          const SizedBox(height: 9),
           if (rooms.isNotEmpty)
             Rise(
               index: 6,
@@ -421,40 +406,5 @@ class _GangState extends State<_Gang> with SingleTickerProviderStateMixin {
     label: 'The gang',
     onTap: () => _c.forward(from: 0),
     child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Gang(_c)),
-  );
-}
-
-class _Tile extends StatelessWidget {
-  const _Tile(this.g, {required this.onTap, this.wide = false});
-  final GameInfo g;
-  final VoidCallback onTap;
-  final bool wide;
-
-  @override
-  Widget build(BuildContext context) => Tap(
-    onTap: onTap,
-    label: '${g.name}. ${g.tagline}',
-    child: Glass(
-      radius: 26,
-      glow: C.game(g.kind),
-      pad: wide ? const EdgeInsets.fromLTRB(14, 8, 6, 8) : const EdgeInsets.fromLTRB(6, 10, 6, 11),
-      child: wide
-          ? Row(
-              children: [
-                Expanded(child: Text(g.name, maxLines: 3, style: T.body(16, weight: 700, height: 1.15))),
-                GameArt(g.kind, size: 70),
-              ],
-            )
-          : Column(
-              children: [
-                GameArt(g.kind, size: 76),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(g.name, style: T.body(16, weight: 700, height: 1.15)),
-                ),
-              ],
-            ),
-    ),
   );
 }

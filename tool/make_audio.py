@@ -110,6 +110,16 @@ SFX = {  # sound, loudness, reverb, room size
     "boing": (boing(), .50, .12, .3),
     "trombone": (mix((0, wah(hz("D4"), .34)), (.36, wah(hz("C#4"), .34)), (.72, wah(hz("C4"), .34)), (1.08, wah(hz("B3"), 1.1, .06))), .55, .22, .6),
     "roll": (mix(*[(i * .055 + .0012 * i * i, tock(260 + 26 * i, .09, .75, .022) * (.45 + .06 * i)) for i in range(9)]), .50, .14, .3),
+    # Ludo. A die in a wooden cup, thrown, bouncing out; its last knock comes at .82 s, when the picture lands.
+    "dice": (mix(*[(at, tock(f, .06, .8, .011) * g) for at, f, g in ((0, 900, .30), (.045, 1180, .35), (.085, 840, .32), (.13, 1240, .38), (.17, 960, .30))],
+                 (.42, tock(330, .12, .7, .028)), (.42, tock(1300, .04, .8, .008) * .4), (.66, tock(360, .10, .7, .022) * .62), (.66, tock(1380, .04, .8, .007) * .25),
+                 (.82, tock(300, .12, .7, .026) * .5)), .56, .13, .3),
+    # One note higher with every square walked.
+    **{f"hop{i + 1}": (mix((0, bar(hz(n), .32, .3)), (0, tock(420, .06, .7, .012) * .35)), .34, .10, .22) for i, n in enumerate("D4 E4 F#4 A4 B4 D5".split())},
+    "out": (mix((0, tock(300, .10, 1.9, .03) * .7), (.09, bar(hz("D5"), .6, .3, .4) * .6), (.17, bar(hz("A5"), .9, .3, .6) * .6)), .50, .18, .4),
+    "cut": (mix((0, tock(170, .20, .55, .05)), (0, air(.10, 500, 4200, .1) * .5), (.10, air(.42, 500, 2600, .3) * .22), (.12, boing(.5) * .45)), .66, .16, .4),
+    "star": (mix((0, bar(hz("A5"), .7, .2, .9) * .6), (.07, bar(hz("D6"), .8, .2, .9) * .6), (.14, bar(hz("F#6"), 1.0, .2, .9) * .5)), .40, .28, .7),
+    "home": (mix((0, run(["A4", "D5", "F#5", "A5"], .07, .9, glass=.4)), (.30, bar(hz("D6"), 1.4, .3, .9) * .8), (.28, pad(["D4", "F#4", "A4"], 1.2) * .25)), .62, .28, .8),
 }
 
 os.makedirs(out, exist_ok=True)

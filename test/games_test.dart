@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,9 +6,11 @@ import 'package:toli/games/bingo.dart';
 import 'package:toli/games/doodle.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/games/guess.dart';
+import 'package:toli/games/ludo.dart';
 import 'package:toli/games/rps.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/games/tictactoe.dart';
+import 'package:toli/games/ulta.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/theme.dart';
 
@@ -40,6 +43,256 @@ void main() {
       }
       expect(g.winners, isNot(['me']));
     }
+  });
+
+  group('ludo', () {
+    /// A game where the next throws are known.
+    Ludo rigged(List<int> dice, {List<String> seats = const ['a', 'b'], int pieces = 4}) => Ludo([...seats], _Dice(dice), pieces: pieces)..start(0);
+    void roll(Ludo l) {
+      expect(l.act(l.seats[l.turn], {'roll': true}, 0), isNull);
+      l.timeout(0);
+    }
+
+    test('a six brings a piece out and rolls again, anything else passes', () {
+      final l = rigged([3, 6, 2]);
+      expect(l.act('b', {'roll': true}, 0), isNotNull, reason: 'not their turn');
+      expect(l.act('a', {'i': 0}, 0), isNotNull, reason: 'roll first');
+      roll(l);
+      expect(
+        [l.turn, l.at['a']],
+        [
+          1,
+          [-1, -1, -1, -1],
+        ],
+      );
+      roll(l);
+      expect(
+        [l.step, l.at['b']],
+        [
+          'busy',
+          [0, -1, -1, -1],
+        ],
+        reason: 'all the same, so it goes by itself',
+      );
+      expect(l.act('b', {'roll': true}, 0), isNull);
+      expect(l.rolls, 2, reason: 'a second tap does nothing');
+      l.timeout(0);
+      expect((l.step, l.turn), ('roll', 1));
+      roll(l);
+      l.timeout(0);
+      expect((l.turn, l.at['b']!.first), (0, 2));
+    });
+
+    test('three sixes in a row lose the turn', () {
+      final l = rigged([6, 6, 6]);
+      l.at['a'] = [5, 5, 5, 5];
+      for (var i = 0; i < 2; i++) {
+        roll(l);
+        if (l.step == 'move') l.act('a', {'i': 0}, 0);
+        l.timeout(0);
+      }
+      final before = [...l.at['a']!];
+      roll(l);
+      expect([l.turn, l.at['a']], [1, before]);
+    });
+
+    test('landing on a rival sends them back and rolls again, stars are safe', () {
+      // Corner 2 starts 26 squares on: its step 14 is square 40, step 21 is the star at 47.
+      final l = rigged([2, 2]);
+      l.at['a'] = [38, -1, -1, -1];
+      l.at['b'] = [14, 14, 21, -1];
+      roll(l);
+      expect(
+        [l.at['a']!.first, l.at['b']],
+        [
+          40,
+          [-1, -1, 21, -1],
+        ],
+      );
+      expect((l.last!['cut'] as List).length, 2);
+      l.timeout(0);
+      expect((l.turn, l.step), (0, 'roll'));
+      l.at['a'] = [45, -1, -1, -1];
+      roll(l);
+      expect((l.at['a']!.first, l.at['b']![2]), (47, 21));
+      l.timeout(0);
+      expect(l.turn, 1);
+    });
+
+    test('home needs the exact number, and everyone home wins', () {
+      final l = rigged([3, 1, 2]);
+      l.at['a'] = [54, 56, 56, 56];
+      l.at['b'] = [-1, -1, -1, -1];
+      roll(l);
+      expect((l.turn, l.at['a']!.first), (1, 54));
+      roll(l);
+      roll(l);
+      expect(l.winners, isNull, reason: 'the piece is still walking');
+      l.timeout(0);
+      expect(l.winners, ['a']);
+    });
+
+    test('a pick is needed only when pieces differ, and is checked', () {
+      final l = rigged([4]);
+      l.at['a'] = [5, 20, 54, -1];
+      roll(l);
+      expect(
+        [l.step, l.view('a')['can']],
+        [
+          'move',
+          [0, 1],
+        ],
+      );
+      for (final bad in [2, 3, 4, -1, '0', null]) {
+        expect(l.act('a', {'i': bad}, 0), isNotNull);
+      }
+      expect(l.act('a', {'i': 1}, 0), isNull);
+      expect(l.at['a'], [5, 24, 54, -1]);
+    });
+
+    test('the last piece walks by itself, up to the end', () {
+      final l = rigged([2, 5, 3]);
+      l.at['a'] = [56, 40, 56, 56];
+      roll(l);
+      expect([l.step, l.at['a']![1]], ['busy', 42]);
+      l.timeout(0);
+      roll(l); // b has nothing to move
+      l.at['a'] = [56, 53, 55, 56];
+      roll(l);
+      expect(
+        [l.step, l.at['a']],
+        [
+          'busy',
+          [56, 56, 55, 56],
+        ],
+        reason: 'one piece is too close for a 3, so there is no choice',
+      );
+    });
+
+    test('someone leaving never stalls the table, whatever is moving', () {
+      for (var seed = 0; seed < 40; seed++) {
+        for (final gone in ['a', 'b', 'c']) {
+          final r = Random(seed), l = Ludo(['a', 'b', 'c'], r)..start(0);
+          for (var i = 0; i < seed * 3; i++) {
+            l.timeout(0);
+          }
+          if (l.winners != null) continue;
+          l.remove(gone, 0);
+          expect(l.view('a').toString(), isNot(contains('$gone:')));
+          for (var i = 0; i < 9000 && l.winners == null; i++) {
+            l.timeout(0);
+          }
+          expect(l.winners, hasLength(1));
+        }
+      }
+    });
+
+    test('whole matches finish, and the hard CPU beats the easy one', () {
+      var hard = 0;
+      for (var seed = 0; seed < 60; seed++) {
+        final l = Ludo(seed.isEven ? ['hard', 'easy'] : ['easy', 'hard'], Random(seed), pieces: seed % 3 == 0 ? 2 : 4)..start(0);
+        while (l.winners == null) {
+          final p = l.seats[l.turn], b = l.bot(p, p == 'hard' ? 2 : 0);
+          b == null ? l.timeout(0) : expect(l.act(p, b, 0), isNull);
+        }
+        if (l.winners!.single == 'hard') hard++;
+      }
+      expect(hard, greaterThan(33));
+    });
+  });
+
+  group('ulta gaana', () {
+    final key = 'tape-${'a' * 32}';
+    Ulta sung(List<String> seats, {Map<String, int> bots = const {}}) => Ulta([...seats], Random(1), secs: 60, bots: bots)
+      ..start(0)
+      ..act(seats.first, {'song': 'Kal Ho Naa Ho', 'tape': key}, 0);
+
+    test('only the singer sends the song, and the title stays secret', () {
+      final u = Ulta(['a', 'b', 'c'], Random(1), secs: 60)..start(0);
+      expect(u.act('b', {'song': 'x', 'tape': key}, 0), isNotNull);
+      for (final bad in [
+        {'song': '  ', 'tape': key},
+        {'song': 'x' * 41, 'tape': key},
+        {'song': 'Song'},
+        {'song': 'Song', 'tape': '../etc'},
+        {'clip': true},
+      ]) {
+        expect(u.act('a', bad, 0), isNotNull, reason: '$bad');
+      }
+      expect(u.act('a', {'song': ' Tum  Hi Ho ', 'tape': key}, 0), isNull);
+      expect(u.view('a')['title'], 'Tum Hi Ho');
+      expect('${u.view('b')}'.contains('Tum'), isFalse);
+      expect('${u.view('watcher')}'.contains('Tum'), isFalse);
+      expect(u.act('b', {'guess': 'tumhi ho'}, 1000), isNull);
+      // The rest get a last call, and the right answer does not leak to them.
+      expect((u.winners, u.deadline), (null, 1000 + Ulta.lastMs));
+      expect('${u.view('c')}'.toLowerCase().contains('tum'), isFalse);
+      expect(u.act('b', {'guess': 'again'}, 1100), isNotNull);
+      expect(u.act('c', {'guess': 'Tum hi ho'}, 2000), isNull);
+      expect(u.winners, ['b', 'c'], reason: 'everyone who has it wins');
+      expect(u.view('watcher')['title'], 'Tum Hi Ho');
+    });
+
+    test('spelling is forgiven, other songs are not', () {
+      for (final (a, b, yes) in [
+        ('kal ho na ho', 'Kal Ho Naa Ho', true),
+        ('Jhukega nahin', 'Jhukega nahi', true),
+        ('ruko jara sabar karo', 'Ruko zara sabar karo', true),
+        ('sabar karo zara', 'Ruko zara sabar karo', false),
+        ('kesariya', 'Kesariya tera ishq hai', false),
+        ('kesariya tera', 'Kesariya tera ishq', true),
+        ('तुम ही हो', 'तुम ही हो', true),
+        ('ho', 'Kal ho naa ho', false),
+        ('??', 'x', false),
+      ]) {
+        expect(Ulta.same(a, b), yes, reason: '$a / $b');
+      }
+    });
+
+    test('the singer may take a guess that was only spelled wrong', () {
+      final u = sung(['a', 'b', 'c']);
+      expect(u.act('a', {'yes': 0}, 0), isNotNull, reason: 'no answers yet');
+      expect(u.act('b', {'guess': 'wrong one'}, 0), isNull);
+      expect(u.act('c', {'guess': 'KHNH'}, 0), isNull);
+      expect(u.act('b', {'yes': 1}, 0), isNotNull, reason: 'only the singer judges');
+      expect(u.winners, isNull);
+      expect(u.act('a', {'yes': 1}, 0), isNull);
+      expect(u.act('a', {'yes': 1}, 0), isNotNull);
+      expect(u.winners, isNull);
+      u.act('b', {'out': true}, 0);
+      expect(u.winners, ['c']);
+      final cpu = Ulta(['x', 'b'], Random(1), secs: 60, bots: {'x': 1})..start(0);
+      expect(cpu.act('x', cpu.bot('x', 1)!, 0), isNull);
+      expect(cpu.act('b', {'guess': Ulta.clips[cpu.clip!].$2}, 0), isNull);
+      expect(cpu.winners, ['b']);
+    });
+
+    test('nobody gets it, everybody gives up, people leave', () {
+      final late_ = sung(['a', 'b'])..timeout(0);
+      expect(late_.winners, ['a']);
+      final silent = Ulta(['a', 'b'], Random(1), secs: 60)
+        ..start(0)
+        ..timeout(0);
+      expect(silent.winners, isEmpty);
+      final quit = sung(['a', 'b', 'c'])..act('b', {'out': true}, 0);
+      expect(quit.act('b', {'guess': 'Kal ho naa ho'}, 0), isNotNull);
+      expect(quit.winners, isNull);
+      quit.remove('c', 0);
+      expect(quit.winners, ['a'], reason: 'nobody is left to guess');
+      expect((sung(['a', 'b', 'c'])..remove('a', 0)).winners, isEmpty);
+      final many = sung(['a', 'b']);
+      for (var i = 0; i < Ulta.maxTries; i++) {
+        expect(many.act('b', {'guess': 'try number $i'}, 0), isNull);
+      }
+      expect(many.act('b', {'guess': 'Kal ho naa ho'}, 0), isNotNull);
+    });
+
+    test('every CPU clip is in the app, both ways', () {
+      for (final (n, (file, _, _)) in Ulta.clips.indexed) {
+        expect(File('assets/voice/$file.mp3').existsSync(), isTrue, reason: file);
+        expect(File('assets/rev/$n.mp3').existsSync(), isTrue, reason: file);
+      }
+    });
   });
 
   test('bingo: cards, calls and marks', () {
@@ -250,4 +503,14 @@ void main() {
       }
     }
   });
+}
+
+/// Throws the given numbers, in order.
+class _Dice implements Random {
+  _Dice(this.next);
+  final List<int> next;
+  @override
+  int nextInt(int max) => next.removeAt(0) - 1;
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

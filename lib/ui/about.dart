@@ -191,7 +191,7 @@ class _DedicationState extends State<_Dedication> {
               ],
             ),
           ),
-          if (_burst > 0) Positioned.fill(child: Confetti(key: ValueKey(_burst))),
+          if (_burst > 0) Positioned.fill(child: Confetti(Party.confetti, key: ValueKey(_burst))),
         ],
       ),
     ),

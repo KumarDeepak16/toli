@@ -85,6 +85,43 @@ class Store {
     _save();
   }
 
+  /// Sounds kept on top of the board, newest first.
+  List<String> get pins => [
+    for (final p in _j['pins'] as List? ?? const [])
+      if (p is String) p,
+  ];
+
+  void pin(String key) {
+    final now = pins;
+    _j['pins'] = now.contains(key) ? ([...now]..remove(key)) : [key, ...now].take(12).toList();
+    _save();
+  }
+
+  // --- sounds recorded on this phone ---
+
+  static const maxSounds = 12;
+  List<({String id, String name})> get sounds => [
+    for (final s in _j['sounds'] as List? ?? const [])
+      if (s case {'id': final String id, 'name': final String name} when isId(id)) (id: id, name: name),
+  ];
+
+  File soundFile(String id) => File('${dir.path}/sounds/$id.wav');
+
+  void _saveSounds(Iterable<({String id, String name})> all) {
+    _j['sounds'] = [
+      for (final s in all) {'id': s.id, 'name': s.name},
+    ];
+    _save();
+  }
+
+  void addSound(String id, String name) => _saveSounds([(id: id, name: name), ...sounds].take(maxSounds));
+
+  void dropSound(String id) {
+    _saveSounds(sounds.where((s) => s.id != id));
+    final f = soundFile(id);
+    if (f.existsSync()) f.deleteSync();
+  }
+
   // --- rooms made on this phone ---
 
   List<SavedRoom> get rooms => [for (final r in _j['rooms'] as List? ?? const []) ?SavedRoom.parse(r)];
