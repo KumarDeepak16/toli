@@ -3,6 +3,7 @@ import 'package:solar_icons/solar_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app.dart';
+import '../core/usage.dart';
 import '../net/code.dart';
 import 'art.dart';
 import 'buddy.dart';
@@ -205,35 +206,43 @@ Future<void> showPrivacy(BuildContext context) => sheet<void>(
     children: [
       Text('Your data', style: T.display(28)),
       const SizedBox(height: 4),
-      Text('Toli has no server and no account, so there is nowhere to send it.', style: T.body(16, color: C.dim)),
+      Text('Toli has no account, and your games and chats never reach us.', style: T.body(16, color: C.dim)),
       const SizedBox(height: 10),
-      for (final (icon, color, title, text) in const [
-        (SolarIconsBold.smartphone, C.green, 'Stays on this phone', 'Your player, results, chats and files. Clear them any time in Stats.'),
-        (
+      for (final (icon, color, title, text) in [
+        const (SolarIconsBold.smartphone, C.green, 'Stays on this phone', 'Your player, results, chats and files. Clear them any time in Stats.'),
+        const (
           SolarIconsBold.lockKeyhole,
           C.blue,
           'Sealed between phones',
           'Moves, chat, files and voice are encrypted and go straight to the phones in your room. The host phone passes chat and files on.',
         ),
-        (
+        const (
           SolarIconsBold.global,
           C.violet,
           'When you play over the internet',
           'Public relay and STUN servers help the phones find each other. They see your IP address, never the room code, your name or what you say.',
         ),
-        (
+        const (
           SolarIconsBold.microphone,
           C.coral,
           'Microphone',
           'Only on while the button is red, and only for friends who say yes. It turns off when you leave the app.',
         ),
-        (
+        const (
           SolarIconsBold.downloadMinimalistic,
           C.sky,
           'Updates',
           'On start, Toli asks GitHub if there is a newer version. GitHub sees your IP address, nothing about you.',
         ),
-        (SolarIconsBold.eyeClosed, C.ink, 'No tracking', 'No ads, no analytics, no crash reports.'),
+        if (Usage.url.isEmpty)
+          const (SolarIconsBold.eyeClosed, C.ink, 'No tracking', 'No ads, no analytics, no crash reports.')
+        else
+          const (
+            SolarIconsBold.chart,
+            C.ink,
+            'How Toli is used',
+            'If you allow it: a random number for this phone, your player name, country, Android and app version, and how long and which games you play each day. It goes to a Google Sheet only the maker reads. Turn it off in Settings. No ads.',
+          ),
       ])
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 9),

@@ -11,7 +11,7 @@ import 'theme.dart';
 
 Future<void> joinRoom(NavigatorState nav, String code, {String? token}) {
   Device.call<void>('ask');
-  final room = enter(newGuest(code))..token = token;
+  final room = enter(newGuest(code))..token = token ?? store.seatIn(code);
   room.join();
   return nav.push(screen<void>(const RoomScreen()));
 }

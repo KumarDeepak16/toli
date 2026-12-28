@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/games/game.dart';
+import 'package:toli/net/code.dart';
+import 'package:toli/net/lan.dart';
 import 'package:toli/net/link.dart';
 import 'package:toli/net/room.dart';
 
@@ -79,6 +81,110 @@ void main() {
     expect(again.chat.items.last.seq, greaterThan(again.chat.items[1].seq));
     await back.leave();
     await again.leave();
+  });
+
+  test('someone who left can come back while the room stays open', () async {
+    final h = await hostOn(48108);
+    final me = person('Asha');
+    final g = GuestRoom(me, hub(), h.code, dials: [dialTo(48108)]);
+    expect(await g.join(), isTrue);
+    await g.leave();
+    await until(() => h.players.value.length == 1);
+    final again = GuestRoom(me, hub(), h.code, dials: [dialTo(48108)]);
+    expect(await again.join(), isTrue, reason: again.ended);
+    await again.leave();
+    await h.leave();
+  });
+
+  test('a new code keeps everyone inside, lets them come back, and turns old invites away', () async {
+    final h = await hostOn(48109);
+    final lines = <WebSocket>[], old = h.code;
+    final g = GuestRoom(person('Asha'), hub(), old, dials: [dialTo(48109, lines)]);
+    expect(await g.join(), isTrue);
+    expect(await h.renew(), isTrue);
+    expect(h.code, isNot(old));
+    await until(() => g.code == h.code, 'the guest learns the new code');
+    expect(g.net.value, Net.live);
+    expect(await GuestRoom(person('Late'), hub(), old, dials: [dialTo(48109)]).join(), isFalse);
+    final fresh = GuestRoom(person('Kabir'), hub(), h.code, dials: [dialTo(48109)]);
+    expect(await fresh.join(), isTrue);
+    await lines.last.close();
+    await until(() => g.net.value == Net.reconnecting);
+    await until(() => g.net.value == Net.live, 'back in with the new code');
+    for (final r in [fresh, g, h]) {
+      await r.leave();
+    }
+    expect(await h.renew(), isFalse, reason: 'only while the room is open');
+  });
+
+  test('an app that is too old, on either side, is told which one to update', () async {
+    /// Answers the first hello with [no], as a host of another version does.
+    Future<GuestRoom> meet(int port, Map<String, dynamic> no) async {
+      final code = newCode(), keys = await RoomKeys.derive(code);
+      final lan = await LanServer.start(keys, port: port, (raw) async {
+        final link = await SecureLink.open(raw, keys.psk, host: true);
+        link.onMessage = (_) {
+          link.send({'t': 'deny', ...no});
+          link.drainAndClose();
+        };
+      });
+      final g = GuestRoom(person('Asha'), hub(), code, dials: [dialTo(port)]);
+      expect(await g.join(), isFalse);
+      await lan.stop();
+      return g;
+    }
+
+    final before = await meet(48110, {'why': 'Update Toli on both phones to play together'});
+    expect((before.net.value, before.out), (Net.closed, Out.oldHost), reason: 'hosts up to 1.1.2 send no number');
+    expect((await meet(48111, {'why': 'x', 'v': protocol - 1})).out, Out.oldHost);
+    expect((await meet(48112, {'why': 'x', 'v': protocol + 1})).out, Out.oldMe);
+    expect((await meet(48113, {'why': 'This room is full', 'v': protocol})).out, Out.denied);
+
+    // The host hears about it too, and an old guest gets a line it can show.
+    final h = await hostOn(48114);
+    final said = <String>[];
+    h.notices.listen((n) => said.add(n.text));
+    final keys = await RoomKeys.derive(h.code);
+    final link = await SecureLink.open((await dialTo(48114)(keys))!, keys.psk, host: false);
+    final heard = <Map<String, dynamic>>[];
+    link
+      ..onMessage = heard.add
+      ..send({'t': 'hello', 'v': protocol - 1, 'id': randomId(), 'name': 'Kabir', 'look': look});
+    await until(() => heard.isNotEmpty);
+    expect((heard.first['t'], heard.first['v']), ('deny', protocol));
+    expect(heard.first['why'], contains('older'));
+    expect(said.single, contains('Kabir has an older Toli'));
+    await h.leave();
+  });
+
+  test('a race over the network: all load, start together, see each other, first one home wins', () async {
+    final h = await hostOn(48115);
+    final gs = [
+      for (final n in ['Asha', 'Kabir']) GuestRoom(person(n), hub(), h.code, dials: [dialTo(48115)]),
+    ];
+    expect(await Future.wait(gs.map((g) => g.join())), everyElement(isTrue));
+    final all = <Room>[h, ...gs];
+    String? step(Room r) => r.match.value?.g?['step'] as String?;
+    expect(h.start('hexgl', 1, {}, [for (final r in all) r.me.id]), isNull);
+    await until(() => all.every((r) => step(r) == 'load'));
+    expect({for (final r in all) r.match.value!.g!['seed']}, hasLength(1), reason: 'the same luck on every phone');
+    h.act({'ready': true});
+    gs[0].act({'ready': true});
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(all.map(step), everyElement('load'), reason: 'one is still loading');
+    gs[1].act({'ready': true});
+    final started = <DateTime>[];
+    await Future.wait([for (final r in all) until(() => step(r) == 'run').then((_) => started.add(DateTime.now()))]);
+    expect(started.last.difference(started.first), lessThan(const Duration(milliseconds: 150)));
+    h.act({'score': 400});
+    gs[0].act({'score': 700});
+    await until(() => all.every((r) => '${(r.match.value!.g!['scores'] as Map).values.toList()}' == '[400, 700, 0]'));
+    gs[0].act({'score': 1000, 'over': true});
+    await until(() => all.every((r) => r.match.value!.phase == Phase.matchEnd));
+    expect([for (final r in all) r.match.value!.champs.single], everyElement(gs[0].me.id));
+    for (final r in all.reversed) {
+      await r.leave();
+    }
   });
 
   test('dropped guest gets the same seat, the game and missed chat back', () async {

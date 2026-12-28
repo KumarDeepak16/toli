@@ -24,6 +24,7 @@ class GuestRoom extends Room {
 
   /// Why the room ended, when it did.
   String ended = '';
+  Out out = Out.closed;
 
   @override
   bool get isHost => false;
@@ -36,7 +37,7 @@ class GuestRoom extends Room {
       if (await _attempt()) return true;
     }
     if (net.value == Net.joining) {
-      ended = 'No open room answered. Check the code, and that the host has the room open';
+      ended = 'No open room answered. Check that the host has it open, or ask for a new invite';
       net.value = Net.lost;
     }
     return false;
@@ -89,7 +90,7 @@ class GuestRoom extends Room {
           chatFirst = m['chat'] == true;
           welcome.complete(true);
         } else if (m['t'] == 'deny') {
-          _end(m['why'] is String ? m['why'] as String : 'The host said no');
+          _deny(m);
           if (!welcome.isCompleted) welcome.complete(false);
           link.close();
         } else {
@@ -169,6 +170,29 @@ class GuestRoom extends Room {
     }
   }
 
+  void _deny(Json m) {
+    final why = m['why'] is String ? m['why'] as String : 'The host said no', v = intOf(m['v']);
+    // Up to 1.1.2 a host sends no number with its no, only this line.
+    final old = v == null ? why.startsWith('Update Toli') : v < protocol;
+    out = old
+        ? Out.oldHost
+        : (v ?? 0) > protocol
+        ? Out.oldMe
+        : Out.denied;
+    _end(switch (out) {
+      Out.oldHost => 'The host has an older version of Toli. Ask them to update it, then join again',
+      Out.oldMe => 'This room needs a newer version of Toli than yours. Update it, then join again',
+      _ => why,
+    });
+  }
+
+  Future<void> _renewed(String next) async {
+    final keys = await RoomKeys.derive(next);
+    if (_left) return;
+    _keys = keys;
+    code = next;
+  }
+
   void _end(String why) {
     if (net.value == Net.closed) return;
     ended = why;
@@ -212,7 +236,10 @@ class GuestRoom extends Room {
         if (m['from'] case final String from) _hear(from, m['d']);
       case 'err':
         if (m['text'] case final String t) _notify('error', t);
+      case 'code':
+        if (parseCode('${m['code']}') case final next?) unawaited(_renewed(next));
       case 'bye':
+        out = Out.closed;
         _end(m['why'] is String ? m['why'] as String : 'The host closed the room');
         link.close();
     }

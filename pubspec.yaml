@@ -1,7 +1,7 @@
 name: toli
 description: "Toli: Ludo, Rewind, Bingo, Doodle and more between phones. No server, no account."
 publish_to: 'none'
-version: 1.1.2+6
+version: 1.2.0+7
 
 environment:
   sdk: ^3.14.4
@@ -23,6 +23,8 @@ dependencies:
   share_plus: ^13.3.1
   solar_icons: ^0.2.0
   url_launcher: ^6.3.3
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
 
 dev_dependencies:
   flutter_test:
@@ -36,6 +38,30 @@ flutter:
     - assets/voice/
     - assets/cast/
     - assets/brand/
+    - assets/fonts/
+    - assets/arcade/
+    - assets/arcade/2048/
+    - assets/arcade/hexgl/
+    - assets/arcade/maze/
+    - assets/arcade/hexgl/audio/
+    - assets/arcade/hexgl/geometries/bonus/base/
+    - assets/arcade/hexgl/geometries/booster/
+    - assets/arcade/hexgl/geometries/ships/feisar/
+    - assets/arcade/hexgl/geometries/tracks/cityscape/
+    - assets/arcade/hexgl/geometries/tracks/cityscape/bonus/
+    - assets/arcade/hexgl/js/
+    - assets/arcade/hexgl/libs/
+    - assets/arcade/hexgl/textures/bonus/base/
+    - assets/arcade/hexgl/textures/hud/
+    - assets/arcade/hexgl/textures/ships/feisar/
+    - assets/arcade/hexgl/textures/ships/feisar/booster/
+    - assets/arcade/hexgl/textures/skybox/dawnclouds/
+    - assets/arcade/hexgl/textures/tracks/cityscape/
+    - assets/arcade/hexgl/textures/tracks/cityscape/scrapers1/
+    - assets/arcade/hexgl/textures/tracks/cityscape/scrapers2/
+    - assets/arcade/hexgl/textures/tracks/cityscape/start/
+    - assets/arcade/tower/
+    - assets/arcade/tower/assets/
   fonts:
     - family: Anek
       fonts:

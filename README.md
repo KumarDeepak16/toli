@@ -25,9 +25,15 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 | **Rewind** | 2 to 8 | Everyone records a song and sends only its reverse. Sing the sound you got, play yours in reverse, and name the song in 2 chances. Its singer says right or wrong. Live players only |
 | **Doodle** | 2 to 8 | One player picks a word, everybody draws it, the room votes |
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
+| **HexGL** | 2 to 8 | A 3D race, one lap, all at once. Hold left or right to steer. Your friends' ships are on the track |
+| **Tower** | 2 to 8 | Drop floor on floor, all at once. Three misses and you are out |
+| **Maze** | 2 to 8 | Four patterns, three levels, one maze for all. You see where the others are, but not the way they took. First at the star wins |
+| **2048** | 2 to 8 | The same tiles for everyone, against the clock |
 | **Tic Tac Toe** | 2 | Three in a row |
 | **Stone Paper Scissors** | 2 to 8 | All hands at once, losers drop out |
 | **Guess the Number** | 2 to 8 | Everyone hides a number. Crack the next player's before yours is cracked |
+
+HexGL, Tower and 2048 are built on open-source games by others, see [assets/arcade](assets/arcade/README.md).
 
 Every game except Rewind has a CPU at three strengths. All have a turn timer, short rules, and best of 1, 3, 5 or 7.
 
@@ -76,7 +82,8 @@ On the same Wi-Fi or hotspot, phones find each other directly. Over the internet
 - Names, chats, drawings and history stay on the phones in the room
 - The microphone is used only while you record or talk. Songs for Rewind live in temporary files, and friends' sounds are cleared when the next room opens
 - Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
-- No analytics, no account, no tracking
+- No account, no ads
+- The app can report how it is used, only if you allow it: a random number for the phone, the player name, the country, Android and app version, and minutes and matches for each day. It asks first, and Settings turns it off. The script that receives it is in [tool/usage](tool/usage/Code.gs)
 - On start, the app asks GitHub whether there is a newer version. GitHub sees your IP address, nothing about you
 - The relays and the public STUN server see your IP address when you play over the internet, but not what you send
 - The encryption uses standard parts but has not been audited
@@ -90,6 +97,7 @@ flutter pub get
 flutter run                                   # debug, on a phone or emulator
 flutter test                                  # rules, network, every screen on three sizes
 flutter build apk --release --split-per-abi   # signs with android/key.properties when it exists
+# With usage numbers: put your link into env.json (see env.example.json), then add --dart-define-from-file=env.json
 ```
 
 | Folder | What lives there |

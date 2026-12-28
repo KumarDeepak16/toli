@@ -87,6 +87,7 @@ Future<Link> _opened(RTCPeerConnection pc, RTCDataChannel ch) async {
 Future<Link?> rtcDial(RoomKeys keys) async {
   final relay = Relay(keys);
   RTCPeerConnection? pc;
+  Timer? again;
   try {
     final sid = randomId(8);
     final answer = Completer<Map<String, dynamic>>();
@@ -98,6 +99,8 @@ Future<Link?> rtcDial(RoomKeys keys) async {
     final ch = await pc.createDataChannel('toli', RTCDataChannelInit()..ordered = true);
     final offer = await _gathered(pc, await pc.createOffer({}));
     if (!await relay.post('host', {'sid': sid, 'sdp': offer.sdp})) throw TimeoutException('No relay');
+    // Relays keep nothing, so a host that was just reconnecting misses a single knock.
+    again = Timer.periodic(const Duration(seconds: 4), (_) => answer.isCompleted ? null : relay.post('host', {'sid': sid, 'sdp': offer.sdp}));
     final a = await answer.future.timeout(const Duration(seconds: 12));
     await pc.setRemoteDescription(RTCSessionDescription(a['sdp'] as String, 'answer'));
     return await _opened(pc, ch);
@@ -105,6 +108,7 @@ Future<Link?> rtcDial(RoomKeys keys) async {
     await pc?.dispose().catchError((_) {});
     return null;
   } finally {
+    again?.cancel();
     relay.close();
   }
 }
@@ -116,11 +120,21 @@ class RtcDoor {
   final void Function(Link) onLink;
   int _busy = 0;
 
+  /// Knocks already taken, with the answer once there is one. A guest who asks again missed it.
+  final Map<String, String?> _taken = {};
+
   Future<bool> open() => _relay.listen('host', _answer);
 
   Future<void> _answer(Map<String, dynamic> n) async {
     final sid = n['sid'], sdp = n['sdp'];
-    if (sid is! String || !RegExp(r'^[0-9a-f]{16}$').hasMatch(sid) || sdp is! String || _busy >= 8) return;
+    if (sid is! String || !RegExp(r'^[0-9a-f]{16}$').hasMatch(sid) || sdp is! String) return;
+    if (_taken.containsKey(sid)) {
+      if (_taken[sid] case final a?) await _relay.post(sid, {'sdp': a});
+      return;
+    }
+    if (_busy >= 8) return;
+    _taken[sid] = null;
+    if (_taken.length > 40) _taken.remove(_taken.keys.first);
     _busy++;
     RTCPeerConnection? pc;
     try {
@@ -131,6 +145,7 @@ class RtcDoor {
       };
       await pc.setRemoteDescription(RTCSessionDescription(sdp, 'offer'));
       final answer = await _gathered(pc, await pc.createAnswer({}));
+      _taken[sid] = answer.sdp;
       await _relay.post(sid, {'sdp': answer.sdp});
       onLink(await _opened(pc, await channel.future.timeout(const Duration(seconds: 20))));
     } catch (_) {

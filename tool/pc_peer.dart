@@ -1,12 +1,14 @@
 // Plays Toli from a computer against a phone or emulator on the same network.
 //   flutter test tool/pc_peer.dart --dart-define=CODE=K7M29QXA --dart-define=AT=127.0.0.1   join a room
 //   flutter test tool/pc_peer.dart                                                         open a room
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/core/post.dart';
 import 'package:toli/core/wav.dart';
+import 'package:toli/games/arcade.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/files.dart';
@@ -85,6 +87,21 @@ void main() {
     void turn() {
       final m = room.match.value, g = m?.g;
       if (m == null || g == null || m.phase != Phase.play) return;
+      if (Arcade.kinds.contains(m.kind)) {
+        final step = '${m.id}${m.round}${g['step']}';
+        if (step == last) return;
+        last = step;
+        if (g['step'] == 'load') room.act({'ready': true});
+        if (g['step'] == 'run') {
+          var n = 0;
+          Timer.periodic(const Duration(seconds: 1), (t) {
+            final now = room.match.value;
+            if (now == null || now.phase != Phase.play || '${now.id}${now.round}${now.g?['step']}' != step) return t.cancel();
+            room.act({'score': n = min(Arcade.lap, n + (m.kind == 'hexgl' ? 9 : 25)), 'over': Arcade.races.contains(m.kind) && n == Arcade.lap});
+          });
+        }
+        return;
+      }
       if (m.kind == 'ulta') {
         sing(m, g);
         return;

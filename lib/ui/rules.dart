@@ -21,6 +21,26 @@ const _rules = {
     'Everybody draws it before the timer runs out.',
     'All drawings show up together. The room votes, the best one takes the round.',
   ],
+  'tower': [
+    'A floor swings on the hook. Tap to let it drop.',
+    'Land it right on top for a golden floor. Golden floors in a row are worth more and more.',
+    'Three misses and you are out. Most points when time is up wins.',
+  ],
+  '2048': [
+    'Swipe to slide all tiles. Two of the same become one, worth double.',
+    'Everybody gets the same tiles, against the clock.',
+    'A full board with no move left ends your round. Most points win.',
+  ],
+  'hexgl': [
+    'One lap, all from the same line. The ship drives by itself.',
+    'Hold the left or right side to steer. Blue strips on the road give a boost.',
+    'Walls cost speed, a fall costs seconds. First over the line wins.',
+  ],
+  'maze': [
+    'One maze for everyone. The first at the star wins.',
+    'Drag anywhere on the screen. Your player goes as far as your finger does, and stops when it stops.',
+    'You leave a line behind you. Of the others you only see where they are, not the way they took.',
+  ],
   'bingo': [
     'Shuffle your card of 1 to 25, or swap numbers, then lock it.',
     'Take turns calling a number. It gets crossed on every card.',

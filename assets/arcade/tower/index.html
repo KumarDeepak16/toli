@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tower</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="../base.css">
+<style>
+  /* The game writes its numbers in a font of this name. */
+  @font-face { font-family: wenxue; src: url(../../fonts/AnekLatin.ttf); font-weight: 100 800; }
+  body { background: #c8ff96; }
+  canvas { display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<script src="../bridge.js"></script>
+<script src="main.js"></script>
+<script src="watch.js"></script>
+<script>
+  (function () {
+    window.sharp = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
+    var h = window.innerHeight, w = Math.min(window.innerWidth, h / 1.25), points = 0, started = false;
+    var game = window.game = window.TowerGame({
+      width: w, height: h, canvasId: 'canvas', soundOn: arcade.sound,
+      setGameScore: function (n) { if (watchTower.on) return; points = n; arcade.score(n); arcade.buzz(); },
+      setGameFailed: function (n) { if (watchTower.on) return; arcade.buzz(true); if (n >= 3) arcade.over(points); },
+    });
+    game.playBgm = game.pauseBgm = function () {};
+    // Floors, hearts and points move below the bar of the app.
+    var paint = game.endAnimate;
+    game.endAnimate = function (e, t) { e.ctx.save(); e.ctx.translate(0, arcade.top * window.sharp); paint(e, t); e.ctx.restore(); watchTower.tick(); };
+    watchTower.init(game);
+    var told = false;
+    game.load(function () {
+      if (told) return;
+      told = true;
+      game.init();
+      arcade.ready(function () { if (!started) { started = true; game.start(); } }, function () { game.touchStartListener = function () {}; });
+    }, function () {});
+  })();
+</script>
+</body>
+</html>

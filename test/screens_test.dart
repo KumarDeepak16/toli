@@ -94,6 +94,59 @@ void main() {
       then: (t) => t.tap(find.text('open')),
     ),
   );
+  testWidgets('one or more CPUs can be picked, and added to a room', (t) async {
+    Setup? got;
+    Widget sheetWith(SetupSheet s) => MaterialApp(
+      theme: theme(),
+      home: Builder(
+        builder: (c) => Scaffold(
+          body: Center(child: Pill('open', onTap: () async => got = await sheet<Setup>(c, (_) => s))),
+        ),
+      ),
+    );
+    Future<void> open(SetupSheet s) async {
+      t.view.physicalSize = const Size(393 * 2, 1400 * 2);
+      t.view.devicePixelRatio = 2;
+      await t.pumpWidget(sheetWith(s));
+      await t.tap(find.text('open'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    Future<void> start() async {
+      await t.tap(find.text('Start'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    final ludo = games.firstWhere((g) => g.kind == 'ludo');
+    await open(SetupSheet(ludo, solo: true));
+    expect(find.textContaining('4 players'), findsOneWidget, reason: 'a full Ludo board to begin with');
+    for (final (i, left) in [(0, 2), (1, 1), (2, 1)]) {
+      await t.tap(find.text(rivals[i].name));
+      await t.pump();
+      expect(find.textContaining('CPUs'), left > 1 ? findsOneWidget : findsNothing, reason: 'the last one cannot be taken away');
+    }
+    await start();
+    expect(got!.rivals, {2});
+
+    await open(SetupSheet(games.firstWhere((g) => g.kind == 'ttt'), solo: true));
+    await t.tap(find.text(rivals[0].name));
+    await t.pump();
+    await start();
+    expect(got!.rivals, {0}, reason: 'two at the board, so one CPU');
+
+    final h = host(1);
+    await open(SetupSheet(ludo, players: h.players.value, me: h.me.id, onCpu: () => h.addBot('Golu', rivals[0].look, 0) == null ? h.players.value.last : null));
+    await t.tap(find.text('CPU'));
+    await t.pump();
+    await start();
+    expect(got!.seats, [for (final p in h.players.value) p.id]);
+    expect(got!.seats, hasLength(3));
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 8));
+    t.view.reset();
+  });
   testWidgets('lobby', (t) async {
     host(3);
     await shoot(t, '05-lobby', () => const RoomScreen());

@@ -72,6 +72,13 @@ class Store {
     _save();
   }
 
+  /// What [Usage] keeps: a random id, the days not sent yet, messages already shown.
+  Map<String, dynamic> get usage => {...?(_j['usage'] as Map?)};
+  set usage(Map<String, dynamic> u) {
+    _j['usage'] = u;
+    _save();
+  }
+
   /// The last room joined, so a closed app can walk back in.
   ({String code, String token, DateTime at})? get lastRoom {
     if (_j['room'] case {'code': final String c, 'token': final String t, 'at': final int at}) {
@@ -82,8 +89,19 @@ class Store {
 
   void saveRoom(String? code, String? token) {
     _j['room'] = code == null ? null : {'code': code, 'token': token, 'at': DateTime.now().millisecondsSinceEpoch};
+    if (code != null && token != null) {
+      final all = {...?(_j['seats'] as Map?)}..remove(code);
+      _j['seats'] = {code: token, for (final e in all.entries.take(9)) e.key: e.value};
+    }
     _save();
   }
+
+  /// Proof for the seat this phone had in a room, for a guest who opens the invite again while
+  /// the host still keeps the seat.
+  String? seatIn(String code) => switch ((_j['seats'] as Map?)?[code]) {
+    final String t => t,
+    _ => null,
+  };
 
   /// Sounds kept on top of the board, newest first.
   List<String> get pins => [
@@ -128,7 +146,8 @@ class Store {
 
   /// Newest first. Old ones past the limit go, together with their chats.
   void keepRoom(SavedRoom r) {
-    final all = [r, ...rooms.where((x) => x.code != r.code)];
+    // Same chat, new code: still the same room.
+    final all = [r, ...rooms.where((x) => x.code != r.code && x.log != r.log)];
     _j['rooms'] = [for (final x in all.take(20)) x.toJson()];
     _save();
     all.skip(20).forEach(_dropLog);

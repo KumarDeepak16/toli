@@ -144,7 +144,8 @@ class _Arena extends StatefulWidget {
 class _ArenaState extends State<_Arena> with TickerProviderStateMixin {
   /// The part of the throw at which fists open.
   static const _lands = .68;
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1550));
+  // The throw is the game, not decoration: it plays in battery saver too, at its own speed.
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1550), animationBehavior: AnimationBehavior.preserve);
   late final _idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 950));
 
   @override
@@ -157,7 +158,7 @@ class _ArenaState extends State<_Arena> with TickerProviderStateMixin {
   @override
   void didUpdateWidget(_Arena old) {
     super.didUpdateWidget(old);
-    if (widget.show && !old.show) Calm.on.value ? _c.value = 1 : _c.forward(from: 0);
+    if (widget.show && !old.show) _c.forward(from: 0);
     _sway();
   }
 

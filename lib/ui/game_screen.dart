@@ -5,6 +5,7 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
 import '../core/level.dart';
+import '../games/arcade.dart';
 import '../games/game.dart';
 import '../net/room.dart';
 import '../net/talk.dart';
@@ -13,6 +14,7 @@ import 'board.dart';
 import 'more.dart';
 import 'buddy.dart';
 import 'chat.dart';
+import 'games/arcade_view.dart';
 import 'games/bingo_view.dart';
 import 'games/doodle_view.dart';
 import 'games/guess_view.dart';
@@ -44,6 +46,19 @@ class GameScreen extends StatelessWidget {
       // Drawing gets the whole screen.
       if (m.kind == 'doodle' && m.phase == Phase.play && (step == 'draw' || step == 'collect') && m.seats.contains(room.me.id)) {
         return DrawScreen(m, room, talk, key: ValueKey('draw${m.id}${m.round}'));
+      }
+      // So do the games everyone plays at once.
+      if (Arcade.kinds.contains(m.kind) && m.phase != Phase.intro && g != null) {
+        return Scaffold(
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: ArcadeView(m, room, talk, key: ValueKey('${m.id}/${m.round}'), onLeave: onLeave),
+              ),
+              ..._after(m),
+            ],
+          ),
+        );
       }
       // Drawings and songs stay up for a while. Those who have seen enough tap, and all together move on.
       final look = m.phase == Phase.roundEnd && Match.lookMs.containsKey(m.kind) && m.seats.contains(room.me.id);
@@ -100,11 +115,7 @@ class GameScreen extends StatelessWidget {
                 ),
                 if (floats && Dock.fits(context) && MediaQuery.viewInsetsOf(context).bottom == 0)
                   Positioned(right: 14, bottom: MediaQuery.paddingOf(context).bottom + 74, child: FloatDock(room, talk)),
-                if (m.phase == Phase.roundEnd && m.winners!.contains(room.me.id))
-                  Positioned.fill(child: Confetti(Party.of(m), key: ValueKey('party${m.round}'))),
-                if (m.round > 1 && (m.phase == Phase.intro || m.phase == Phase.play))
-                  Positioned.fill(child: _Flash(m, room, key: ValueKey('flash${m.id}${m.round}'))),
-                if (m.phase == Phase.matchEnd) _MatchEnd(m, room, talk, solo: solo, onLeave: onLeave),
+                ..._after(m),
               ],
             ),
           ),
@@ -115,6 +126,13 @@ class GameScreen extends StatelessWidget {
 }
 
 extension on GameScreen {
+  /// What lies over a board: the party, the flash between rounds, and the end.
+  List<Widget> _after(MatchView m) => [
+    if (m.phase == Phase.roundEnd && m.winners!.contains(room.me.id)) Positioned.fill(child: Confetti(Party.of(m), key: ValueKey('party${m.round}'))),
+    if (m.round > 1 && (m.phase == Phase.intro || m.phase == Phase.play)) Positioned.fill(child: _Flash(m, room, key: ValueKey('flash${m.id}${m.round}'))),
+    if (m.phase == Phase.matchEnd) _MatchEnd(m, room, talk, solo: solo, onLeave: onLeave),
+  ];
+
   bool _lost(MatchView m) => m.phase == Phase.roundEnd && m.seats.contains(room.me.id) && (m.winners?.isNotEmpty ?? false) && !m.winners!.contains(room.me.id);
 }
 
@@ -218,7 +236,7 @@ class _Clock extends StatelessWidget {
 }
 
 Widget clock(MatchView m, {double size = 40}) =>
-    m.endsAt != null && m.phase == Phase.play && !(m.kind == 'rps' && m.g?['show'] == true) && m.g?['step'] != 'busy'
+    m.endsAt != null && m.phase == Phase.play && !(m.kind == 'rps' && m.g?['show'] == true) && !const ['busy', 'load', 'go'].contains(m.g?['step'])
     ? Countdown(endsAt: m.endsAt!, span: m.span, size: size)
     : SizedBox.square(dimension: size);
 

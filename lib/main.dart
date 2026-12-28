@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app.dart';
 import 'core/store.dart';
+import 'core/usage.dart';
 import 'net/code.dart';
 import 'ui/home.dart';
 import 'ui/buddy.dart';
@@ -26,7 +28,19 @@ Future<void> main() async {
   await Calm.init();
   Sound.init();
   unawaited(Art.forLooks([?store.profile?.look]));
+  // The games by others keep their own licences, shown with all the rest in About.
+  LicenseRegistry.addLicense(() async* {
+    for (final (name, file) in const [
+      ('HexGL', 'hexgl/LICENSE'),
+      ('HexGL sounds', 'hexgl/audio-LICENSE'),
+      ('Tower Game', 'tower/LICENSE'),
+      ('2048', '2048/LICENSE'),
+    ]) {
+      yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/arcade/$file'));
+    }
+  });
   runApp(const ToliApp());
+  Usage.start();
 }
 
 class ToliApp extends StatefulWidget {

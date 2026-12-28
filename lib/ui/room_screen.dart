@@ -22,6 +22,7 @@ import 'more.dart';
 import 'player_card.dart';
 import 'setup.dart';
 import 'theme.dart';
+import 'update.dart';
 import 'voice.dart';
 
 /// Holds a room for as long as it is on screen: lobby, game, or the door
@@ -224,7 +225,20 @@ class _Door extends StatelessWidget {
                 else
                   Buddy(room.me.look, size: 230, disc: false, mood: Mood.sad),
                 const SizedBox(height: 28),
-                Text(joining ? 'Knocking' : (net == Net.closed ? 'Room closed' : 'Nobody answered'), style: T.display(32), textAlign: TextAlign.center),
+                Text(
+                  joining
+                      ? 'Knocking'
+                      : net == Net.lost
+                      ? 'Nobody answered'
+                      : switch (room.out) {
+                          Out.closed => 'Room closed',
+                          Out.denied => 'Could not join',
+                          Out.oldMe => 'Time to update',
+                          Out.oldHost => 'The host needs an update',
+                        },
+                  style: T.display(32),
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   joining ? 'Looking for ${prettyCode(room.code)} on this Wi-Fi, then over the internet.' : '${room.ended}.',
@@ -232,7 +246,18 @@ class _Door extends StatelessWidget {
                   style: T.body(16),
                 ),
                 const Spacer(),
-                if (net == Net.lost) ...[Pill('Try again', icon: SolarIconsBold.restart, onTap: room.again), const SizedBox(height: 10)],
+                if (net == Net.closed && room.out == Out.oldMe) ...[
+                  Pill('Update Toli', icon: SolarIconsBold.downloadMinimalistic, onTap: () => checkUpdate(context)),
+                  const SizedBox(height: 10),
+                ],
+                if (net == Net.closed && room.out == Out.oldHost) ...[
+                  Pill('Send them the new app', icon: SolarIconsBold.share, onTap: shareApp),
+                  const SizedBox(height: 10),
+                ],
+                if (net == Net.lost || net == Net.closed && room.out == Out.oldHost) ...[
+                  Pill('Try again', icon: SolarIconsBold.restart, color: net == Net.lost ? C.sun : C.paper, onTap: room.again),
+                  const SizedBox(height: 10),
+                ],
                 if (!joining) Pill('Back home', color: C.paper, onTap: onLeave),
                 const SizedBox(height: 16),
               ],
@@ -256,7 +281,19 @@ class _Lobby extends StatelessWidget {
       return needLive(context, g, 'Invite friends', () => showInvite(context, room));
     }
     if (host.players.value.where((p) => p.online).length < 2) host.addBot(rivals[1].name, rivals[1].look, 1);
-    final s = await sheet<Setup>(context, (_) => SetupSheet(g, players: room.players.value, me: room.me.id));
+    final s = await sheet<Setup>(
+      context,
+      (_) => SetupSheet(
+        g,
+        players: room.players.value,
+        me: room.me.id,
+        onCpu: () {
+          // The next one who is not here yet, so three CPUs are three characters.
+          final i = host.players.value.where((p) => p.isBot).length % rivals.length;
+          return host.addBot(rivals[i].name, rivals[i].look, i) == null ? host.players.value.last : null;
+        },
+      ),
+    );
     if (s == null) return;
     final err = host.start(g.kind, s.bestOf, s.opts, s.seats);
     if (err != null) toast(err, icon: SolarIconsOutline.dangerCircle, color: C.coral);
@@ -332,10 +369,16 @@ class _Ticket extends StatelessWidget {
   const _Ticket(this.room);
   final Room room;
 
+  Future<void> _renew(BuildContext context, HostRoom h) async {
+    if (!await confirm(context, 'Make a new code?', 'The old code and old invites stop working. Everyone inside stays.', 'New code')) return;
+    await h.renew() ? toast('New code. Share it again', icon: SolarIconsBold.checkCircle, color: C.green) : toast('Turn the server on first', color: C.coral);
+  }
+
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: room.net,
-    builder: (context, net, _) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([room.net, room.codes]),
+    builder: (context, _) {
+      final net = room.net.value;
       final live = net == Net.live || net == Net.reconnecting, opening = net == Net.opening;
       return Glass(
         radius: 32,
@@ -365,7 +408,7 @@ class _Ticket extends StatelessWidget {
                 if (room case final HostRoom h)
                   Toggle(live || opening, label: 'Room server', (on) async {
                     if (on) {
-                      if (!await h.open()) toast('No Wi-Fi or internet found', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+                      if (!await openServer(h)) toast('No Wi-Fi or internet found', icon: SolarIconsOutline.dangerCircle, color: C.coral);
                     } else if (alone(h) || await confirm(context, 'Turn the server off?', 'Everyone who joined drops out.', 'Turn it off')) {
                       await h.shut('The host closed the room');
                     }
@@ -382,6 +425,10 @@ class _Ticket extends StatelessWidget {
                     child: Pill('Invite', icon: SolarIconsBold.plain2, onTap: () => showInvite(context, room)),
                   ),
                   const SizedBox(width: 8),
+                  if (room case final HostRoom h) ...[
+                    Dot(SolarIconsOutline.refresh, 'Make a new code', size: 54, bg: C.paper, onTap: () => _renew(context, h)),
+                    const SizedBox(width: 8),
+                  ],
                   Tap(
                     onTap: () => shareWhatsApp(room),
                     label: 'Share on WhatsApp',
@@ -399,7 +446,7 @@ class _Ticket extends StatelessWidget {
               SizedBox(
                 height: 54,
                 child: Center(
-                  child: Text(opening ? 'Making a fresh code' : 'Turn it on to let friends in.', style: T.body(15, color: C.dim)),
+                  child: Text(opening ? 'Opening your room' : 'Turn it on to let friends in.', style: T.body(15, color: C.dim)),
                 ),
               ),
           ],

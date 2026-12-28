@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
 import 'package:toli/core/post.dart';
+import 'package:toli/games/arcade.dart';
 import 'package:toli/games/bingo.dart';
 import 'package:toli/games/doodle.dart';
 import 'package:toli/games/game.dart';
@@ -368,6 +369,66 @@ void main() {
     await show(t, '13-guess-hide', 'guess', 1, (m) => playing(m) && (m.game as Guess).secrets.isEmpty);
     await show(t, '13-guess', 'guess', 2, (m) => playing(m) && (m.game as Guess).tries.length == 3);
     await show(t, '13-guess-end', 'guess', 1, (m) => m.phase == Phase.roundEnd, on: ['phone']);
+  });
+  testWidgets('hands are thrown in battery saver too', (t) async {
+    addTearDown(() => Calm.device(false));
+    Calm.device(true);
+    final h = StageHost(store.profile!, stageFiles())..put(people: friends.take(1).toList());
+    currentRoom.value = h;
+    final ids = [for (final p in h.players.value) p.id];
+    h.put(m: play('rps', ids, (m) => playing(m) && !(m.game as Rps).show));
+    await t.pumpWidget(MaterialApp(theme: theme(), home: const RoomScreen()));
+    await t.pump(const Duration(seconds: 1));
+    h.put(m: play('rps', ids, (m) => playing(m) && (m.game as Rps).show));
+    await t.pump();
+    final said = <String>{};
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 200));
+      said.add(t.widgetList<Status>(find.byType(Status)).first.text);
+    }
+    expect(said.length, greaterThan(2), reason: 'it counts while the fists pump: $said');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
+  });
+  testWidgets('games everyone plays at once: places, countdown, out', (t) async {
+    bool at(Match m, String step) => playing(m) && (m.game as Arcade).step == step;
+    for (final k in Arcade.kinds) {
+      await show(t, '17-$k', k, 3, (m) => at(m, 'run') && (m.game as Arcade).scores.values.where((n) => n > 60).length > 1, on: ['phone']);
+    }
+    await show(t, '17-maze', 'maze', 7, (m) => at(m, 'run'));
+    await show(t, '17-count', '2048', 7, (m) => at(m, 'go'));
+    await show(t, '17-out', 'tower', 7, (m) => at(m, 'run') && (m.game as Arcade).done.contains(store.profile!.id), on: ['phone', 'small']);
+  });
+  testWidgets('out of Tower: the others come on screen, one after the other', (t) async {
+    final h = StageHost(store.profile!, stageFiles())..put(people: friends.take(3).toList());
+    currentRoom.value = h;
+    final ids = [for (final p in h.players.value) p.id], me = h.me.id;
+    final m = play('tower', ids, (m) => playing(m) && (m.game as Arcade).step == 'run');
+    final g = m.game as Arcade;
+    g.scores.addAll({ids[1]: 50, ids[2]: 90, ids[3]: 20});
+    h.put(m: m);
+    await t.pumpWidget(MaterialApp(theme: theme(), home: const RoomScreen()));
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('Watching'), findsNothing, reason: 'still playing');
+    g.done.add(me);
+    h.put(m: m);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('You are out'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 1600));
+    expect(find.text('You are out'), findsNothing);
+    expect(find.text(friends[1].name), findsOneWidget, reason: 'the best one first');
+    await t.tap(find.bySemanticsLabel('Watch the next one'));
+    await t.pump();
+    expect(find.text(friends[1].name), findsNothing);
+    // Whoever is on screen goes out: the next one follows by itself, and alone there is nobody to turn to.
+    g.done.addAll([ids[1], ids[3]]);
+    h.put(m: m);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 1600));
+    expect(find.text(friends[1].name), findsOneWidget);
+    expect(find.bySemanticsLabel('Watch the next one'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 6));
   });
   testWidgets('stone paper scissors', (t) async {
     await show(t, '14-rps', 'rps', 1, (m) => playing(m) && !(m.game as Rps).show);

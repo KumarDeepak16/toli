@@ -9,7 +9,7 @@ import 'kit.dart';
 import 'stats.dart';
 import 'theme.dart';
 
-/// Rooms made on this phone. Null means "a new one".
+/// The room of this phone, and older ones from before there was only one. Null means "a new one".
 typedef RoomPick = ({SavedRoom? room});
 
 Future<RoomPick?> showRooms(BuildContext context) => sheet<RoomPick>(context, (_) => const _Rooms());
@@ -35,11 +35,15 @@ class _RoomsState extends State<_Rooms> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Your rooms', style: T.display(28)),
+        Text('Your room', style: T.display(28)),
         const SizedBox(height: 2),
-        Text(all.isEmpty ? 'Start one and share the code.' : 'Open one again. The code and the chat are still there.', style: T.body(16, color: C.dim)),
+        Text(all.isEmpty ? 'Start it and share the code.' : 'Always the same code and chat. You can change the code inside.', style: T.body(16, color: C.dim)),
         const SizedBox(height: 14),
-        Pill('New room', icon: SolarIconsBold.chatRoundLine, onTap: () => Navigator.pop<RoomPick>(context, (room: null))),
+        Pill(
+          all.isEmpty ? 'Start your room' : 'Open your room',
+          icon: SolarIconsBold.chatRoundLine,
+          onTap: () => Navigator.pop<RoomPick>(context, (room: all.firstOrNull)),
+        ),
         const SizedBox(height: 12),
         for (final r in all)
           Tap(

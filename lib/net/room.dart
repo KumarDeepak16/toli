@@ -16,7 +16,7 @@ part 'guest.dart';
 part 'host.dart';
 
 const maxPlayers = 8;
-const protocol = 5;
+const protocol = 6;
 
 /// How long a seat is kept for someone who dropped.
 const seatHold = Duration(seconds: 90);
@@ -25,6 +25,9 @@ typedef Strokes = List<List<int>>;
 
 /// off: not shared. The rest follow the life of a connection.
 enum Net { off, opening, live, joining, reconnecting, lost, closed }
+
+/// Why a guest is out: the room shut, the host said no, or one of the two apps is too old.
+enum Out { closed, denied, oldMe, oldHost }
 
 class Player {
   Player(this.id, this.name, this.look, {this.level, this.online = true, this.played = 0, this.won = 0, this.score = 0});
@@ -207,7 +210,14 @@ abstract class Room {
   /// This phone's own player.
   final Player me;
   final FileHub files;
-  String code = '';
+
+  /// Changes when the host makes a new code.
+  final ValueNotifier<String> codes = ValueNotifier('');
+  String get code => codes.value;
+  set code(String c) => codes.value = c;
+
+  /// Name of the saved chat on this phone.
+  String log = '';
 
   /// Opened just to talk: everyone lands in the chat, not the lobby.
   bool chatFirst = false;

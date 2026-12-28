@@ -11,19 +11,25 @@ import 'rules.dart';
 import 'theme.dart';
 
 class Setup {
-  const Setup(this.bestOf, this.opts, this.rival, this.seats);
-  final int bestOf, rival;
+  const Setup(this.bestOf, this.opts, this.rivals, this.seats);
+  final int bestOf;
+
+  /// CPUs to play against alone, as places in [rivals].
+  final Set<int> rivals;
   final Json opts;
   final List<String> seats;
 }
 
 /// Rounds, options and who plays. Remembers the last choice per game.
 class SetupSheet extends StatefulWidget {
-  const SetupSheet(this.game, {super.key, this.solo = false, this.players = const [], this.me = ''});
+  const SetupSheet(this.game, {super.key, this.solo = false, this.players = const [], this.me = '', this.onCpu});
   final GameInfo game;
   final bool solo;
   final List<Player> players;
   final String me;
+
+  /// Brings one more CPU into the room. Null when it is full.
+  final Player? Function()? onCpu;
   @override
   State<SetupSheet> createState() => _SetupSheetState();
 }
@@ -62,7 +68,29 @@ Future<void> needLive(BuildContext context, GameInfo g, String button, VoidCallb
 class _SetupSheetState extends State<SetupSheet> {
   static const _best = [1, 3, 5, 7];
   late final _was = _last[widget.game.kind];
-  late int _bestOf = _was?.bestOf ?? (widget.game.kind == 'ludo' ? 1 : 3), _rival = _was?.rival ?? 1;
+  late int _bestOf = _was?.bestOf ?? (const ['ludo', 'hexgl'].contains(widget.game.kind) ? 1 : 3);
+
+  /// Ludo is best with a full board. The rest start with one.
+  late final Set<int> _rivals = {
+    ...?_was?.rivals,
+    if (_was == null) ...(widget.game.kind == 'ludo' ? const [0, 1, 2] : const [1]),
+  };
+
+  void _rival(int i) => setState(() {
+    if (widget.game.max == 2) _rivals.clear();
+    // At least one stays.
+    if (!_rivals.remove(i) || _rivals.isEmpty) _rivals.add(i);
+  });
+
+  void _addCpu() {
+    final p = widget.onCpu!();
+    if (p == null) return toast('The room is full', color: C.coral);
+    setState(() {
+      _here.add(p);
+      if (_seats.length < widget.game.max) _seats.add(p.id);
+    });
+  }
+
   late final Json _opts = {for (final e in widget.game.options.entries) e.key: _was?.opts[e.key] ?? e.value.$2.first};
   late final List<Player> _here = [
     for (final p in widget.players)
@@ -80,10 +108,15 @@ class _SetupSheetState extends State<SetupSheet> {
   }
 
   void _go() {
-    final s = Setup(_bestOf, _opts, _rival, [
-      for (final p in _here)
-        if (_seats.contains(p.id)) p.id,
-    ]);
+    final s = Setup(
+      _bestOf,
+      _opts,
+      {..._rivals},
+      [
+        for (final p in _here)
+          if (_seats.contains(p.id)) p.id,
+      ],
+    );
     _last[widget.game.kind] = s;
     Navigator.pop(context, s);
   }
@@ -116,27 +149,27 @@ class _SetupSheetState extends State<SetupSheet> {
           ],
         ),
         if (widget.solo) ...[
-          label('Against'),
+          label(g.max == 2 ? 'Against' : 'Against, pick one or more'),
           Row(
             children: [
               for (final (i, r) in rivals.indexed) ...[
                 if (i > 0) const SizedBox(width: 10),
                 Expanded(
                   child: Semantics(
-                    selected: i == _rival,
+                    selected: _rivals.contains(i),
                     child: Tap(
-                      onTap: () => setState(() => _rival = i),
+                      onTap: () => _rival(i),
                       child: AnimatedContainer(
                         duration: Ease.fast,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: i == _rival ? C.tint(lookColor(r.look), .72) : C.mist,
+                          color: _rivals.contains(i) ? C.tint(lookColor(r.look), .72) : C.mist,
                           borderRadius: BorderRadius.circular(26),
-                          border: Border.all(width: 2.5, color: i == _rival ? C.ink : Colors.transparent),
+                          border: Border.all(width: 2.5, color: _rivals.contains(i) ? C.ink : Colors.transparent),
                         ),
                         child: Column(
                           children: [
-                            Buddy(r.look, size: 64, mood: i == _rival ? Mood.happy : Mood.idle),
+                            Buddy(r.look, size: 64, mood: _rivals.contains(i) ? Mood.happy : Mood.idle),
                             const SizedBox(height: 6),
                             FittedBox(child: Text(r.name, style: T.body(15, weight: 650))),
                           ],
@@ -149,8 +182,11 @@ class _SetupSheetState extends State<SetupSheet> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(rivals[_rival].line, style: T.body(16, color: C.dim)),
-        ] else if (_here.length > 2 || g.max < _here.length) ...[
+          Text(
+            _rivals.length == 1 ? rivals[_rivals.first].line : '${_rivals.length + 1} players: you and ${_rivals.length} CPUs',
+            style: T.body(16, color: C.dim),
+          ),
+        ] else if (_here.length > 2 || g.max > 2 && !g.live && widget.onCpu != null) ...[
           label(g.max == 2 ? 'Pick two. The rest watch.' : 'Who plays'),
           Wrap(
             spacing: 8,
@@ -173,6 +209,27 @@ class _SetupSheetState extends State<SetupSheet> {
                           Text(p.name, style: T.body(16, weight: 650, color: _seats.contains(p.id) ? C.paper : C.ink)),
                         ],
                       ),
+                    ),
+                  ),
+                ),
+              if (widget.onCpu != null && !g.live)
+                Tap(
+                  onTap: _addCpu,
+                  label: 'Add a CPU player',
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.fromLTRB(14, 0, 18, 0),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(width: 2, color: C.line),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(SolarIconsOutline.addCircle, size: 21),
+                        const SizedBox(width: 8),
+                        Text('CPU', style: T.body(16, weight: 650)),
+                      ],
                     ),
                   ),
                 ),

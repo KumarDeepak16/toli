@@ -75,6 +75,21 @@ class HostRoom extends Room {
     return ok;
   }
 
+  /// Swaps the code while the room stays open. Old invites stop working; people inside stay
+  /// and get the new code, so they can still come back after a drop.
+  Future<bool> renew() async {
+    if (net.value != Net.live) return false;
+    final next = newCode(), keys = await RoomKeys.derive(next);
+    if (net.value != Net.live) return false;
+    _keys = keys;
+    _lan?.path = keys.path;
+    stopDoor?.call();
+    unawaited(door?.call(keys, _onLink).then((ok) => webUp = ok));
+    _all({'t': 'code', 'code': next});
+    code = next;
+    return true;
+  }
+
   /// Turns the server off. The host can keep playing with CPUs.
   Future<void> shut(String why) async {
     if (net.value == Net.off) return;
@@ -155,7 +170,7 @@ class HostRoom extends Room {
       case 'get':
         files.serve(peer.link, m);
       case 'sig':
-        if (m['to'] is String && peer.allow(10)) _pass(who.id, m['to'] as String, m['d']);
+        if (m['to'] is String && peer.allow(40)) _pass(who.id, m['to'] as String, m['d']);
       case 'bye':
         peer.player = null;
         _remove(who.id);
@@ -165,12 +180,17 @@ class HostRoom extends Room {
 
   void _hello(_Peer peer, Json m) {
     void deny(String why) {
-      peer.link.send({'t': 'deny', 'why': why});
+      peer.link.send({'t': 'deny', 'why': why, 'v': protocol});
       unawaited(peer.link.drainAndClose());
     }
 
     final id = m['id'], name = cleanName(m['name']), look = cleanLook(m['look']);
-    if (m['v'] != protocol) return deny('Update Toli on both phones to play together');
+    if (m['v'] != protocol) {
+      final older = (intOf(m['v']) ?? 0) < protocol, who = name ?? 'A friend';
+      _notify('error', older ? '$who has an older Toli. Ask them to update it to join' : '$who has a newer Toli. Update yours so they can join');
+      // Older apps show this line as it is.
+      return deny(older ? 'Your Toli is older than the host\'s. Update it in Settings, then join again' : 'The host has an older Toli. Ask them to update it');
+    }
     if (!isId(id) || id == me.id || name == null || look == null) return deny('Your profile could not be read');
     if (_banned.contains(id)) return deny('The host removed you from this room');
     final token = _tokens[id];
@@ -244,6 +264,8 @@ class HostRoom extends Room {
     final p = players.value.where((x) => x.id == id).firstOrNull;
     if (p == null) return;
     _holds.remove(id)?.cancel();
+    // The seat is free, so the same person may walk in again like anyone else.
+    _tokens.remove(id);
     _setPlayers([
       for (final x in players.value)
         if (x.id != id) x,

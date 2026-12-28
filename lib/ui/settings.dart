@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../core/usage.dart';
 import '../net/code.dart';
 import 'about.dart';
 import 'buddy.dart';
@@ -80,6 +81,7 @@ class _SettingsTabState extends State<SettingsTab> {
                 _switch(SolarIconsBold.musicNote, C.pink, 'voice', 'Meme clips', 'After rounds and big moments', after: () => Sound.own('any')),
                 _switch(SolarIconsBold.smartphoneVibration, C.coral, 'haptics', 'Vibration', 'A small buzz on moves'),
                 _switch(SolarIconsBold.batteryHalf, C.green, 'calm', 'Less motion', 'Turns on by itself in battery saver', or: false, after: Calm.refresh),
+                if (Usage.url.isNotEmpty) _switch(SolarIconsBold.chart, C.violet, 'usage on', 'Help Toli grow', 'Shares your name, country and play time'),
               ],
             ),
           ),

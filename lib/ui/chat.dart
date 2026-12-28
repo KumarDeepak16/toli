@@ -262,7 +262,7 @@ Future<void> needPeople(BuildContext context, Room r) => sheet<void>(
         icon: SolarIconsBold.plain2,
         onTap: () async {
           Navigator.pop(c);
-          if (r is HostRoom && !await r.open()) return toast('No Wi-Fi or internet found', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+          if (r is HostRoom && !await openServer(r)) return toast('No Wi-Fi or internet found', icon: SolarIconsOutline.dangerCircle, color: C.coral);
           if (context.mounted) await showInvite(context, r);
         },
       ),

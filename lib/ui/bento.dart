@@ -7,34 +7,42 @@ import 'art.dart';
 import 'kit.dart';
 import 'theme.dart';
 
-/// All games as one block of tiles in four shapes. The pictures are big and run over the edge a little.
+/// All games as one block of tiles in four shapes: a colour, a name, and the thing itself standing in it.
 class Bento extends StatelessWidget {
   const Bento({super.key, required this.onTap, this.note});
   final ValueChanged<GameInfo> onTap;
 
-  /// The small line under a name. The tagline when not given, which small tiles have no room for.
+  /// A small line under a name. Without it the tile is just the name.
   final String Function(GameInfo g)? note;
 
-  static const _gap = 9.0;
+  static const _gap = 10.0, _rows = 6;
 
-  /// Column, row, columns wide, rows high, on a grid of three by four.
+  /// Column, row, columns wide, rows high, on a grid of three by six.
   static const _place = {
     'ludo': (0, 0, 2, 2),
-    'ulta': (2, 0, 1, 1),
-    'doodle': (2, 1, 1, 1),
-    'bingo': (0, 2, 1, 2),
-    'rps': (1, 2, 2, 1),
-    'ttt': (1, 3, 1, 1),
-    'guess': (2, 3, 1, 1),
+    'tower': (2, 0, 1, 2),
+    'ulta': (0, 2, 1, 1),
+    'doodle': (1, 2, 1, 1),
+    '2048': (2, 2, 1, 1),
+    'maze': (0, 3, 2, 1),
+    'bingo': (2, 3, 1, 2),
+    'hexgl': (0, 4, 2, 1),
+    'ttt': (0, 5, 1, 1),
+    'rps': (1, 5, 1, 1),
+    'guess': (2, 5, 1, 1),
   };
+
+  /// Names a small tile has room for.
+  static const _short = {'rps': 'Stone Paper', 'guess': 'Guess it'};
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, b) {
-      final w = (b.maxWidth - 2 * _gap) / 3, h = max(88.0, w * .78);
+      final w = (b.maxWidth - 2 * _gap) / 3, h = max(98.0, w * .94);
       return SizedBox(
-        height: 4 * h + 3 * _gap,
+        height: _rows * h + (_rows - 1) * _gap,
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
             for (final (i, g) in games.indexed)
               if (_place[g.kind] case (final x, final y, final cols, final rows)?)
@@ -60,66 +68,63 @@ class Bento extends StatelessWidget {
 
   Widget _tile(GameInfo g, int cols, int rows) => LayoutBuilder(
     builder: (_, b) {
-      final color = C.game(g.kind), w = b.maxWidth, h = b.maxHeight, small = cols + rows == 2;
-      final line = note?.call(g) ?? (g.live ? 'Live players' : (small ? null : g.tagline));
-      final text = Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(g.name, maxLines: 3, style: cols * rows == 4 ? T.display(30) : T.body(small ? 14.5 : (cols == 2 ? 16.5 : 18), weight: 740, height: 1.1)),
-          if (line != null) Text(line, maxLines: 2, style: T.body(cols * rows == 4 ? 15 : 13, weight: 560, height: 1.2, color: C.deep(color, .62))),
-        ],
-      );
-      // A quiet round spot behind the picture.
-      Widget spot(double x, double y, double r) => Positioned(
-        left: x - r,
-        top: y - r,
-        width: r * 2,
-        height: r * 2,
-        child: DecoratedBox(
-          decoration: BoxDecoration(shape: BoxShape.circle, color: C.tint(color, .5)),
-        ),
-      );
-      Widget art(double x, double y, double size, [double angle = 0, String? kind]) => Positioned(
-        left: x - size / 2,
-        top: y - size / 2,
-        child: Transform.rotate(
-          angle: angle,
-          child: GameArt(kind ?? g.kind, size: size),
-        ),
-      );
+      final color = C.game(g.kind), w = b.maxWidth, h = b.maxHeight, small = cols * rows == 1, line = note?.call(g);
+      // Middle of the picture, its size, and how far it leans.
+      final (x, y, size, lean) = switch ((cols, rows)) {
+        (2, 2) => (w * .57, h * .385, h * .76, 0.0),
+        (1, 2) => (w * .52, h * .42, w * (g.kind == 'bingo' ? .96 : 1.12), .06),
+        (2, 1) => (w * .66, h * .47, h * 1.24, 0.0),
+        _ => (w * .5, h * (line == null ? .39 : .33), h * (line == null ? .68 : .56) * (g.kind == 'rps' ? .84 : 1), 0.0),
+      };
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: C.tint(color, .66),
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: const [BoxShadow(color: Color(0x0F2A2550), blurRadius: 18, offset: Offset(0, 6))],
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.tint(color, .80), C.tint(color, .56)]),
+          borderRadius: BorderRadius.circular(small ? 26 : 32),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
-          child: Stack(
-            children: [
-              ...switch ((cols, rows)) {
-                (2, 2) => [spot(w * .72, h * .72, h * .52), art(w * .69, h * .62, h * .86)],
-                (1, 2) => [spot(w * .56, h * .76, w * .60), art(w * .55, h * .70, w * .96, .1)],
-                (2, 1) => [
-                  spot(w * .78, h * .8, h * .85),
-                  art(w * .56, h * .66, h * .66, -.2, 'stone'),
-                  art(w * .73, h * .56, h * .74, 0, 'paper'),
-                  art(w * .90, h * .62, h * .74, .2, 'scissors'),
-                ],
-                _ => [spot(w * .72, h * .30, h * .42), art(w * .70, h * .34, h * .66)],
-              },
-              // Names sit in the corner away from the picture.
-              Positioned(
-                left: small ? 11 : 15,
-                right: cols == 2 && rows == 1 ? w * .56 : 8,
-                top: small || rows == 1 ? null : 13,
-                bottom: small ? 9 : (rows == 1 ? 0 : null),
-                height: cols == 2 && rows == 1 ? h : null,
-                child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: text),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // It stands on the tile: a soft shadow at its foot.
+            Positioned(
+              left: x - size * .32,
+              top: min(y + size * .33, h - size * .15),
+              width: size * .64,
+              height: size * .13,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.all(Radius.elliptical(size * .32, size * .065)),
+                  gradient: RadialGradient(colors: [C.deep(color, .3).withValues(alpha: .34), C.deep(color, .3).withValues(alpha: 0)], radius: 2.4),
+                ),
               ),
-            ],
-          ),
+            ),
+            Positioned(
+              left: x - size / 2,
+              top: y - size / 2,
+              child: Transform.rotate(
+                angle: lean,
+                child: GameArt(g.kind, size: size),
+              ),
+            ),
+            Positioned(
+              left: small ? 12 : 16,
+              right: 8,
+              bottom: small ? 10 : 14,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      small ? _short[g.kind] ?? g.name : g.name,
+                      maxLines: 1,
+                      style: cols * rows == 4 ? T.display(29) : T.body(small ? 15 : 18, weight: 720, height: 1.1),
+                    ),
+                  ),
+                  if (line != null) Text(line, maxLines: 1, style: T.body(12.5, weight: 540, height: 1.2, color: C.deep(color, .6))),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     },

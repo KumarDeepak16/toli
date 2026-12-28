@@ -25,6 +25,10 @@ abstract final class C {
     'rps' => coral,
     'ludo' => violet,
     'ulta' => teal,
+    'tower' => coral,
+    '2048' => green,
+    'hexgl' => slate,
+    'maze' => sky,
     _ => green,
   };
 

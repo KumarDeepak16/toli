@@ -9,20 +9,24 @@ const lanPort = 47821;
 /// The server inside the host's phone. Only answers people who know the path,
 /// and the path comes from the room code.
 class LanServer {
-  LanServer._(this._http);
+  LanServer._(this._http, this.path);
   final HttpServer _http;
+
+  /// Changes with the room code. Open connections are not touched.
+  String path;
 
   static Future<LanServer> start(RoomKeys keys, void Function(Link) onLink, {int port = lanPort}) async {
     final http = await HttpServer.bind(InternetAddress.anyIPv4, port);
+    final server = LanServer._(http, keys.path);
     http.listen((req) async {
-      if (req.uri.path != '/${keys.path}' || !WebSocketTransformer.isUpgradeRequest(req)) {
+      if (req.uri.path != '/${server.path}' || !WebSocketTransformer.isUpgradeRequest(req)) {
         req.response.statusCode = HttpStatus.notFound;
         await req.response.close();
         return;
       }
       onLink(WsLink(await WebSocketTransformer.upgrade(req, compression: CompressionOptions.compressionOff)));
     }, onError: (_) {});
-    return LanServer._(http);
+    return server;
   }
 
   Future<void> stop() => _http.close(force: true);

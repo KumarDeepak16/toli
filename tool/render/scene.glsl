@@ -270,6 +270,20 @@ void pawn(inout vec2 r,vec3 p,float m){ // a Ludo piece: gold collar, gold foot,
   put(r,tor(p-vec3(0,.035,0),.265,.07),7.); put(r,tor(p-vec3(0,-.665,0),.455,.05),7.);
   face(r,p-vec3(0,.44,.445),1.10);
 }
+#if THING==17
+// The footprint of a cake, seen from above: 0 round, 1 square, 2 heart with its tip to the front.
+float dot2(vec2 v){return dot(v,v);}
+float foot(vec2 p){
+ #if FORM==0
+  return length(p)-.80;
+ #elif FORM==1
+  p*=rot(.42); vec2 q=abs(p)-.50; return length(max(q,0.))+min(max(q.x,q.y),0.)-.18;
+ #else
+  p=vec2(abs(p.x),.80-p.y)/1.46; float d=p.y+p.x>1.?sqrt(dot2(p-vec2(.25,.75)))-.35355:sqrt(min(dot2(p-vec2(0,1)),dot2(p-.5*max(p.x+p.y,0.))))*sign(p.x-p.y); return d*1.46-.06;
+ #endif
+}
+float slab(float f,float y,float h,float r){vec2 w=vec2(f+r,abs(y)-h+r);return min(max(w.x,w.y),0.)+length(max(w,0.))-r;}
+#endif
 vec2 thing(vec3 p){
   vec2 r=vec2(1e3,0);
 #if THING==1 // pencil with a scribble
@@ -346,6 +360,58 @@ vec2 thing(vec3 p){
   put(r,ell(a-vec3(0,.52,0),vec3(.085,.022,.085)),10.);
   vec3 u=p-vec3(.56,.20,-.35); u.xy*=rot(.16); u.yz*=rot(-.22); vec2 q=vec2(1e3,0); pawn(q,u/.88,3.); q.x*=.88; if(q.x<r.x)r=q;
   vec3 v=p-vec3(-.52,.46,-.70); v.xy*=rot(-.18); v.yz*=rot(-.22); q=vec2(1e3,0); pawn(q,v/.66,8.); q.x*=.66; if(q.x<r.x)r=q;
+#elif THING==16 // 2048: a tile, a glossy cushion with a raised plate
+  vec3 w=p; w.yz*=rot(-.20); put(r,box(w,vec3(.94,.92,.36),.34),3.); put(r,box(w-vec3(0,.02,.27),vec3(.75,.73,.12),.119),8.);
+#elif THING==17 // a cake in parts, all seen from the same place, so they stack as pictures: PART 0 tray, 1 sponge, 2 cream, 3 icing
+  vec3 w=p; w.yz*=rot(-.62); float f=foot(w.xz),a=atan(w.x,w.z);
+ #if PART==0
+  put(r,slab(f-.09-.018*sin(a*(FORM==0?36.:28.)),w.y,.035,.03)*.8,3.); put(r,slab(f-.03,w.y-.03,.03,.02),8.);
+ #elif PART==1
+  float crumb=sin(w.x*31.+sin(w.z*17.)*2.)*sin(w.y*37.+w.x*9.)*sin(w.z*29.+w.y*13.); put(r,(slab(f,w.y,.17,.05)+.006*crumb)*.8,3.);
+ #elif PART==2
+  float g=f-.015-.028*abs(sin(a*9.)); put(r,slab(g,w.y,.055,.05)*.75,3.);
+ #else
+  float n=a*7.+.6*sin(a*3.),drip=.10+.075*sin(n)+.045*sin(a*4.+1.); vec2 e=vec2(f-.035+.055,max(w.y-.05,-w.y-drip)+.055); put(r,(min(max(e.x,e.y),0.)+length(max(e,0.))-.055)*.6,3.);
+  float rim=abs(f+.13)-.0; put(r,(length(vec2(rim,w.y-.06))-.062-.014*sin(a*30.))*.6,8.);
+ #endif
+#elif THING==18 // what goes on top of a cake: 0 cherries, 1 star, 2 blueberries, 3 candle
+  vec3 w=p; w.yz*=rot(-.42);
+ #if PART==0
+  for(int i=0;i<3;i++){vec3 c=i==0?vec3(-.36,-.30,.16):i==1?vec3(.36,-.30,.10):vec3(.0,-.28,-.30); float d=length(w-c)-.31; d=smax(d,-(length(w-c-vec3(0,.36,0))-.10),.06); put(r,d,3.); put(r,cap(w,c+vec3(0,.24,0),mix(c+vec3(0,.5,0),vec3(.10,.72,-.05),.62),.026),8.); put(r,cap(w,mix(c+vec3(0,.5,0),vec3(.10,.72,-.05),.62),vec3(.10,.72,-.05),.026),8.);}
+  vec3 l=w-vec3(.30,.70,-.05); l.xy*=rot(-.35); put(r,ell(l,vec3(.25,.05,.12)),8.);
+ #elif PART==1
+  vec3 q=w-vec3(0,.06,0); q.yz*=rot(.30); q.z*=1.6; float d=ell(q,vec3(.42)); for(int i=0;i<5;i++){float a=float(i)*2.*PI/5.+PI*.5; d=smin(d,cone(q,vec3(0),vec3(cos(a),sin(a),0)*.66,.40,.17),.10);} put(r,d*.6,3.); face(r,w-vec3(0,.02,.30),1.0);
+ #elif PART==2
+  for(int i=0;i<6;i++){float k=float(i); vec3 c=i<5?vec3(.44*cos(k*1.2566+.3),-.28,.40*sin(k*1.2566+.3)):vec3(0,.02,0); vec3 n=normalize(vec3(.25*sin(k*2.),.9,.45)); vec3 b=w-c; float d=length(b)-.27; float y=dot(b,n),x=length(b-n*y); float g=atan(dot(b,cross(n,vec3(1,0,0))),b.x); d=smax(d,-(length(b-n*.29)-.085-.022*sin(g*5.)),.03); put(r,d,3.);}
+ #else
+  float t=w.y*9.+atan(w.x,w.z); put(r,box(vec3(length(w.xz),w.y+.12,0),vec3(.23,.46,1.),.07),sin(t)>.0?3.:5.); put(r,cap(w,vec3(0,.30,0),vec3(0,.42,0),.02),6.);
+  vec3 q=w-vec3(0,.60,0); float d=smin(length(q)-.17,cone(q,vec3(0,0,0),vec3(.02,.32,0),.16,.015),.05); put(r,d,8.);
+ #endif
+#elif THING==19 // the machine over the belt: a kind face and a nozzle
+  put(r,box(p-vec3(0,.34,0),vec3(.74,.50,.44),.26),3.); put(r,box(p-vec3(0,1.6,-.05),vec3(.20,1.,.18),.08),11.);
+  put(r,box(vec3(length(p.xz),p.y+.22,0),vec3(.42,.07,1.),.05),7.);
+  put(r,cone(p,vec3(0,-.22,0),vec3(0,-.62,0),.34,.13),5.); put(r,tor(p-vec3(0,-.70,0),.12,.055),8.);
+  face(r,p-vec3(0,.34,.435),1.25); vec3 q=sx(p)-vec3(.78,.36,0); put(r,ell(q,vec3(.10,.17,.17)),8.);
+#elif THING==20 // the box a good cake leaves in
+  vec3 w=p-vec3(0,-.10,0); w.yz*=rot(-.36); w.xz*=rot(.42); put(r,box(w-vec3(0,-.08,0),vec3(.66,.50,.66),.07),3.); put(r,box(w-vec3(0,.42,0),vec3(.72,.13,.72),.06),5.);
+  put(r,box(w,vec3(.13,.565,.735),.03),8.); put(r,box(w,vec3(.735,.565,.13),.03),8.);
+  vec3 q=sx(w)-vec3(.22,.70,0); q.xy*=rot(-.45); put(r,smax(ell(q,vec3(.24,.15,.13)),-ell(q-vec3(.02,0,.04),vec3(.13,.07,.16)),.03),8.); put(r,ell(w-vec3(0,.64,0),vec3(.10,.09,.10)),8.);
+#elif THING==21 // the cake for the front page: two layers, icing, a cherry and a face
+  vec3 w=p-vec3(0,-.16,0); w.yz*=rot(-.30); float R=length(w.xz),a=atan(w.x,w.z);
+  put(r,box(vec3(R,w.y+.70,0),vec3(1.0,.05,1.),.045),5.);
+  float crumb=.005*sin(w.x*31.+sin(w.z*17.)*2.)*sin(w.y*37.)*sin(w.z*29.);
+  put(r,box(vec3(R,w.y+.44,0),vec3(.80,.24,1.),.07)+crumb,4.); put(r,(box(vec3(R-.02*abs(sin(a*9.)),w.y+.16,0),vec3(.81,.07,1.),.065))*.8,5.); put(r,box(vec3(R,w.y-.10,0),vec3(.78,.22,1.),.07)+crumb,4.);
+  float drip=.16+.10*sin(a*7.+.6*sin(a*3.))+.05*sin(a*4.+1.); vec2 e=vec2(R-.83+.08,max(w.y-.42,-(w.y-.34)-drip)+.08); put(r,(min(max(e.x,e.y),0.)+length(max(e,0.))-.08)*.6,3.);
+  for(int i=0;i<8;i++){float k=float(i)*PI/4.+.39; put(r,ell(w-vec3(.60*sin(k),.46,.60*cos(k)),vec3(.15,.12,.15)),5.);}
+  vec3 c=w-vec3(0,.66,0); put(r,length(c)-.26,8.); put(r,cap(c,vec3(0,.20,0),vec3(.10,.46,0),.026),6.);
+  face(r,w-vec3(0,-.12,.80),1.25);
+#elif THING==22 // a round maze with a runner in it and the star in the middle
+  vec3 w=p-vec3(0,-.10,0); w.yz*=rot(-.80); float R=length(w.xz),a=atan(w.x,w.z);
+  put(r,box(vec3(R,w.y+.16,0),vec3(1.06,.10,1.),.09),5.);
+  for(int i=0;i<3;i++){float q=i==0?.98:i==1?.68:.38,g=i==0?.35:i==1?2.6:-1.2,wide=.24/q; float ring=max(abs(R-q)-.055,abs(w.y+.0)-.13)-.02; float da=abs(mod(a-g+PI,2.*PI)-PI); put(r,max(ring,(wide-da)*R)*.9,3.);}
+  for(int i=0;i<3;i++){float k=i==0?-.75:i==1?1.55:3.6; vec3 b=w; b.xz*=rot(k); put(r,box(b-vec3(0,0,i==1?.53:.83),vec3(.055,.15,.13),.03),3.);}
+  vec3 c=w-vec3(.42,.16,.70); put(r,length(c)-.20,8.); vec3 f=p-vec3(0,-.10,0); vec3 e=w-vec3(.42,.16,.70); e.yz*=rot(.80); face(r,e-vec3(0,.02,.185),.62);
+  vec3 z=w-vec3(0,.10,0); z.yz*=rot(.62); z.z*=1.6; float d=ell(z,vec3(.17)); for(int i=0;i<5;i++){float t=float(i)*2.*PI/5.+PI*.5; d=smin(d,cone(z,vec3(0),vec3(cos(t),sin(t),0)*.27,.16,.07),.04);} put(r,d*.6,7.);
 #elif THING==8 // the logo: three friends in a hug
   vec3 a=p-vec3(0,-.46,.30); float d=ell(a,vec3(.66,.62,.52)); d=smin(d,ell(a-vec3(0,-.35,0),vec3(.74,.45,.52)),.2); put(r,d,3.);
   face(r,a-vec3(0,.07,.515),1.22);

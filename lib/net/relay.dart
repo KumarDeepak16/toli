@@ -34,7 +34,8 @@ class Relay {
             await ws.close();
             return;
           }
-          ws.pingInterval = const Duration(seconds: 25);
+          // Short, so a host that changed networks can be found again soon.
+          ws.pingInterval = const Duration(seconds: 10);
           _sockets.add(ws);
           wait = 1;
           await for (final m in ws) {

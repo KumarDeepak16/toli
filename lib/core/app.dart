@@ -8,9 +8,10 @@ import '../net/room.dart';
 import '../net/rtc.dart';
 import 'level.dart';
 import 'store.dart';
+import 'usage.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.1.2';
+const appVersion = '1.2.0';
 
 late Store store;
 
@@ -198,12 +199,12 @@ final ValueNotifier<int?> leveledUp = ValueNotifier(null);
 
 /// Saves history and chat for a room, and tells Android it is open.
 T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
-  final log = saved?.log ?? '${DateTime.now().millisecondsSinceEpoch}';
+  room.log = saved?.log ?? '${DateTime.now().millisecondsSinceEpoch}';
 
   /// Rooms made here stay in the list, with who came and what was said last.
   void keep() {
     if (room is! HostRoom || room.net.value != Net.live) return;
-    final old = store.rooms.where((r) => r.code == room.code).firstOrNull;
+    final old = store.rooms.where((r) => r.code == room.code || r.log == room.log).firstOrNull;
     final people = {
       for (final p in [...?old?.people, ...room.players.value])
         if (p.id != room.me.id && !p.isBot) p.id: p,
@@ -212,7 +213,7 @@ T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
     store.keepRoom(
       SavedRoom(
         room.code,
-        log,
+        room.log,
         DateTime.now(),
         people.values.take(8).toList(),
         said == null ? '' : (said.kind == 'text' ? said.body as String : 'Sent a ${said.kind}'),
@@ -223,14 +224,15 @@ T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
   room
     ..onMatchEnd = (m, players) {
       if (!m.all.contains(room.me.id)) return;
+      Usage.match(m.kind, friends: players.any((p) => p.id != room.me.id && !p.isBot));
       leveledUp.value = null;
       final before = Level.of(store.score);
-      earned.value = store.addMatch(m, players, log, room.me.id);
+      earned.value = store.addMatch(m, players, room.log, room.me.id);
       if (Level.of(store.score) > before) leveledUp.value = Level.of(store.score);
     }
     ..onChatSaved = (c) {
       final p = room.player(c.from);
-      if (p != null) store.logChat(log, c, p.name, p.look);
+      if (p != null) store.logChat(room.log, c, p.name, p.look);
       keep();
     };
   if (shared) {
@@ -244,6 +246,10 @@ T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
       keep();
     });
     room.players.addListener(keep);
+    room.codes.addListener(() {
+      if (room is GuestRoom && room.net.value == Net.live) store.saveRoom(room.code, room.token);
+      keep();
+    });
   }
   currentRoom.value = room;
   return room;
@@ -254,6 +260,20 @@ Future<HostRoom> reopen(SavedRoom r) async {
   final room = newHost()..code = r.code;
   if (store.hasLog(r.log)) room.restore(await store.readLog(r.log));
   return enter(room, saved: r);
+}
+
+/// Turns the server on. This phone has one room, so it is always the same code and chat,
+/// until the host asks for a new code.
+Future<bool> openServer(HostRoom r) async {
+  if (r.code.isEmpty && r.chat.items.isEmpty) {
+    if (store.rooms.firstOrNull case final mine?) {
+      if (store.hasLog(mine.log)) r.restore(await store.readLog(mine.log));
+      r
+        ..code = mine.code
+        ..log = mine.log;
+    }
+  }
+  return r.open();
 }
 
 HostRoom newHost() {

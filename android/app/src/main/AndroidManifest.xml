@@ -23,6 +23,7 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
+        android:networkSecurityConfig="@xml/network"
         android:enableOnBackInvokedCallback="true">
         <activity
             android:name=".MainActivity"

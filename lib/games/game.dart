@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'arcade.dart';
 import 'bingo.dart';
 import 'doodle.dart';
 import 'guess.dart';
@@ -75,6 +76,20 @@ const games = [
   }, live: true),
   GameInfo('doodle', 'Doodle', 'Everybody draws', 8, {
     'secs': ('Drawing time', [30, 60, 90], ['30 s', '60 s', '90 s']),
+  }),
+  GameInfo('tower', 'Tower', 'Stack it higher', 8, {
+    'secs': ('Time limit', [90, 60, 120], ['90 s', '60 s', '2 min']),
+  }),
+  GameInfo('2048', '2048', 'Swipe faster than they do', 8, {
+    'secs': ('Time', [120, 60, 180], ['2 min', '1 min', '3 min']),
+  }),
+  GameInfo('hexgl', 'HexGL', 'One lap, full speed', 8, {
+    'secs': ('Time limit', [180, 120], ['3 min', '2 min']),
+  }),
+  GameInfo('maze', 'Maze', 'First to the star wins', 8, {
+    'form': ('Pattern', [0, 1, 2, 3], ['Square', 'Round', 'Honeycomb', 'Triangle']),
+    'level': ('Level', [0, 1, 2], ['Easy', 'Medium', 'Hard']),
+    'secs': ('Time limit', [120, 60, 180], ['2 min', '1 min', '3 min']),
   }),
   GameInfo('bingo', 'Bingo', 'Five lines first', 8, {
     'fast': ('Pace', [0, 1], ['Slow, take turns', 'Fast, auto call']),
@@ -155,6 +170,14 @@ class Match {
       'ulta' => Ulta(order, rng, secs: opt('secs')),
       'ludo' => Ludo(order, rng, pieces: opt('pieces')),
       'rps' => Rps(order, rng),
+      final k when Arcade.kinds.contains(k) => Arcade(
+        order,
+        rng,
+        k,
+        secs: opt('secs'),
+        humans: {...order.where((s) => !bots.containsKey(s))},
+        level: k == 'maze' ? opt('level') : 1,
+      ),
       _ => Guess(order, rng, max: opt('max')),
     };
     phase = Phase.intro;

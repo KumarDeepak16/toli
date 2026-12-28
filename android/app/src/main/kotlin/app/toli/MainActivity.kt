@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
+import android.telephony.TelephonyManager
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -112,6 +113,14 @@ class MainActivity : FlutterActivity() {
                     "recorded" -> result.success(recorded())
                     "level" -> result.success(loud)
                     "power" -> result.success(saving() || weak())
+                    // The network's country needs no permission, and says no more than "India".
+                    "about" -> result.success(
+                        mapOf(
+                            "country" to getSystemService(TelephonyManager::class.java)?.networkCountryIso.orEmpty()
+                                .ifEmpty { resources.configuration.locales[0].country }.uppercase(),
+                            "android" to Build.VERSION.RELEASE
+                        )
+                    )
                     "awake" -> {
                         if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
+import 'code.dart';
 import 'room.dart';
 
 /// Live voice. The speaker's phone sends sound straight to each listener,
@@ -18,7 +19,7 @@ class Talk extends ChangeNotifier {
   final Room room;
   late final StreamSubscription<(String, Map<String, dynamic>)> _sub;
   late Set<String> _known;
-  final Map<String, RTCPeerConnection> _out = {}, _in = {};
+  final Map<String, _Line> _out = {}, _in = {};
   final Map<String, List<RTCRtpReceiver>> _heard = {};
   MediaStream? _mic;
 
@@ -48,6 +49,15 @@ class Talk extends ChangeNotifier {
   /// Who plays the voice of this phone.
   Iterable<String> get listeners => _out.keys;
 
+  /// Agreed, but the sound is not through yet.
+  bool connecting(String who) {
+    if ((levels.value[who] ?? 0) > 0) return false;
+    return hearing.contains(who) && live.contains(who) ? !(_in[who]?.up ?? false) : _out[who]?.up == false;
+  }
+
+  /// No direct way between the two phones was found.
+  final Set<String> blocked = {};
+
   /// Waiting for a yes or no.
   String? asking;
   bool micOn = false, busy = false, hush = false;
@@ -70,6 +80,11 @@ class Talk extends ChangeNotifier {
       hush = false;
       open.value = true;
       room.signal('*', {'k': 'live', 'on': true});
+      // Joining a call means hearing the people in it, without one more question for each.
+      asking = null;
+      for (final p in live.where((p) => !hearing.contains(p) && !_said.contains(p)).toList()) {
+        _listen(p);
+      }
       return null;
     } catch (_) {
       return 'Toli needs the microphone for this. Allow it in system settings';
@@ -137,10 +152,32 @@ class Talk extends ChangeNotifier {
   }
 
   void hear(String who) {
-    hearing.add(who);
     muted.remove(who);
     open.value = true;
+    _listen(who);
+  }
+
+  void _listen(String who) {
+    hearing.add(who);
+    _tries.remove(who);
+    _call(who);
+  }
+
+  final Map<String, int> _tries = {};
+  final Map<String, Timer> _waits = {};
+
+  /// Asks for the voice of [who], and again when nothing came through.
+  void _call(String who) {
+    final n = _tries[who] = (_tries[who] ?? 0) + 1;
+    blocked.remove(who);
     room.signal(who, {'k': 'hear'});
+    _waits.remove(who)?.cancel();
+    _waits[who] = Timer(const Duration(seconds: 8), () {
+      if (!hearing.contains(who) || !live.contains(who) || (_in[who]?.up ?? false)) return;
+      if (n < 3) return _call(who);
+      blocked.add(who);
+      notifyListeners();
+    });
     notifyListeners();
   }
 
@@ -156,7 +193,12 @@ class Talk extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _on(String from, Map<String, dynamic> d) async {
+  final Map<String, Future<void>> _queue = {};
+
+  /// One note after another for each person: a path may arrive while its line is still being made.
+  void _on(String from, Map<String, dynamic> d) => _queue[from] = (_queue[from] ?? Future.value()).then((_) => _gone ? null : _take(from, d));
+
+  Future<void> _take(String from, Map<String, dynamic> d) async {
     try {
       switch (d['k']) {
         case 'live':
@@ -164,7 +206,11 @@ class Talk extends ChangeNotifier {
             live.add(from);
             d['m'] == true ? silent.add(from) : silent.remove(from);
             // Someone already allowed does not have to ask again.
-            hearing.contains(from) ? room.signal(from, {'k': 'hear'}) : _next();
+            if (hearing.contains(from) || joined && !_said.contains(from)) {
+              _listen(from);
+            } else {
+              _next();
+            }
           } else {
             live.remove(from);
             silent.remove(from);
@@ -178,21 +224,28 @@ class Talk extends ChangeNotifier {
           notifyListeners();
         case 'hear':
           await _offer(from);
-        case 'offer' when hearing.contains(from) && d['sdp'] is String:
+        case 'offer' when hearing.contains(from) && d['sdp'] is String && d['n'] is String:
           _close(_in, from);
-          final pc = _in[from] = await createPeerConnection(_ice);
-          pc.onConnectionState = (s) => _again(from, pc, s);
-          await pc.setRemoteDescription(RTCSessionDescription(d['sdp'] as String, 'offer'));
-          _heard[from] = await pc.getReceivers();
+          final line = _in[from] = await _open(from, d['n'] as String, mine: false);
+          await line.pc.setRemoteDescription(RTCSessionDescription(d['sdp'] as String, 'offer'));
+          _heard[from] = await line.pc.getReceivers();
           _apply(from);
-          final a = await _ready(pc, await pc.createAnswer({}));
-          room.signal(from, {'k': 'answer', 'sdp': a});
+          final a = await line.pc.createAnswer({});
+          room.signal(from, {'k': 'answer', 'n': line.id, 'sdp': a.sdp});
+          await line.pc.setLocalDescription(a);
           await Helper.setSpeakerphoneOnButPreferBluetooth();
           _measure();
-        case 'answer' when d['sdp'] is String:
-          await _out[from]?.setRemoteDescription(RTCSessionDescription(d['sdp'] as String, 'answer'));
+        case 'answer' when d['sdp'] is String && _out[from]?.id == d['n']:
+          await _out[from]!.pc.setRemoteDescription(RTCSessionDescription(d['sdp'] as String, 'answer'));
           _measure();
           notifyListeners();
+        case 'ice' when d['c'] is List:
+          // From the one who speaks to the one who listens, or back.
+          final line = d['mine'] == true ? _in[from] : _out[from];
+          if (line == null || line.id != d['n']) return;
+          for (final c in d['c'] as List) {
+            if (c case [final String path, final String? mid, final int? at]) await line.pc.addCandidate(RTCIceCandidate(path, mid, at));
+          }
         case 'bye':
           _close(_out, from);
           notifyListeners();
@@ -202,11 +255,38 @@ class Talk extends ChangeNotifier {
     }
   }
 
-  /// A line that broke is asked for again, as long as both still want it.
-  void _again(String from, RTCPeerConnection pc, RTCPeerConnectionState s) {
-    if (s != RTCPeerConnectionState.RTCPeerConnectionStateFailed || _in[from] != pc) return;
-    _close(_in, from);
-    if (hearing.contains(from) && live.contains(from)) room.signal(from, {'k': 'hear'});
+  /// A new line. Its network paths are sent as they are found, a few at a time, so nobody waits
+  /// for the slowest one.
+  Future<_Line> _open(String who, String id, {required bool mine}) async {
+    final line = _Line(id, await createPeerConnection(_ice)), lines = mine ? _out : _in, found = <List<Object?>>[];
+    line.pc
+      ..onIceCandidate = (c) {
+        if (c.candidate == null || c.candidate!.isEmpty) return;
+        found.add([c.candidate, c.sdpMid, c.sdpMLineIndex]);
+        line.post ??= Timer(const Duration(milliseconds: 40), () {
+          line.post = null;
+          room.signal(who, {
+            'k': 'ice',
+            'n': id,
+            'mine': mine,
+            'c': [...found],
+          });
+          found.clear();
+        });
+      }
+      ..onConnectionState = (s) {
+        if (lines[who] != line) return;
+        line.up = s == RTCPeerConnectionState.RTCPeerConnectionStateConnected;
+        if (line.up && !mine) blocked.remove(who);
+        // A line that broke is asked for again, as long as both still want it.
+        if (s == RTCPeerConnectionState.RTCPeerConnectionStateFailed && !mine && hearing.contains(who) && live.contains(who) && !blocked.contains(who)) {
+          _close(_in, who);
+          if ((_tries[who] ?? 0) < 3) _call(who);
+        }
+        if (line.up) _tries.remove(who);
+        notifyListeners();
+      };
+    return line;
   }
 
   /// Reads how loud everyone is, only while a line is up.
@@ -223,8 +303,8 @@ class Talk extends ChangeNotifier {
     if (_reading) return;
     _reading = true;
     try {
-      Future<double> loud(RTCPeerConnection? pc, String type) async {
-        for (final r in await pc?.getStats() ?? const <StatsReport>[]) {
+      Future<double> loud(_Line? line, String type) async {
+        for (final r in await line?.pc.getStats() ?? const <StatsReport>[]) {
           if (r.type == type && r.values['audioLevel'] is num) return (r.values['audioLevel'] as num).toDouble();
         }
         return 0;
@@ -250,14 +330,13 @@ class Talk extends ChangeNotifier {
     final mic = _mic;
     if (mic == null) return;
     _close(_out, to);
-    final pc = _out[to] = await createPeerConnection(_ice);
+    final line = _out[to] = await _open(to, randomId(4), mine: true);
     for (final t in mic.getAudioTracks()) {
-      await pc.addTrack(t, mic);
+      await line.pc.addTrack(t, mic);
     }
-    room.signal(to, {
-      'k': 'offer',
-      'sdp': await _ready(pc, await pc.createOffer({'offerToReceiveAudio': false})),
-    });
+    final o = await line.pc.createOffer({'offerToReceiveAudio': false});
+    room.signal(to, {'k': 'offer', 'n': line.id, 'sdp': o.sdp});
+    await line.pc.setLocalDescription(o);
   }
 
   static const _ice = {
@@ -268,16 +347,6 @@ class Talk extends ChangeNotifier {
     ],
     'sdpSemantics': 'unified-plan',
   };
-
-  static Future<String> _ready(RTCPeerConnection pc, RTCSessionDescription local) async {
-    final done = Completer<void>();
-    pc.onIceGatheringState = (s) {
-      if (s == RTCIceGatheringState.RTCIceGatheringStateComplete && !done.isCompleted) done.complete();
-    };
-    await pc.setLocalDescription(local);
-    await done.future.timeout(const Duration(milliseconds: 1800), onTimeout: () {});
-    return (await pc.getLocalDescription())!.sdp!;
-  }
 
   void _onPlayers() {
     final now = {
@@ -300,10 +369,16 @@ class Talk extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _close(Map<String, RTCPeerConnection> m, String who) => m.remove(who)?.dispose().ignore();
+  void _close(Map<String, _Line> m, String who) => m.remove(who)?.close();
+
+  bool _gone = false;
 
   @override
   void dispose() {
+    _gone = true;
+    for (final t in _waits.values) {
+      t.cancel();
+    }
     room.players.removeListener(_onPlayers);
     _sub.cancel();
     _meter?.cancel();
@@ -312,9 +387,28 @@ class Talk extends ChangeNotifier {
       t.stop();
     }
     _mic?.dispose();
-    for (final pc in [..._out.values, ..._in.values]) {
-      pc.dispose().ignore();
+    for (final l in [..._out.values, ..._in.values]) {
+      l.close();
     }
     super.dispose();
+  }
+}
+
+/// One voice in one direction.
+class _Line {
+  _Line(this.id, this.pc);
+
+  /// Tells notes for this line from late ones for the line before it.
+  final String id;
+  final RTCPeerConnection pc;
+  bool up = false;
+  Timer? post;
+
+  void close() {
+    post?.cancel();
+    pc
+      ..onConnectionState = null
+      ..onIceCandidate = null
+      ..dispose().ignore();
   }
 }

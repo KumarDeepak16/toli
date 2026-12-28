@@ -122,13 +122,26 @@ class VoicePanel extends StatelessWidget {
                   ),
                   for (final p in people)
                     if (!talk.live.contains(p.id))
-                      _row(p, talk.listeners.contains(p.id) ? 'Listening' : 'Not in the call', const SizedBox(width: 40), dim: !talk.listeners.contains(p.id))
+                      _row(
+                        p,
+                        !talk.listeners.contains(p.id) ? 'Not in the call' : (talk.connecting(p.id) ? 'Connecting' : 'Listening'),
+                        const SizedBox(width: 40),
+                        dim: !talk.listeners.contains(p.id),
+                      )
                     else if (!talk.hearing.contains(p.id))
                       _row(p, 'Microphone on', Pill('Listen', small: true, wide: false, onTap: () => talk.hear(p.id)))
                     else
                       _row(
                         p,
-                        talk.muted.contains(p.id) ? 'Muted for you' : (talk.silent.contains(p.id) ? 'Microphone muted' : null),
+                        talk.muted.contains(p.id)
+                            ? 'Muted for you'
+                            : talk.silent.contains(p.id)
+                            ? 'Microphone muted'
+                            : talk.blocked.contains(p.id)
+                            ? 'No direct line. Try the same Wi-Fi'
+                            : talk.connecting(p.id)
+                            ? 'Connecting'
+                            : null,
                         _switch(
                           !talk.muted.contains(p.id),
                           SolarIconsBold.volumeLoud,

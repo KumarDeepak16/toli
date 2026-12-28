@@ -2,6 +2,23 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.2.0
+
+- A calmer home: fewer lines, bigger pictures, and the ring around your player is no longer cut
+- Toli can tell its maker how it is used: name, country, version, minutes and matches. It asks you first, and Settings turns it off
+- After a few days Toli asks how you like it, and messages from the maker can show on the home screen
+- Three games everyone plays at the same moment, over the whole screen, with live places on top: HexGL, a 3D race with your friends' ships on the track, Tower, and 2048 against the clock
+- Maze: a race to the star through one maze, in four patterns and three levels. Your player leaves a line; of the others you only see where they are
+- Out in Tower? Watch the others build, live, and switch between them
+- Everyone starts together: phones load first, then three, two, one
+- Against the CPU you pick how many play. Ludo starts with a full board of four. In a room, add CPUs right where you pick who plays
+- Fixed: someone who left a room could not come back in, and saw "Room closed" while it was open
+- One room for each phone: it always opens with the same code and chat. Make a new code in the lobby whenever you like, and everyone inside stays
+- When one of two phones has an older Toli, both are told which one to update
+- Live voice connects about four times faster, shows when it is still connecting, and once you are in a call you hear everyone in it without another question
+- A host that changed networks is found again sooner
+- Everyone in a room needs this version
+
 ## 1.1.2
 
 - Rewind, made simple: everyone records a song and sends only its reverse. The original stays on your phone

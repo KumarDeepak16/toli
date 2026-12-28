@@ -6,11 +6,13 @@ import 'package:solar_icons/solar_icons.dart';
 import '../core/app.dart';
 import '../core/level.dart';
 import '../core/store.dart';
+import '../core/usage.dart';
 import '../games/game.dart';
 import 'art.dart';
 import 'bento.dart';
 import 'buddy.dart';
 import 'join.dart';
+import 'hello.dart';
 import 'kit.dart';
 import 'profile.dart';
 import 'room_screen.dart';
@@ -19,7 +21,6 @@ import 'settings.dart';
 import 'setup.dart';
 import 'stats.dart';
 import 'theme.dart';
-import 'update.dart';
 
 /// CPU players, from kind to ruthless.
 const rivals = [
@@ -36,32 +37,39 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   int _tab = 0;
-  late final Timer _update;
+  late final Timer _first;
 
   @override
   void initState() {
     super.initState();
     // After the screen has settled.
-    _update = Timer(const Duration(seconds: 2), () => mounted ? offerUpdate(context) : null);
+    _first = Timer(const Duration(seconds: 2), _hello);
+    Usage.letters.addListener(_hello);
   }
 
   @override
   void dispose() {
-    _update.cancel();
+    _first.cancel();
+    Usage.letters.removeListener(_hello);
     super.dispose();
   }
+
+  void _hello() => mounted && !_first.isActive ? sayHello(context) : null;
 
   void refresh() => mounted ? setState(() {}) : null;
 
   Future<void> _go(Widget w) async {
     await Navigator.push(context, screen<void>(w));
     refresh();
+    _hello();
   }
 
   Future<void> _host({bool chat = false, SavedRoom? saved}) async {
     Device.call<void>('ask');
-    final room = (saved == null ? enter(newHost()) : await reopen(saved))..chatFirst = chat;
-    room.open().then((ok) {
+    // One room for each phone: the last one opens again, unless there is none yet.
+    final mine = saved ?? store.rooms.firstOrNull;
+    final room = (mine == null ? enter(newHost()) : await reopen(mine))..chatFirst = chat;
+    openServer(room).then((ok) {
       if (!ok && currentRoom.value == room) {
         toast('No Wi-Fi or internet found. You can still play the CPU', icon: SolarIconsOutline.dangerCircle, color: C.coral);
       }
@@ -81,8 +89,9 @@ class _HomeState extends State<Home> {
     final s = await sheet<Setup>(context, (_) => SetupSheet(g, solo: true));
     if (s == null || !mounted) return;
     final room = enter(newHost());
-    final cpu = rivals[s.rival];
-    room.addBot(cpu.name, cpu.look, s.rival);
+    for (final i in s.rivals.toList()..sort()) {
+      room.addBot(rivals[i].name, rivals[i].look, i);
+    }
     final err = room.start(g.kind, s.bestOf, s.opts, [for (final p in room.players.value) p.id]);
     if (err != null) {
       await exitRoom();
@@ -202,9 +211,10 @@ class _Play extends StatelessWidget {
     final me = store.profile!, last = store.lastRoom, rooms = store.rooms;
     final back = last != null && DateTime.now().difference(last.at) < const Duration(minutes: 15);
     return Fit(
-      pad: const EdgeInsets.symmetric(horizontal: 16),
+      pad: EdgeInsets.zero,
       child: ListView(
-        padding: EdgeInsets.only(top: 8, bottom: 100 + MediaQuery.paddingOf(context).bottom),
+        // Padding inside the list, so it does not cut rings and shadows at the sides.
+        padding: EdgeInsets.fromLTRB(16, 8, 16, 100 + MediaQuery.paddingOf(context).bottom),
         children: [
           Row(
             children: [
@@ -315,8 +325,14 @@ class _Me extends StatelessWidget {
             tween: Tween(begin: 0, end: Level.progress(score)),
             duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 900),
             curve: Ease.out,
-            builder: (_, v, _) =>
-                CircularProgressIndicator(value: v, strokeWidth: 3.5, strokeCap: StrokeCap.round, color: C.sun, backgroundColor: const Color(0x1F15141B)),
+            builder: (_, v, _) => CircularProgressIndicator(
+              value: v,
+              strokeWidth: 3.5,
+              strokeAlign: BorderSide.strokeAlignInside,
+              strokeCap: StrokeCap.round,
+              color: C.sun,
+              backgroundColor: const Color(0x1F15141B),
+            ),
           ),
         ),
         Center(child: Buddy(look, size: 52)),
