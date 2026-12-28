@@ -7,6 +7,7 @@ Versions follow [semantic versioning](https://semver.org). The number lives in `
 - Rewind by its real rules: one sings, the others hear it in reverse, sing it back, hear their own try in reverse, and have 2 chances for 1 point. Then the next one sings, and everyone sings equally often
 - See and hear the other side: the singer gets every try, and CPUs sing back too
 - After recording, the screen says what to do next
+- Fixed: an old invite came back when the app was opened again later
 - Everyone in a room needs this version, because Rewind changed
 
 ## 1.1.0

@@ -18,6 +18,7 @@ import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.SoundPool
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.os.SystemClock
 import android.view.WindowManager
@@ -54,6 +55,12 @@ class MainActivity : FlutterActivity() {
         override fun onReceive(c: Context, i: Intent) {
             channel?.invokeMethod("power", saving())
         }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        // Android hands an old invite link over again when the app is brought back. It was used already.
+        if (state != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent = Intent(Intent.ACTION_MAIN)
+        super.onCreate(state)
     }
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
