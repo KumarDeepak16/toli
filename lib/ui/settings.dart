@@ -7,6 +7,7 @@ import '../core/usage.dart';
 import '../net/code.dart';
 import 'about.dart';
 import 'buddy.dart';
+import 'hello.dart';
 import 'invite.dart';
 import 'kit.dart';
 import 'my_sounds.dart';
@@ -100,6 +101,23 @@ class _SettingsTabState extends State<SettingsTab> {
               ),
             ),
           ),
+          if (Usage.url.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Tap(
+              onTap: () => showFeedback(context),
+              child: const Glass(
+                radius: 30,
+                pad: EdgeInsets.fromLTRB(14, 6, 18, 6),
+                child: SettingRow(
+                  icon: SolarIconsBold.chatRoundLine,
+                  color: C.pink,
+                  title: 'Send feedback',
+                  text: 'An idea, a problem, or something nice',
+                  end: Icon(SolarIconsOutline.altArrowRight, size: 20),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Tap(
             onTap: _checking

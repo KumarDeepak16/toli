@@ -6,6 +6,7 @@ Versions follow [semantic versioning](https://semver.org). The number lives in `
 
 - A calmer home: fewer lines, bigger pictures, and the ring around your player is no longer cut
 - Toli can tell its maker how it is used: name, country, version, minutes and matches. It asks you first, and Settings turns it off
+- Send feedback from Settings: an idea, a problem, or something nice
 - After a few days Toli asks how you like it, and messages from the maker can show on the home screen
 - Three games everyone plays at the same moment, over the whole screen, with live places on top: HexGL, a 3D race with your friends' ships on the track, Tower, and 2048 against the clock
 - Maze: a race to the star through one maze, in four patterns and three levels. Your player leaves a line; of the others you only see where they are

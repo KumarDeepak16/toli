@@ -145,7 +145,20 @@ abstract final class Usage {
     ];
   }
 
-  /// Sent because the player pressed Send, so it does not need [on].
+  /// Sent because the player pressed Send, so it does not need [on]. [kind] is idea, problem or nice.
+  static Future<bool> feedback(String kind, String text, String email) async {
+    try {
+      return await _post({
+            ...await _who(),
+            'feedback': {'kind': kind, 'text': text, 'email': email},
+          }) !=
+          null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Like [feedback].
   static Future<bool> rate(int stars, String text, String email) async {
     try {
       return await _post({

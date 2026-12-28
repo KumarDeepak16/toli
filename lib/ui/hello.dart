@@ -137,10 +137,8 @@ class _StarsState extends State<_Stars> {
   }
 
   Future<void> _send() async {
-    final mail = _mail.text.trim();
-    if (mail.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(mail)) {
-      return toast('That email looks wrong. Fix it, or leave it empty', icon: SolarIconsOutline.dangerCircle, color: C.coral);
-    }
+    final mail = _email(_mail);
+    if (mail == null) return;
     setState(() => _busy = true);
     final ok = await Usage.rate(_n, _text.text.trim(), mail);
     if (!mounted) return;
@@ -150,16 +148,6 @@ class _StarsState extends State<_Stars> {
     Navigator.pop(context);
     toast('Thank you, that helps', icon: SolarIconsBold.checkCircle, color: C.green);
   }
-
-  static InputDecoration _box(String hint) => InputDecoration(
-    hintText: hint,
-    hintStyle: T.body(16, color: C.dim),
-    counterText: '',
-    filled: true,
-    fillColor: C.mist,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
-    contentPadding: const EdgeInsets.all(16),
-  );
 
   @override
   Widget build(BuildContext context) => Column(
@@ -230,6 +218,93 @@ class _StarsState extends State<_Stars> {
       ],
       const SizedBox(height: 10),
       Pill('Not now', color: C.paper, onTap: () => Navigator.pop(context)),
+    ],
+  );
+}
+
+InputDecoration _box(String hint) => InputDecoration(
+  hintText: hint,
+  hintStyle: T.body(16, color: C.dim),
+  counterText: '',
+  filled: true,
+  fillColor: C.mist,
+  border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+  contentPadding: const EdgeInsets.all(16),
+);
+
+/// What was typed, empty is fine. Null after saying what is wrong with it.
+String? _email(TextEditingController c) {
+  final mail = c.text.trim();
+  if (mail.isEmpty || RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(mail)) return mail;
+  toast('That email looks wrong. Fix it, or leave it empty', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+  return null;
+}
+
+/// From Settings: an idea, a problem, or something nice, straight to the maker.
+Future<void> showFeedback(BuildContext context) => sheet<void>(context, (_) => const _Feedback());
+
+class _Feedback extends StatefulWidget {
+  const _Feedback();
+  @override
+  State<_Feedback> createState() => _FeedbackState();
+}
+
+class _FeedbackState extends State<_Feedback> {
+  static const _kinds = ['idea', 'problem', 'nice'];
+  static const _asks = ['What should Toli have?', 'What went wrong, and in which game?', 'What do you like?'];
+  final _text = TextEditingController(), _mail = TextEditingController();
+  int _kind = 0;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _mail.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim(), mail = _email(_mail);
+    if (mail == null) return;
+    if (text.isEmpty) return toast('Write a few words first', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+    setState(() => _busy = true);
+    final ok = await Usage.feedback(_kinds[_kind], text, mail);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return toast('Could not send it. Try again in a while', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+    Navigator.pop(context);
+    toast('Got it. Thank you', icon: SolarIconsBold.checkCircle, color: C.green);
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('Tell us', style: T.display(28)),
+      Text('It goes straight to the maker of Toli, with your player name.', style: T.body(16, color: C.dim)),
+      const SizedBox(height: 16),
+      Choice(const ['Idea', 'Problem', 'Love it'], _kind, (i) => setState(() => _kind = i)),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _text,
+        maxLength: 1000,
+        minLines: 4,
+        maxLines: 7,
+        textCapitalization: TextCapitalization.sentences,
+        style: T.body(16),
+        decoration: _box(_asks[_kind]),
+      ),
+      const SizedBox(height: 10),
+      TextField(
+        controller: _mail,
+        maxLength: 80,
+        keyboardType: TextInputType.emailAddress,
+        autocorrect: false,
+        style: T.body(16),
+        decoration: _box('Email, only if you want a reply'),
+      ),
+      const SizedBox(height: 16),
+      Pill('Send', busy: _busy, onTap: _busy ? null : _send),
     ],
   );
 }

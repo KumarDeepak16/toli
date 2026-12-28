@@ -97,6 +97,15 @@ void main() {
     expect(store.usage['got'], isEmpty);
   });
 
+  test('feedback goes out even with counting off, and says when it did not arrive', () async {
+    allow(false);
+    expect(await Usage.feedback('idea', 'Team mode', 'a@b.in'), isTrue);
+    expect(heard.single['feedback'], {'kind': 'idea', 'text': 'Team mode', 'email': 'a@b.in'});
+    expect(heard.single.containsKey('days'), isFalse);
+    answer = {'ok': false};
+    expect(await Usage.feedback('idea', 'Again', ''), isFalse);
+  });
+
   test('stars are asked for only from people who come back, and never after an answer', () {
     expect(Stars.due, isFalse);
     store.usage = {'visits': Stars.days};
@@ -117,6 +126,7 @@ void main() {
   testWidgets('popups', (t) async {
     await t.runAsync(loadFonts);
     await shoot(t, '40-counting', () => const _Open(showCounting));
+    await shoot(t, '43-feedback', () => const _Open(showFeedback));
     await shoot(t, '41-stars', () => const _Open(showStars), then: (t) => t.tap(find.bySemanticsLabel('5 of 5 stars')));
     await shoot(
       t,
