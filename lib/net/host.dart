@@ -346,11 +346,12 @@ class HostRoom extends Room {
     }
     final err = Match.validate(kind, bestOf, opts, seats.length);
     if (err != null) return err;
-    chatFirst = false;
     final bots = {
       for (final p in players.value)
         if (seats.contains(p.id)) p.id: ?p.level,
     };
+    if (bots.isNotEmpty && infoOf(kind).live) return '${infoOf(kind).name} is for live players only';
+    chatFirst = false;
     _match = Match(id: randomId(8), kind: kind, bestOf: bestOf, opts: opts, seats: seats, bots: bots)..begin(_now);
     _push();
     return null;

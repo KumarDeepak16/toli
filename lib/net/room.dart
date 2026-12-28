@@ -16,7 +16,7 @@ part 'guest.dart';
 part 'host.dart';
 
 const maxPlayers = 8;
-const protocol = 4;
+const protocol = 5;
 
 /// How long a seat is kept for someone who dropped.
 const seatHold = Duration(seconds: 90);

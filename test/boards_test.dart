@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
+import 'package:toli/core/post.dart';
 import 'package:toli/games/bingo.dart';
 import 'package:toli/games/doodle.dart';
 import 'package:toli/games/game.dart';
@@ -14,7 +16,6 @@ import 'package:toli/games/ludo.dart';
 import 'package:toli/games/rps.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/games/tictactoe.dart';
-import 'package:toli/games/ulta.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/game_screen.dart';
 import 'package:toli/ui/kit.dart';
@@ -203,7 +204,53 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 8));
   });
-  testWidgets('ulta gaana: sing, listen, guess, reveal', (t) async {
+  testWidgets('the die rolls on every phone, also in battery saver and with system animations off', (t) async {
+    addTearDown(() {
+      t.platformDispatcher.clearAccessibilityFeaturesTestValue();
+      Calm.device(false);
+    });
+    for (final (name, saver, off) in [('plain', false, false), ('battery saver', true, false), ('animations off', false, true)]) {
+      t.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(disableAnimations: off);
+      Calm.device(saver);
+      final h = StageHost(store.profile!, stageFiles())..put(people: friends.take(1).toList());
+      currentRoom.value = h;
+      final me = h.me.id;
+      final m = Match(id: 'roll', kind: 'ludo', bestOf: 1, opts: {}, seats: [me, friends[0].id], bots: {}, rng: Random(4))..begin(0);
+      m.wake(m.wakeAt!);
+      h.put(m: m);
+      final key = GlobalKey();
+      await t.runAsync(loadArt);
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp(key: UniqueKey(), theme: theme(), home: const RoomScreen()),
+        ),
+      );
+      await t.pump(const Duration(seconds: 1));
+      expect(m.act(me, {'roll': true}, 1), isNull);
+      h.put(m: m);
+      await t.pump();
+      final seen = <String>{};
+      final die = t.getRect(find.byWidgetPredicate((w) => w is CustomPaint && '${w.painter.runtimeType}' == '_Die'));
+      for (var i = 0; i < 6; i++) {
+        await t.pump(const Duration(milliseconds: 120));
+        await t.runAsync(() async {
+          final img = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage();
+          final all = (await img.toByteData())!.buffer.asUint8List(), cut = StringBuffer();
+          for (var y = die.top.toInt(); y < die.bottom; y += 3) {
+            for (var x = die.left.toInt(); x < die.right; x += 3) {
+              cut.write('${all[(y * img.width + x) * 4 + 1]},');
+            }
+          }
+          seen.add('$cut');
+        });
+      }
+      expect(seen.length, greaterThan(4), reason: '$name: the die should look different in each moment of a roll');
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 6));
+    }
+  });
+  testWidgets('rewind (ulta): record, send, try, guess, answer', (t) async {
     // Stands in for the phone's microphone.
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('toli/device'), (c) async {
       if (c.method == 'record') File((c.arguments as Map)['path'] as String).writeAsBytesSync(tone(64000));
@@ -219,8 +266,8 @@ void main() {
     final h = StageHost(store.profile!, stageFiles())..put(people: friends.take(2).toList());
     currentRoom.value = h;
     final ids = [for (final p in h.players.value) p.id];
-    Match game(List<String> seats, {Map<String, int> bots = const {}}) {
-      final m = Match(id: 'u', kind: 'ulta', bestOf: 1, opts: {}, seats: seats, bots: bots, rng: Random(2))..begin(0);
+    Match game(List<String> seats) {
+      final m = Match(id: 'u', kind: 'ulta', bestOf: 1, opts: {}, seats: seats, bots: {}, rng: Random(2))..begin(0);
       m.wake(m.wakeAt!);
       return m;
     }
@@ -238,98 +285,83 @@ void main() {
         await beat();
         await t.tap(find.bySemanticsLabel('Stop'));
         await beat();
-        expect(find.bySemanticsLabel('Stop playing'), findsOneWidget, reason: 'it plays in reverse by itself');
-        expect(find.text('Send'), findsOneWidget);
-        expect(find.text('Name it and send'), findsOneWidget);
+        expect(find.text('Send the rewind'), findsOneWidget);
+        expect(find.byType(TextField), findsNothing, reason: 'no name to write');
       },
     );
-    // The other side: a singer at work, then someone who listens.
-    final song = {'song': 'Tum hi ho', 'tape': 'tape-${'c' * 32}'}, copy = {'copy': 'tape-${'d' * 32}'};
-    h.put(m: game([ids[1], ids[0]]));
-    await shoot(t, '18-ulta-they-sing', () => const RoomScreen(), on: ['phone'], then: (t) async => expect(find.text('Asha is singing'), findsOneWidget));
-    h.put(m: game([ids[0], ids[1]])..act(ids[0], song, 1));
+    // The other side is done, or still at it.
+    Json song(String by) => {'tape': 'tape-${by * 32}'};
+    h.put(m: game([ids[0], ids[1]])..act(ids[0], song('a'), 1));
     await shoot(
       t,
-      '18-ulta-they-listen',
+      '18-ulta-wait',
       () => const RoomScreen(),
       on: ['phone'],
       then: (t) async {
-        expect(find.text('Asha is listening'), findsOneWidget);
+        expect(find.text('Asha is singing'), findsOneWidget);
         await t.tap(find.bySemanticsLabel('Voice, sounds and chat'));
       },
     );
-    // Against a CPU: record, send, and its try comes back to be heard.
-    final mine = game([ids[0], ids[1]], bots: {ids[1]: 1});
-    h.put(m: mine);
-    await shoot(
-      t,
-      '18-ulta-answer',
-      () => const RoomScreen(),
-      on: ['phone'],
-      then: (t) async {
-        await t.tap(find.bySemanticsLabel('Record'));
-        await beat();
-        await t.tap(find.bySemanticsLabel('Stop'));
-        await beat();
-        mine.act(ids[0], song, 1);
-        h.put(m: mine);
-        await beat();
-        expect(find.text('Asha is listening'), findsOneWidget);
-        mine.wake(mine.wakeAt!);
-        h.put(m: mine);
-        await beat();
-        await beat();
-        expect(find.text('Asha is guessing'), findsOneWidget);
-        expect(find.bySemanticsLabel('Stop: Try of Asha'), findsOneWidget, reason: 'it plays by itself');
-      },
-    );
-    // Someone else sings, this phone listens, sings it back and guesses.
-    final cpu = game([ids[1], ids[0]], bots: {ids[1]: 1});
-    cpu.wake(cpu.wakeAt!);
-    expect((cpu.game as Ulta).step, 'guess');
-    h.put(m: cpu);
+    // The tapes changed hands: play theirs, sing it, play mine, guess. Asha guesses mine meanwhile.
+    late Match both;
     await shoot(
       t,
       '18-ulta-guess',
-      () => const RoomScreen(),
+      () {
+        h.put(m: game([ids[0], ids[1]]));
+        return const RoomScreen();
+      },
       then: (t) async {
-        // The tape comes first, then your own try, then the guess.
-        expect(find.text('Listen to Asha'), findsOneWidget);
-        expect(find.bySemanticsLabel('Record'), findsNothing);
-        await t.pump(const Duration(seconds: 9));
+        final key = SoundPost.now!.keepTape(tone(64000));
+        both = game([ids[0], ids[1]])
+          ..act(ids[0], song('a'), 1)
+          ..act(ids[1], {'tape': key}, 1)
+          ..act(ids[1], {'guess': 'Kesariya'}, 1);
+        h.put(m: both);
+        await t.pump();
+        for (var i = 0; i < 4; i++) {
+          await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await t.pump();
+        }
         await beat();
-        expect(find.text('Type the song'), findsNothing);
+        expect(find.text('Kesariya?'), findsOneWidget);
+        expect(find.text('Right'), findsOneWidget);
+        expect(find.text('Type the song'), findsOneWidget);
+        // Theirs is only there in reverse.
+        await t.tap(find.bySemanticsLabel('Play: Rewind of Asha'));
+        await beat();
+        await t.tap(find.bySemanticsLabel('Stop: Rewind of Asha'));
         await t.ensureVisible(find.bySemanticsLabel('Record'));
         await t.tap(find.bySemanticsLabel('Record'));
         await beat();
         await t.tap(find.bySemanticsLabel('Stop'));
         await beat();
+        await t.tap(find.bySemanticsLabel('Play rewind, your recording'));
+        await beat();
         expect(find.bySemanticsLabel('Stop playing'), findsOneWidget);
-        expect(find.text('Type the song'), findsOneWidget);
-        expect(find.text('2 chances'), findsOneWidget);
+        expect(find.text('Which song did Asha sing?'), findsOneWidget);
       },
     );
-    cpu
-      ..act(ids[0], copy, 1)
-      ..act(ids[0], {'guess': 'Kesariya'}, 1);
-    h.put(m: cpu);
+    // My own guess waits for Asha.
+    both.act(ids[0], {'guess': 'Tum hi ho'}, 1);
+    h.put(m: both);
     await shoot(
       t,
-      '18-ulta-last-chance',
+      '18-ulta-checking',
       () => const RoomScreen(),
-      on: ['phone'],
-      then: (t) async => expect(find.text('Last chance'), findsNothing, reason: 'the tape comes first after coming back'),
+      on: ['phone', 'small'],
+      then: (t) async {
+        expect(find.text('Asha is checking'), findsOneWidget);
+        expect(find.text('Type the song'), findsNothing);
+      },
     );
-    cpu.act(ids[0], {'out': true}, 1);
-    h.put(m: cpu);
-    await shoot(t, '18-ulta-end', () => const RoomScreen(), on: ['phone', 'small']);
-    // The singer follows the others.
-    final judge = game(ids)
-      ..act(ids[0], song, 1)
-      ..act(ids[2], copy, 1)
-      ..act(ids[2], {'guess': 'THH'}, 1);
-    h.put(m: judge);
-    await shoot(t, '18-ulta-judge', () => const RoomScreen(), on: ['phone', 'small'], then: (t) async => expect(find.text('Right!'), findsOneWidget));
+    both
+      ..act(ids[1], {'ok': true}, 1)
+      ..act(ids[0], {'ok': false}, 1)
+      ..act(ids[1], {'guess': 'Another'}, 1)
+      ..act(ids[0], {'ok': false}, 1);
+    expect(both.phase, Phase.matchEnd);
+    expect(both.matchWinners, [ids[0]]);
     await t.pump(const Duration(seconds: 25));
   });
   testWidgets('guess', (t) async {

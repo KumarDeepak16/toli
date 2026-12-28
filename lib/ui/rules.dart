@@ -12,9 +12,9 @@ const _rules = {
     'Go all the way around and up your lane. Home needs the exact number. First with every piece home wins.',
   ],
   'ulta': [
-    'One player sings a song and writes down its name. The others hear it in reverse.',
-    'Sing that reverse sound yourself, same tune and style. Then your own try is played in reverse, and the song comes out.',
-    'Name the song. You have 2 chances, and it is worth 1 point. Then the next player sings. The most points win. No hints!',
+    'For live players only, no CPU. Everyone records a song, hears it in reverse and sends that. The original never leaves your phone.',
+    'You get a friend\'s song in reverse. Tap Try and sing the same strange sound, then play yours in reverse: now it sounds like the song.',
+    'Say which song it is, in 2 chances. The singer answers right or wrong, and right is 1 point. Meanwhile they guess yours.',
   ],
   'doodle': [
     'One player picks a word.',

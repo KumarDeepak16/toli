@@ -77,6 +77,7 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> _solo(GameInfo g) async {
+    if (g.live) return needLive(context, g, 'Open a room', _host);
     final s = await sheet<Setup>(context, (_) => SetupSheet(g, solo: true));
     if (s == null || !mounted) return;
     final room = enter(newHost());

@@ -22,19 +22,19 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 | | Players | What happens |
 |---|---|---|
 | **Ludo** | 2 to 4 | Roll, race, send rivals back, bring everyone home. Classic with 4 pieces or quick with 2 |
-| **Rewind** | 2 to 8 | One sings, the others hear it in reverse, sing that sound back, hear their try in reverse, and have 2 chances to name the song. Then the next one sings |
+| **Rewind** | 2 to 8 | Everyone records a song and sends only its reverse. Sing the sound you got, play yours in reverse, and name the song in 2 chances. Its singer says right or wrong. Live players only |
 | **Doodle** | 2 to 8 | One player picks a word, everybody draws it, the room votes |
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
 | **Tic Tac Toe** | 2 | Three in a row |
 | **Stone Paper Scissors** | 2 to 8 | All hands at once, losers drop out |
 | **Guess the Number** | 2 to 8 | Everyone hides a number. Crack the next player's before yours is cracked |
 
-Every game has a CPU at three strengths, a turn timer, short rules, and best of 1, 3, 5 or 7.
+Every game except Rewind has a CPU at three strengths. All have a turn timer, short rules, and best of 1, 3, 5 or 7.
 
 <div align="center">
 <img src="docs/media/ludo.webp" width="16%" alt="A Ludo match"> <img src="docs/media/profile.webp" width="16%" alt="Picking a player"> <img src="docs/media/doodle-pick.webp" width="16%" alt="Picking a word to draw"> <img src="docs/media/doodle-vote-2.webp" width="16%" alt="Voting on drawings"> <img src="docs/media/ttt.webp" width="16%" alt="Tic Tac Toe"> <img src="docs/media/guess.webp" width="16%" alt="Guess the Number">
 <br>
-<img src="docs/media/rewind.webp" width="16%" alt="Rewind: a tape in reverse and three buttons"> <img src="docs/media/lobby.webp" width="16%" alt="A room with its code"> <img src="docs/media/chat.webp" width="16%" alt="Chat with stickers, a drawing and a file"> <img src="docs/media/setup.webp" width="16%" alt="Match settings"> <img src="docs/media/stats.webp" width="16%" alt="Stats and level"> <img src="docs/media/home.webp" width="16%" alt="Home">
+<img src="docs/media/rewind.webp" width="16%" alt="Rewind: a friend's tape in reverse, and your own two tools under it"> <img src="docs/media/lobby.webp" width="16%" alt="A room with its code"> <img src="docs/media/chat.webp" width="16%" alt="Chat with stickers, a drawing and a file"> <img src="docs/media/setup.webp" width="16%" alt="Match settings"> <img src="docs/media/stats.webp" width="16%" alt="Stats and level"> <img src="docs/media/home.webp" width="16%" alt="Home">
 </div>
 
 ## More than games
@@ -67,7 +67,7 @@ flowchart LR
 
 Only one phone is the server: the one that opened the room. Everyone else just connects to it.
 
-The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card, the secret number or the name of the song. The host also rolls the Ludo die.
+The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card, or the secret number. The host also rolls the Ludo die.
 
 On the same Wi-Fi or hotspot, phones find each other directly. Over the internet, they first swap a sealed note through a public [ntfy](https://ntfy.sh) relay, then talk phone to phone. There is no relay for the game itself, so some mobile networks will not connect. A hotspot always helps.
 

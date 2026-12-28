@@ -1,6 +1,7 @@
 package app.toli
 
 import android.Manifest
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -58,8 +59,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(state: Bundle?) {
-        // Android hands an old invite link over again when the app is brought back. It was used already.
-        if (state != null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent = Intent(Intent.ACTION_MAIN)
+        // Links only come as new intents, see LinkActivity. One that starts the app is an old one, remembered by Android.
+        if (intent.action == Intent.ACTION_VIEW) intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(state)
     }
 
@@ -278,6 +279,20 @@ class MainActivity : FlutterActivity() {
         channel = null
         pool.release()
         super.onDestroy()
+    }
+}
+
+/**
+ * The door for invite links. Android remembers how a task was started and starts it the same way again
+ * later, so a link must never be what opened the app: first the app as from its icon, then the link.
+ */
+class LinkActivity : Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val app = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(Intent(app).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
+        startActivity(Intent(app).setAction(Intent.ACTION_VIEW).setData(intent.data))
+        finish()
     }
 }
 

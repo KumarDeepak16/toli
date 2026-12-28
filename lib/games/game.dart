@@ -54,9 +54,12 @@ abstract class Game {
 int? intOf(Object? v) => v is int ? v : null;
 
 class GameInfo {
-  const GameInfo(this.kind, this.name, this.tagline, this.max, this.options);
+  const GameInfo(this.kind, this.name, this.tagline, this.max, this.options, {this.live = false});
   final String kind, name, tagline;
   final int max;
+
+  /// For people only, never with a CPU.
+  final bool live;
 
   /// option key -> (label, allowed values, value labels). First value is default.
   final Map<String, (String, List<int>, List<String>)> options;
@@ -67,10 +70,9 @@ const games = [
     'pieces': ('Length', [4, 2], ['Classic, 4 pieces', 'Quick, 2 pieces']),
   }),
   GameInfo('ulta', 'Rewind', 'Sing it, flip it, guess it', 8, {
-    'turns': ('Songs each', [1, 2, 3], ['1', '2', '3']),
     'secs': ('Guessing time', [120, 60, 180], ['2 min', '1 min', '3 min']),
     'rec': ('Length of the song', [8, 5, 15], ['8 s', '5 s', '15 s']),
-  }),
+  }, live: true),
   GameInfo('doodle', 'Doodle', 'Everybody draws', 8, {
     'secs': ('Drawing time', [30, 60, 90], ['30 s', '60 s', '90 s']),
   }),
@@ -100,7 +102,7 @@ class Match {
   static const introMs = 2000, nextIntroMs = 1600, roundEndMs = 1700;
 
   /// Drawings and songs need a longer look than a finished board.
-  static const lookMs = {'doodle': 5000, 'ulta': 9000};
+  static const lookMs = {'doodle': 5000, 'ulta': 6000};
 
   final String id, kind;
   final int bestOf;
@@ -137,9 +139,6 @@ class Match {
     return null;
   }
 
-  /// In Rewind everyone sings equally often, or some would have more chances for a point.
-  int get rounds => kind == 'ulta' ? seats.length * opt('turns') : bestOf;
-
   int opt(String k) => intOf(opts[k]) ?? infoOf(kind).options[k]!.$2.first;
 
   void begin(int now) => _newRound(now);
@@ -153,7 +152,7 @@ class Match {
       'doodle' => Doodle(order, rng, secs: opt('secs'), humans: order.where((s) => !bots.containsKey(s)).length),
       'bingo' => Bingo(order, rng, fast: opt('fast') == 1),
       'ttt' => TicTacToe(order, rng),
-      'ulta' => Ulta(order, rng, secs: opt('secs'), bots: bots),
+      'ulta' => Ulta(order, rng, secs: opt('secs')),
       'ludo' => Ludo(order, rng, pieces: opt('pieces')),
       'rps' => Rps(order, rng),
       _ => Guess(order, rng, max: opt('max')),
@@ -222,11 +221,9 @@ class Match {
       for (final b in bots.keys) {
         if (!_botAt.containsKey(b) && seats.contains(b) && game.bot(b, bots[b]!) != null) {
           // In Bingo a number is read out first, so CPUs take a breath. Ludo has many small turns, so they hurry.
-          // In Rewind each step takes a moment, as singing does.
           final (wait, more) = switch (kind) {
             'ludo' => (350, 500),
             'bingo' when game.view(b)['turn'] != null => (1700, 1100),
-            'ulta' => (5000, 4000),
             _ => (700, 1100),
           };
           _botAt[b] = now + wait + rng.nextInt(more);
@@ -244,11 +241,7 @@ class Match {
         if (wins[s] == top) s,
     ];
     // Majority ends it early. A tie after the last round gets two deciders at most.
-    final done = kind == 'ulta'
-        ? round >= rounds
-        : leaders.length == 1
-        ? (top > bestOf ~/ 2 || round >= bestOf)
-        : round >= bestOf + (bestOf == 1 ? 0 : 2);
+    final done = leaders.length == 1 ? (top > bestOf ~/ 2 || round >= bestOf) : round >= bestOf + (bestOf == 1 ? 0 : 2);
     if (done) {
       _end(leaders.length == seats.length ? [] : leaders);
     } else {
@@ -283,7 +276,7 @@ class Match {
     return {
       'id': id,
       'kind': kind,
-      'bestOf': rounds,
+      'bestOf': bestOf,
       if (phase == Phase.roundEnd) 'ready': [...ready],
       'opts': opts,
       'seats': seats,

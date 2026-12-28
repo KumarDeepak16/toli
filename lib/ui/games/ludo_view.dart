@@ -83,9 +83,11 @@ class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
   late final _throw = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: _throwMs),
+    // The roll is the game, not decoration: it keeps its time when the phone turns animations off.
+    animationBehavior: AnimationBehavior.preserve,
     value: 1,
   )..addListener(_onThrow);
-  late final _walk = AnimationController(vsync: this, value: 1)..addListener(_onWalk);
+  late final _walk = AnimationController(vsync: this, value: 1, animationBehavior: AnimationBehavior.preserve)..addListener(_onWalk);
 
   /// Runs only while this phone has something to tap.
   late final _beat = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
@@ -200,9 +202,9 @@ class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
   /// Once the die lies still, all pieces of whoever threw it hop once: here they are.
   /// While you choose, the ones that can move keep hopping.
   double _bounce(String id, bool can) {
-    if (Calm.on.value) return can ? .6 : 0;
     final f = (_throw.value * _throwMs - _landMs) / (_throwMs - _landMs);
-    if (_throw.isAnimating && f > 0 && id == _g['turn']) return sin(f * pi) * .9;
+    if (_throw.isAnimating && f > 0 && id == _g['turn']) return sin(f * pi) * (Calm.on.value ? .4 : .9);
+    if (Calm.on.value) return can ? .6 : 0;
     return can && _beat.value < .4 ? sin(_beat.value / .4 * pi) * .8 : 0;
   }
 
@@ -219,13 +221,13 @@ class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
         if (w != null && w.id == id && w.i == i && ms < w.land) {
           final k = ms ~/ w.hopMs, f = ms / w.hopMs - k;
           Offset step(int n) => _spot(v, w.from == Ludo.yard ? (n == 0 ? Ludo.yard : 0) : w.from + n, i);
-          out.add(_Piece(i, Offset.lerp(step(k), step(k + 1), Curves.easeInOut.transform(f))!, [(corner, 1)], lift: calm ? 0 : sin(f * pi), top: true));
+          out.add(_Piece(i, Offset.lerp(step(k), step(k + 1), Curves.easeInOut.transform(f))!, [(corner, 1)], lift: sin(f * pi) * (calm ? .4 : 1), top: true));
           continue;
         }
         final hit = w?.cut.where((c) => c.$1 == id && c.$2 == i).firstOrNull;
         if (w != null && hit != null && ms >= w.land) {
           final f = Ease.inOut.transform(((ms - w.land) / Ludo.cutMs).clamp(0.0, 1.0));
-          out.add(_Piece(i, Offset.lerp(_spot(v, hit.$3, i), _spot(v, Ludo.yard, i), f)!, [(corner, 1)], lift: calm ? 0 : sin(f * pi) * 2, top: true));
+          out.add(_Piece(i, Offset.lerp(_spot(v, hit.$3, i), _spot(v, Ludo.yard, i), f)!, [(corner, 1)], lift: sin(f * pi) * (calm ? .8 : 2), top: true));
           continue;
         }
         final stands = hit?.$3 ?? x, spot = _spot(v, stands, i), mine = id == _me && can.contains(i);
@@ -725,8 +727,9 @@ class _Die extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
-    final calm = Calm.on.value, ms = t.value * _LudoViewState._throwMs, moving = ms < _LudoViewState._landMs && !calm;
-    final up = calm ? 0.0 : _height(ms), e = moving ? const Cubic(.3, .5, .4, 1).transform(ms / _LudoViewState._landMs) : 1.0;
+    final calm = Calm.on.value, ms = t.value * _LudoViewState._throwMs, moving = ms < _LudoViewState._landMs;
+    // With less motion it still rolls, but only once around and low.
+    final up = _height(ms) * (calm ? .4 : 1), e = moving ? const Cubic(.3, .5, .4, 1).transform(ms / _LudoViewState._landMs) : 1.0;
     final wait = ask && t.value == 1 ? sin(beat.value * 2 * pi) : 0.0;
     final k = s.width * .29, rest = s.center(Offset.zero), o = rest - Offset(0, up * s.height * .55 + wait.abs() * 2);
     c.drawOval(
@@ -736,10 +739,10 @@ class _Die extends CustomPainter {
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
 
-    // From the old number to the new one, plus two whole turns about a slanted axis.
+    // From the old number to the new one, plus whole turns about a slanted axis.
     // Both ends are exact, so nothing jumps.
     final r = Random(seed), axis = Matrix4.rotationZ(r.nextDouble() * 2 * pi);
-    final spin = axis.multiplied(Matrix4.rotationY((1 - e) * 4 * pi)).multiplied(Matrix4.inverted(axis));
+    final spin = axis.multiplied(Matrix4.rotationY((1 - e) * (calm ? 2 : 4) * pi)).multiplied(Matrix4.inverted(axis));
     // It tumbles in space but comes to rest flat, like everything else on the table.
     final view = Matrix4.rotationX(-.4 * (1 - e)).multiplied(Matrix4.rotationY(.4 * (1 - e)));
     final turn = Matrix4Tween(begin: Matrix4.inverted(_side(from)), end: Matrix4.inverted(_side(to))).lerp(e);

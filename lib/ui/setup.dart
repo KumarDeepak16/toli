@@ -30,6 +30,35 @@ class SetupSheet extends StatefulWidget {
 
 final _last = <String, Setup>{};
 
+/// Told instead of the setup when a game needs people and only the CPU is here.
+Future<void> needLive(BuildContext context, GameInfo g, String button, VoidCallback onTap) => sheet<void>(
+  context,
+  (c) => Column(
+    children: [
+      GameArt(g.kind, size: 150),
+      const SizedBox(height: 10),
+      Text('Live players only', style: T.display(26)),
+      const SizedBox(height: 4),
+      Text(
+        'A CPU cannot sing. Play ${g.name} with a friend, each on your own phone.',
+        textAlign: TextAlign.center,
+        style: T.body(16, color: C.dim),
+      ),
+      const SizedBox(height: 18),
+      Pill(
+        button,
+        icon: SolarIconsBold.userPlus,
+        onTap: () {
+          Navigator.pop(c);
+          onTap();
+        },
+      ),
+      const SizedBox(height: 8),
+      Pill('Rules', color: C.paper, icon: SolarIconsOutline.questionCircle, onTap: () => showRules(c, g.kind)),
+    ],
+  ),
+);
+
 class _SetupSheetState extends State<SetupSheet> {
   static const _best = [1, 3, 5, 7];
   late final _was = _last[widget.game.kind];
@@ -37,7 +66,7 @@ class _SetupSheetState extends State<SetupSheet> {
   late final Json _opts = {for (final e in widget.game.options.entries) e.key: _was?.opts[e.key] ?? e.value.$2.first};
   late final List<Player> _here = [
     for (final p in widget.players)
-      if (p.online) p,
+      if (p.online && !(widget.game.live && p.isBot)) p,
   ];
   late final Set<String> _seats = {for (final p in _here.take(widget.game.max)) p.id};
 
@@ -51,7 +80,7 @@ class _SetupSheetState extends State<SetupSheet> {
   }
 
   void _go() {
-    final s = Setup(widget.game.kind == 'ulta' ? 1 : _bestOf, _opts, _rival, [
+    final s = Setup(_bestOf, _opts, _rival, [
       for (final p in _here)
         if (_seats.contains(p.id)) p.id,
     ]);
@@ -77,7 +106,7 @@ class _SetupSheetState extends State<SetupSheet> {
                 children: [
                   Text(g.name, style: T.display(27)),
                   const SizedBox(height: 4),
-                  Text(g.tagline, style: T.body(15, color: C.dim)),
+                  Text(g.live ? '${g.tagline}. Live players only' : g.tagline, style: T.body(15, color: C.dim)),
                   const SizedBox(height: 8),
                   Pill('Rules', icon: SolarIconsOutline.questionCircle, small: true, wide: false, color: C.paper, onTap: () => showRules(context, g.kind)),
                 ],
@@ -150,10 +179,8 @@ class _SetupSheetState extends State<SetupSheet> {
             ],
           ),
         ],
-        if (g.kind != 'ulta') ...[
-          label('Best of'),
-          Choice([for (final b in _best) '$b'], _best.indexOf(_bestOf), (i) => setState(() => _bestOf = _best[i])),
-        ],
+        label('Best of'),
+        Choice([for (final b in _best) '$b'], _best.indexOf(_bestOf), (i) => setState(() => _bestOf = _best[i])),
         for (final e in g.options.entries) ...[
           label(e.value.$1),
           Choice(e.value.$3, e.value.$2.indexOf(_opts[e.key] as int), (i) => setState(() => _opts[e.key] = e.value.$2[i])),

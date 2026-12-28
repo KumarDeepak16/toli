@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
@@ -26,14 +25,6 @@ class _Tape {
   final Duration length;
   final List<double> bars;
 
-  /// A CPU clip. Its true shape is not known, so it gets a made up one.
-  static _Tape clip(int n, {required bool back}) {
-    final (file, _, ms) = Ulta.clips[n];
-    final r = Random(n);
-    final bars = [for (var i = 0; i < _count; i++) .25 + r.nextDouble() * .7];
-    return _Tape(back ? 'assets/rev/$n.mp3' : 'assets/voice/$file.mp3', Duration(milliseconds: ms), back ? bars.reversed.toList() : bars);
-  }
-
   static const _count = 34;
 }
 
@@ -48,25 +39,16 @@ class UltaView extends StatefulWidget {
 class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin {
   late final _longest = Duration(seconds: intOf(widget.m.opts['rec']) ?? 8);
   late final _head = AnimationController(vsync: this);
-  final _title = TextEditingController(), _guess = TextEditingController();
+  final _guess = TextEditingController();
   _Tape? _playing;
 
-  /// The song that came from the other side, forwards and backwards. It is turned around once the round is over.
-  _Tape? _song, _back;
+  /// What came from the other side. Only ever in reverse, so there is nothing else to play.
+  _Tape? _back;
 
-  /// The one sent from here, when this phone sang.
-  _Tape? _sent;
-  Wav? _sentRaw;
-
-  /// What the others made of it, already turned around: the key and the tape of each player's newest try.
-  final _tries = <String, (String, _Tape?)>{};
-
-  /// The newest recording of this phone, first the own song, later the copy of the tape, and the same in reverse.
+  /// The newest recording of this phone, first the own song, later the try to sing the tape, and the same in reverse.
   _Tape? _take, _flip;
   Wav? _raw;
 
-  /// The tape comes first. Recording and guessing open after it was heard.
-  bool _heard = false;
   bool _fetching = false, _failed = false;
 
   /// Files made here, gone when the round is.
@@ -79,8 +61,8 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
 
   Json get _g => widget.m.g!;
 
-  String get _by => _g['by'] as String;
-  bool get _mine => _by == widget.room.me.id;
+  /// Whose song this phone has to name. Null for those who watch.
+  String? get _of => _g['of'] as String?;
   bool get _over => widget.m.phase != Phase.play;
   bool get _in => widget.m.seats.contains(widget.room.me.id);
 
@@ -99,7 +81,6 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
   @override
   void dispose() {
     _head.dispose();
-    _title.dispose();
     _guess.dispose();
     if (_playing != null) Sound.hush();
     for (final f in _files) {
@@ -109,50 +90,27 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
   }
 
   void _sync(Json? was) {
-    if (was?['step'] == 'sing' && _g['step'] == 'guess' && _mine) {
+    if (was?['step'] == 'sing' && _g['step'] == 'guess') {
+      // The tapes changed hands: a clean recorder for the copy.
       _stop();
-      _sent = _take;
-      _sentRaw = _raw;
       _take = _flip = _raw = null;
     }
-    if (_g['step'] == 'guess' && !_mine && _back == null) unawaited(_fetch());
-    if (_mine) {
-      for (final MapEntry(:key, :value) in (_g['copies'] as Map).cast<String, String>().entries) {
-        if (_tries[key]?.$1 != value) unawaited(_hear(key, value));
-      }
-    }
-    // The round is over: everyone hears how it really goes.
-    if (_over && was != null && _g['title'] != null && widget.m.winners != null && _song != null && !_revealed) {
-      _revealed = true;
-      Timer(const Duration(milliseconds: 700), () => mounted ? _play(_song!) : null);
-    }
+    if (_g['step'] == 'guess' && _of != null && _back == null) unawaited(_fetch());
   }
 
-  bool _revealed = false;
-
   Future<void> _fetch() async {
-    if (_g['clip'] case final int n) {
-      if (n < 0 || n >= Ulta.clips.length) return;
-      _back = _Tape.clip(n, back: true);
-      _song = _Tape.clip(n, back: false);
-      return _heardFirst();
-    }
     final key = _g['tape'] as String?;
     if (key == null || _fetching) return;
     _fetching = true;
-    final wav = await _load(_by, key);
+    final wav = await _load(_of!, key);
     _fetching = false;
     if (!mounted) return;
     setState(() {
       _failed = wav == null;
       if (wav == null) return;
       _back = _tape(wav);
-      _song = _tape(Wav.parse(wav.reversed())!);
     });
-    if (wav != null) _heardFirst();
   }
-
-  void _heardFirst() => WidgetsBinding.instance.addPostFrameCallback((_) => mounted && !_over ? _play(_back!) : null);
 
   Future<Wav?> _load(String from, String key) async {
     final f = await SoundPost.now?.tape(from, key);
@@ -172,10 +130,7 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
       ..forward(from: 0).then((_) => mounted && _playing == t ? _ended(t) : null);
   }
 
-  void _ended(_Tape t) => setState(() {
-    _playing = null;
-    _heard = _heard || t == _back;
-  });
+  void _ended(_Tape t) => setState(() => _playing = null);
 
   void _stop() {
     if (_playing == null) return;
@@ -189,30 +144,15 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
     setState(() {
       _raw = w;
       _take = _tape(w);
-      _flip = _tape(Wav.parse(w.reversed())!);
+      // Drawn as it was sung and played from its end, so the two waves can be compared.
+      final back = _tape(Wav.parse(w.reversed())!);
+      _flip = _Tape(back.path, back.length, _take!.bars);
     });
-    if (!_mine) widget.room.act({'copy': SoundPost.now?.keepTape(w.reversed())});
-    _play(_flip!);
   }
 
   void _send() {
-    if (_title.text.trim().isEmpty) return nope('Write the name of the song');
-    FocusScope.of(context).unfocus();
     _stop();
-    widget.room.act({'song': _title.text, 'tape': SoundPost.now?.keepTape(_raw!.reversed())});
-  }
-
-  /// Someone sang it back: the singer hears what came out. A CPU has no voice, so it borrows the singer's.
-  Future<void> _hear(String id, String key) async {
-    _tries[id] = (key, null);
-    final wav = key.isEmpty ? Wav.parse(_sentRaw?.squeaky() ?? Uint8List(0)) : await _load(id, key);
-    if (!mounted || wav == null || _tries[id]?.$1 != key) return;
-    final t = _tape(wav);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() => _tries[id] = (key, t));
-      if (!_over && _playing == null) _play(t);
-    });
+    widget.room.act({'tape': SoundPost.now?.keepTape(_raw!.reversed())});
   }
 
   void _say() {
@@ -223,40 +163,39 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final room = widget.room, me = room.me.id, step = _g['step'], who = nameOf(room, _by), title = _g['title'] as String?;
-    final got = (_g['right'] as List).contains(me), used = _used(me), last = (_g['last'] as Map)[me] as String?;
-    final singing = step == 'sing' && !_over && _mine && _in;
-    final asking = step == 'guess' && !_over && !_mine && _in && !_did(me);
-    final sangIt = _take != null || (_g['copies'] as Map).containsKey(me);
+    final room = widget.room, me = room.me.id, step = _g['step'], who = _of == null ? null : nameOf(room, _of!);
+    final right = (_g['right'] as List).cast<String>(), got = right.contains(me), out = (_g['out'] as List).contains(me);
+    final singing = step == 'sing' && !_over && _in && !_did(me);
+    final asking = step == 'guess' && !_over && _in && _of != null && !_did(me);
+    final last = _last(me);
+    final checking = asking && last != null && last.$2 == null, closing = _g['closing'] == true;
     // Those the others wait for.
-    final busy = step == 'sing' ? [_by] : widget.m.seats.where((s) => s != me && s != _by && !_did(s)).toList();
-    final one = busy.length == 1 ? nameOf(room, busy.first) : null;
+    final busy = widget.m.seats.where((s) => s != me && !_did(s)).toList();
+    final waits = busy.length == 1 ? '${nameOf(room, busy.first)} is' : 'They are';
     final (String text, String? sub) = _over
-        ? (title ?? 'No song this time', null)
+        ? (got ? 'You got it!' : (_of == null ? 'Round over' : 'Not this time'), null)
         : singing
-        ? (_take == null ? ('Sing something', 'Up to ${_longest.inSeconds} seconds') : ('Name it and send', null))
-        : step == 'sing'
-        ? ('$who is singing', null)
+        ? (_take == null ? ('Sing a song', 'Up to ${_longest.inSeconds} seconds') : ('Hear your rewind, then send', null))
+        : checking
+        ? ('$who is checking', '${last.$1}?')
         : asking
-        ? !_heard
-              ? ('Listen to $who', null)
-              : !sangIt
-              ? ('Now sing it the same way', null)
-              : (used == 0 ? 'Which song is it?' : 'Not $last', used == 0 ? '${Ulta.chances} chances' : 'Last chance')
-        : got
-        ? ('You got it!', '1 point')
-        : one == null
-        ? (busy.isEmpty ? 'One moment' : 'They are guessing', null)
-        : ((_g['copies'] as Map).containsKey(busy.first) ? '$one is guessing' : '$one is listening', null);
-    // The singer follows whoever moved last.
-    final near = busy.where((s) => (_g['copies'] as Map).containsKey(s)).lastOrNull ?? busy.firstOrNull;
+        ? (last == null ? 'Which song did $who sing?' : 'Not ${last.$1}', last == null ? '${Ulta.chances} chances' : 'Last chance')
+        : (
+            got
+                ? 'You got it!'
+                : out
+                ? 'You gave up'
+                : (busy.isEmpty ? 'One moment' : '$waits ${step == 'sing' ? 'singing' : 'guessing'}'),
+            null,
+          );
     return Column(
       children: [
         const SizedBox(height: 4),
         Status(text, sub: sub),
         const SizedBox(height: 10),
-        // Two players see each other big anyway.
-        if (step == 'guess' && widget.m.seats.length > 2) _others(),
+        // Waiting for a single friend shows that friend big below.
+        if (singing || asking || _over || widget.m.seats.length > 2) _others(),
+        if (_judge case final id?) _verdict(id),
         const SizedBox(height: 10),
         Expanded(
           child: Center(
@@ -265,15 +204,12 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
               child: Column(
                 children: [
                   if (_over) ...[
-                    if (_sent ?? _song ?? _back case final s?) _card(s, who, back: s == _back),
-                    if (_flip case final f?) _card(f, 'Your try'),
-                    for (final MapEntry(:key, :value) in _tries.entries)
-                      if (value.$2 case final t?) _card(t, [nameOf(room, key), ?(_g['last'] as Map)[key]].join(': ')),
+                    if (_back case final b?) _card(b, 'Rewind of $who'),
                   ] else if (singing)
                     ..._sing()
                   else if (asking) ...[
                     if (_back case final b?)
-                      _card(b, who)
+                      _card(b, 'Rewind of $who')
                     else if (_failed)
                       Pill('Get the tape again', icon: SolarIconsBold.restart, wide: false, color: C.paper, onTap: _fetch)
                     else
@@ -281,24 +217,11 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
                         padding: EdgeInsets.all(22),
                         child: CircularProgressIndicator(strokeWidth: 3, color: C.ink),
                       ),
-                    if (_heard) ..._try(),
-                  ] else if (near != null) ...[
-                    Buddy(room.player(near)?.look ?? const [0, 0, 0, 0, 0], size: 170, mood: step == 'sing' ? Mood.cheer : Mood.think, disc: false),
+                    _try(),
+                  ] else if (busy.isNotEmpty) ...[
+                    Buddy(room.player(busy.first)?.look ?? const [0, 0, 0, 0, 0], size: 170, mood: step == 'sing' ? Mood.cheer : Mood.think, disc: false),
                     const SizedBox(height: 14),
                     const _Live(size: Size(190, 44)),
-                    if (_mine) ...[
-                      const SizedBox(height: 16),
-                      if (_tries[near]?.$2 case final t?) _card(t, 'Try of ${nameOf(room, near)}'),
-                      if ((_g['last'] as Map)[near] case final String guess) ...[
-                        const SizedBox(height: 6),
-                        Text('$guess?', textAlign: TextAlign.center, style: T.display(26)),
-                        // Only spelled wrong: the singer can let it count.
-                        if (!(room.player(near)?.isBot ?? true)) ...[
-                          const SizedBox(height: 10),
-                          Pill('Right!', icon: SolarIconsBold.checkCircle, small: true, wide: false, color: C.green, onTap: () => room.act({'yes': near})),
-                        ],
-                      ],
-                    ],
                   ],
                   // Room for the floating button.
                   const SizedBox(height: 60),
@@ -307,26 +230,36 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
             ),
           ),
         ),
-        if (asking && _heard && sangIt) _answerBar(),
+        if (asking && !checking && !closing) _answerBar(),
       ],
     );
   }
 
-  int _used(String id) => (_g['used'] as Map)[id] as int? ?? 0;
+  /// The newest guess of a player, and whether it was right. Null while the singer thinks.
+  (String, bool?)? _last(String id) => switch ((_g['last'] as Map)[id]) {
+    [final String text, final bool? right] => (text, right),
+    _ => null,
+  };
 
-  /// Named it, gave up, or used every chance.
-  bool _did(String id) => (_g['right'] as List).contains(id) || (_g['out'] as List).contains(id) || _used(id) >= Ulta.chances;
+  /// Done with this step: sent the song, or named it, or gave up.
+  bool _did(String id) => _g['step'] == 'sing'
+      ? (_g['sent'] as List).contains(id)
+      : !(_g['players'] as List).contains(id) ||
+            (_g['right'] as List).contains(id) ||
+            (_g['out'] as List).contains(id) ||
+            (((_g['used'] as Map)[id] as int? ?? 0) >= Ulta.chances && _last(id)?.$2 != null);
 
-  /// How far everyone is, one small chip each.
+  /// What the others are doing right now, one small chip each.
   Widget _others() {
+    final m = widget.m, me = widget.room.me.id, sing = _g['step'] == 'sing';
     final small = T.body(14.5, weight: 620, height: 1.1);
     return Wrap(
       spacing: 8,
       runSpacing: 6,
       alignment: WrapAlignment.center,
       children: [
-        for (final id in widget.m.seats)
-          if (id != widget.room.me.id && id != _by)
+        for (final id in m.seats)
+          if (id != me && id != _judge && (sing || (_g['players'] as List).contains(id)))
             Container(
               padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
               decoration: BoxDecoration(color: const Color(0xB3FFFFFF), borderRadius: BorderRadius.circular(22)),
@@ -335,16 +268,22 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
                 children: [
                   Buddy(widget.room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 32, alive: false),
                   const SizedBox(width: 8),
-                  if ((_g['right'] as List).contains(id)) ...[
+                  if (sing && _did(id) || (_g['right'] as List).contains(id)) ...[
                     const Icon(SolarIconsBold.checkCircle, size: 18, color: C.green),
                     const SizedBox(width: 5),
-                    Text('Got it', style: small),
+                    Text(sing ? 'Sent' : 'Got it', style: small),
                   ] else if (_over || _did(id))
                     Text('Missed it', style: small)
                   else ...[
                     const _Live(size: Size(28, 16)),
                     const SizedBox(width: 7),
-                    Text((_g['copies'] as Map).containsKey(id) ? 'Guessing' : 'Listening', style: small),
+                    if (_last(id) case (final text, _)?)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 150),
+                        child: Text('$text?', maxLines: 1, overflow: TextOverflow.ellipsis, style: small),
+                      )
+                    else
+                      Text(sing ? 'Singing' : 'Guessing', style: small),
                   ],
                 ],
               ),
@@ -353,27 +292,98 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
     );
   }
 
-  /// First: record, listen both ways, name it, send it.
+  /// Whoever waits for my answer: I alone know what I sang.
+  String? get _judge {
+    if (_over || _g['step'] != 'guess') return null;
+    final all = (_g['players'] as List).cast<String>(), me = all.indexOf(widget.room.me.id);
+    if (me < 0) return null;
+    final id = all[(me - 1 + all.length) % all.length], last = _last(id);
+    return last != null && last.$2 == null ? id : null;
+  }
+
+  /// Their guess about my song, and my yes or no.
+  Widget _verdict(String id) => Rise(
+    child: Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(26)),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Buddy(widget.room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 46, alive: false),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${nameOf(widget.room, id)} says you sang', style: T.body(14.5, color: C.dim)),
+                    Text('${_last(id)!.$1}?', maxLines: 2, overflow: TextOverflow.ellipsis, style: T.display(22)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Pill('Wrong', small: true, color: C.mist, onTap: () => widget.room.act({'ok': false})),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Pill('Right', small: true, icon: SolarIconsBold.checkCircle, color: C.green, onTap: () => widget.room.act({'ok': true})),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// First: record, hear it in reverse, send that. The original stays on this phone.
   List<Widget> _sing() => [
     _deck(124, 'Tap and sing'),
-    if (_take != null) ...[
-      const SizedBox(height: 14),
-      _field(_title, 'Name of the song', 40, _send),
-      const SizedBox(height: 12),
-      Pill('Send', icon: SolarIconsBold.plain2, onTap: _send),
-    ],
+    if (_take != null) ...[const SizedBox(height: 20), Pill('Send the rewind', icon: SolarIconsBold.plain2, onTap: _send)],
   ];
 
-  /// Then, once the tape was heard: sing the same sound, play that in reverse, and hear the song in it.
-  List<Widget> _try() => [
-    const SizedBox(height: 14),
-    _deck(108, 'Tap and sing'),
-    const SizedBox(height: 12),
-    Pill('Give up', small: true, wide: false, color: C.paper, onTap: () => widget.room.act({'out': true})),
-  ];
+  /// Under the tape, the own two tools: sing the same sound, and play that in reverse. The own wave lies
+  /// under the other one, so a good copy looks like it too.
+  Widget _try() => Container(
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+    decoration: BoxDecoration(color: const Color(0xE6FFFFFF), borderRadius: BorderRadius.circular(26)),
+    child: Column(
+      children: [
+        SizedBox(
+          height: 26,
+          width: double.infinity,
+          child: _take == null
+              ? Center(
+                  child: Text('Sing it like you hear it', style: T.body(15, weight: 600, color: C.dim)),
+                )
+              : Padding(
+                  // Right under the wave of the tape.
+                  padding: const EdgeInsets.only(left: 56),
+                  child: CustomPaint(painter: _Bars(_take!.bars, _playing == _flip ? _head : null, C.coral, rewinds: true)),
+                ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 140,
+              child: MicButton(longest: _longest, size: 84, idle: _take == null ? 'Try' : 'Try again', onTake: _took),
+            ),
+            _own(84, _flip, 'Play rewind', C.pink, flip: true, width: 100),
+          ],
+        ),
+      ],
+    ),
+  );
 
-  /// Record in the middle, your own take on the left, the same in reverse on the right. The same three
-  /// for the own song and for the copy.
+  /// The own song: record in the middle, play it on the left, in reverse on the right.
   Widget _deck(double size, String idle) => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,21 +393,21 @@ class _UltaViewState extends State<UltaView> with SingleTickerProviderStateMixin
         width: 140,
         child: MicButton(longest: _longest, size: size, idle: _take == null ? idle : 'Again', onTake: _took),
       ),
-      _own(size, _flip, 'Reverse', C.pink, flip: true),
+      _own(size, _flip, 'Rewind', C.pink, flip: true),
     ],
   );
 
-  Widget _own(double size, _Tape? t, String label, Color color, {bool flip = false}) {
+  Widget _own(double size, _Tape? t, String label, Color color, {bool flip = false, double width = 72}) {
     final on = t != null && _playing == t;
     return Tap(
       sound: null,
-      label: on ? 'Stop playing' : '$label your recording',
-      onTap: () => t == null ? nope('Record something first') : _play(t),
+      label: on ? 'Stop playing' : '$label, your recording',
+      onTap: () => t == null ? nope('Sing first') : _play(t),
       child: AnimatedOpacity(
         duration: Ease.base,
         opacity: t == null ? .35 : 1,
         child: SizedBox(
-          width: 72,
+          width: width,
           child: Column(
             children: [
               SizedBox(height: (size - 60) / 2),
@@ -565,10 +575,13 @@ class _Wave extends CustomPainter {
 
 /// The shape of a sound. What has been played is full colour.
 class _Bars extends CustomPainter {
-  _Bars(this.bars, this.head, this.color) : super(repaint: head);
+  _Bars(this.bars, this.head, this.color, {this.rewinds = false}) : super(repaint: head);
   final List<double> bars;
   final Animation<double>? head;
   final Color color;
+
+  /// Played from the end to the start.
+  final bool rewinds;
 
   @override
   void paint(Canvas c, Size s) {
@@ -576,7 +589,8 @@ class _Bars extends CustomPainter {
     p.strokeWidth = min(4, step * .55);
     for (final (i, v) in bars.indexed) {
       final h = max(3.0, v * s.height) / 2, x = (i + .5) * step;
-      p.color = color.withValues(alpha: (i + .5) / bars.length <= at ? 1 : .28);
+      final when = (i + .5) / bars.length, heard = rewinds ? 1 - when <= at : when <= at;
+      p.color = color.withValues(alpha: heard ? 1 : .28);
       c.drawLine(Offset(x, s.height / 2 - h + 1), Offset(x, s.height / 2 + h - 1), p);
     }
   }

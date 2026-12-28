@@ -252,6 +252,9 @@ class _Lobby extends StatelessWidget {
 
   Future<void> _start(BuildContext context, GameInfo g) async {
     final host = room as HostRoom;
+    if (g.live && host.players.value.where((p) => p.online && !p.isBot).length < 2) {
+      return needLive(context, g, 'Invite friends', () => showInvite(context, room));
+    }
     if (host.players.value.where((p) => p.online).length < 2) host.addBot(rivals[1].name, rivals[1].look, 1);
     final s = await sheet<Setup>(context, (_) => SetupSheet(g, players: room.players.value, me: room.me.id));
     if (s == null) return;
@@ -301,7 +304,7 @@ class _Lobby extends StatelessWidget {
                           child: Text(room.isHost ? 'Pick a game' : 'The host picks a game', style: T.display(21)),
                         ),
                         Bento(
-                          note: (g) => g.max == 2 ? '2 play' : '2 to ${g.max}',
+                          note: (g) => g.live ? '2 to ${g.max}, live' : (g.max == 2 ? '2 play' : '2 to ${g.max}'),
                           onTap: (g) =>
                               room.isHost ? _start(context, g) : toast('Only the host can start. Nudge them in chat', icon: SolarIconsBold.chatRoundLine),
                         ),

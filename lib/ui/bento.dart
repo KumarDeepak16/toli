@@ -45,7 +45,11 @@ class Bento extends StatelessWidget {
                   height: rows * h + (rows - 1) * _gap,
                   child: Rise(
                     index: i + 1,
-                    child: Tap(label: '${g.name}. ${note?.call(g) ?? g.tagline}', onTap: () => onTap(g), child: _tile(g, cols, rows)),
+                    child: Tap(
+                      label: '${g.name}. ${note?.call(g) ?? g.tagline}${g.live ? '. Live players only' : ''}',
+                      onTap: () => onTap(g),
+                      child: _tile(g, cols, rows),
+                    ),
                   ),
                 ),
           ],
@@ -57,7 +61,7 @@ class Bento extends StatelessWidget {
   Widget _tile(GameInfo g, int cols, int rows) => LayoutBuilder(
     builder: (_, b) {
       final color = C.game(g.kind), w = b.maxWidth, h = b.maxHeight, small = cols + rows == 2;
-      final line = note?.call(g) ?? (small ? null : g.tagline);
+      final line = note?.call(g) ?? (g.live ? 'Live players' : (small ? null : g.tagline));
       final text = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

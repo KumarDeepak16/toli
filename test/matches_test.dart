@@ -26,7 +26,7 @@ void main() {
         if (g.max > 2) ...[3, g.max],
       ]) {
         for (final best in [1, 3, 5, 7]) {
-          for (var bots = 0; bots <= n; bots++) {
+          for (var bots = 0; bots <= (g.live ? 0 : n); bots++) {
             for (final o
                 in g.options.isEmpty
                     ? [<String, dynamic>{}]
@@ -45,7 +45,7 @@ void main() {
                   rng: Random(n * best + bots),
                 ),
               );
-              expect(m.round, lessThanOrEqualTo(g.kind == 'ulta' ? m.rounds : best + 2));
+              expect(m.round, lessThanOrEqualTo(best + 2));
               expect(m.matchWinners.every(seats.contains), isTrue);
             }
           }
@@ -58,7 +58,7 @@ void main() {
     for (final g in games.where((g) => g.max > 2)) {
       for (var seed = 0; seed < 60; seed++) {
         final r = Random(seed);
-        final m = Match(id: 'x', kind: g.kind, bestOf: 3, opts: {}, seats: ['a', 'b', 'c', 'd'], bots: {'b': 1, 'd': 2}, rng: r);
+        final m = Match(id: 'x', kind: g.kind, bestOf: 3, opts: {}, seats: ['a', 'b', 'c', 'd'], bots: g.live ? {} : {'b': 1, 'd': 2}, rng: r);
         run(
           m,
           each: (m, now) {

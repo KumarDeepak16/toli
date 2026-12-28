@@ -2,6 +2,16 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.1.2
+
+- Rewind, made simple: everyone records a song and sends only its reverse. The original stays on your phone
+- Under a friend's rewind you get two tools, Try and Play rewind, with both waves above each other to compare
+- Say the song in 2 chances. Its singer answers right or wrong, and right is 1 point
+- Rewind is for live players only. A CPU cannot sing
+- Fixed for good: an old invite came back after an update or a restart of the app
+- Fixed: in battery saver the Ludo die did not roll at all. Now it rolls there too, a little shorter
+- Everyone in a room needs this version, because Rewind changed
+
 ## 1.1.1
 
 - Rewind by its real rules: one sings, the others hear it in reverse, sing it back, hear their own try in reverse, and have 2 chances for 1 point. Then the next one sings, and everyone sings equally often

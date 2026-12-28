@@ -5,11 +5,15 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toli/core/post.dart';
+import 'package:toli/core/wav.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/files.dart';
 import 'package:toli/net/lan.dart';
 import 'package:toli/net/room.dart';
+
+import '../test/stage.dart' show openStore;
 
 void log(Object o) => stdout.writeln('[peer] $o');
 
@@ -18,7 +22,7 @@ void main() {
     const code = String.fromEnvironment('CODE'), at = String.fromEnvironment('AT', defaultValue: '127.0.0.1');
     final secs = const int.fromEnvironment('SECS', defaultValue: 50);
     final files = FileHub(Directory.systemTemp.createTempSync('toli_peer_'));
-    final me = Player(randomId(), 'Asha', [2, 1, 0, 1, 3, 1]);
+    final me = Player(randomId(), 'Asha', [2, 1, 0, 1, 3]);
     final Room room;
     if (code.isEmpty) {
       final h = HostRoom(me, files);
@@ -47,11 +51,44 @@ void main() {
         log('chat ${room.player(m.from)?.name}: ${m.kind} ${'${m.body}'.substring(0, min(60, '${m.body}'.length))}');
       }
     });
+    await openStore();
+    final post = SoundPost(room, keep: Directory.systemTemp.createTempSync('toli_tapes_'));
+    var rewind = '';
+
+    /// Rewind has no turns: sends a tape, hears the other one, guesses, and answers no and then yes.
+    /// SONG is a mono 16 bit WAV.
+    Future<void> sing(MatchView m, Json g) async {
+      final last = (g['last'] as Map), mine = last[me.id] as List?, other = last.entries.where((e) => e.key != me.id).firstOrNull;
+      final now = '${m.round}${g['step']}$last${(g['sent'] as List).contains(me.id)}';
+      if (now == rewind) return;
+      rewind = now;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (g['step'] == 'sing') {
+        if ((g['sent'] as List).contains(me.id)) return;
+        final song = Wav.parse(File(const String.fromEnvironment('SONG')).readAsBytesSync())!;
+        return room.act({'tape': post.keepTape(song.reversed())});
+      }
+      if (other != null && (other.value as List)[1] == null) {
+        final ok = (g['used'] as Map)[other.key] == 2;
+        log('heard the guess "${(other.value as List)[0]}", answer $ok');
+        room.act({'ok': ok});
+      }
+      if (mine == null) {
+        final f = await post.tape(g['of'] as String, g['tape'] as String), w = f == null ? null : Wav.parse(f.readAsBytesSync());
+        log('tape ${w == null ? 'did not arrive' : '${w.length.inMilliseconds} ms, silent ${w.silent}'}');
+        room.act({'guess': 'Kesariya'});
+      }
+    }
+
     // Answers every turn with the CPU's idea of a sensible move.
     var last = '';
     void turn() {
       final m = room.match.value, g = m?.g;
       if (m == null || g == null || m.phase != Phase.play) return;
+      if (m.kind == 'ulta') {
+        sing(m, g);
+        return;
+      }
       final key =
           '${m.id}${m.round}${m.kind == 'rps'
               ? g['throw']
