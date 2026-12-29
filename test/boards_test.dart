@@ -135,7 +135,7 @@ void main() {
     Sound.extra = [
       for (final f in Directory('assets/voice').listSync())
         if (f.uri.pathSegments.last case final n when n.startsWith('my-')) n.replaceAll('.mp3', ''),
-    ];
+    ]..sort();
     await shoot(t, '10-board', () => const RoomScreen(), on: ['phone', 'small'], then: (t) => t.tap(find.byIcon(SolarIconsBold.musicNote)));
     // Held sounds move to the top and stay there.
     await shoot(
