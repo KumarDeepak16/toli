@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -15,7 +17,7 @@ import 'theme.dart';
 String inviteText(Room r) => '${r.me.name} wants to play on Toli.\nTap to join the room:\n${inviteLink(r.code)}\n\nCode: ${prettyCode(r.code)}';
 
 /// For friends who do not have the app yet.
-const shareText = 'Come play Toli with me. Ludo, Rewind, Bingo, Doodle and more for the gang. Free, no account.\nGet the app: $site';
+const shareText = 'Come play Toli with me. Ludo, Snakes & Ladders, Doodle, Bingo and more for the gang. Free, no account.\nGet the app: $site';
 
 Future<void> shareApp() => SharePlus.instance.share(ShareParams(text: shareText));
 
@@ -153,40 +155,43 @@ class _Notch extends CustomClipper<Path> {
 }
 
 /// What an opened or pasted invite looks like before joining. True to join.
-Future<bool> showInvited(BuildContext context, String code) async =>
-    await sheet<bool>(
-      context,
-      (c) => Column(
-        children: [
-          SizedBox(
-            height: 150,
-            child: Stack(
-              alignment: Alignment.bottomCenter,
-              clipBehavior: Clip.none,
-              children: [
-                const Positioned(left: 20, bottom: 0, child: Buddy([shapeCount + 1, 1, 0, 1, 0], size: 104, mood: Mood.happy)),
-                const Positioned(right: 20, bottom: 0, child: Buddy([2, 2, 0, 4, 0], size: 104, mood: Mood.wink)),
-                Buddy(store.profile?.look ?? const [dumbo, 3, 0, 1, 0], size: 140, mood: Mood.cheer),
-              ],
+Future<bool> showInvited(BuildContext context, String code) async {
+  // Worked out while the player reads, so the join starts at once.
+  unawaited(RoomKeys.derive(code));
+  return await sheet<bool>(
+        context,
+        (c) => Column(
+          children: [
+            SizedBox(
+              height: 150,
+              child: Stack(
+                alignment: Alignment.bottomCenter,
+                clipBehavior: Clip.none,
+                children: [
+                  const Positioned(left: 20, bottom: 0, child: Buddy([shapeCount + 1, 1, 0, 1, 0], size: 104, mood: Mood.happy)),
+                  const Positioned(right: 20, bottom: 0, child: Buddy([2, 2, 0, 4, 0], size: 104, mood: Mood.wink)),
+                  Buddy(store.profile?.look ?? const [dumbo, 3, 0, 1, 0], size: 140, mood: Mood.cheer),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
-          Text('You are invited', style: T.display(29)),
-          const SizedBox(height: 4),
-          Text('A room is waiting for you.', style: T.body(16, color: C.dim)),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(color: C.mist, borderRadius: BorderRadius.circular(24)),
-            child: Text(prettyCode(code), style: T.display(32)),
-          ),
-          const SizedBox(height: 16),
-          Pill('Join the room', onTap: () => Navigator.pop(c, true)),
-          const SizedBox(height: 8),
-          Pill('Not now', color: C.paper, onTap: () => Navigator.pop(c, false)),
-        ],
-      ),
-    ) ??
-    false;
+            const SizedBox(height: 14),
+            Text('You are invited', style: T.display(29)),
+            const SizedBox(height: 4),
+            Text('A room is waiting for you.', style: T.body(16, color: C.dim)),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(color: C.mist, borderRadius: BorderRadius.circular(24)),
+              child: Text(prettyCode(code), style: T.display(32)),
+            ),
+            const SizedBox(height: 16),
+            Pill('Join the room', onTap: () => Navigator.pop(c, true)),
+            const SizedBox(height: 8),
+            Pill('Not now', color: C.paper, onTap: () => Navigator.pop(c, false)),
+          ],
+        ),
+      ) ??
+      false;
+}

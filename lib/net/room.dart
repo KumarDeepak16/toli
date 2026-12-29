@@ -16,7 +16,9 @@ part 'guest.dart';
 part 'host.dart';
 
 const maxPlayers = 8;
-const protocol = 6;
+const protocol = 7;
+
+const _tooBig = 'Too big without a direct line. Try the same Wi-Fi';
 
 /// How long a seat is kept for someone who dropped.
 const seatHold = Duration(seconds: 90);
@@ -30,7 +32,7 @@ enum Net { off, opening, live, joining, reconnecting, lost, closed }
 enum Out { closed, denied, oldMe, oldHost }
 
 class Player {
-  Player(this.id, this.name, this.look, {this.level, this.online = true, this.played = 0, this.won = 0, this.score = 0});
+  Player(this.id, this.name, this.look, {this.level, this.online = true, this.played = 0, this.won = 0, this.score = 0, this.no});
   final String id;
   String name;
 
@@ -43,9 +45,12 @@ class Player {
 
   /// Their record, as their own phone tells it. Just for show.
   int played, won, score;
+
+  /// Their Toli number, to ping them later. See [cleanNumber].
+  String? no;
   bool get isBot => level != null;
 
-  Json toJson() => {'id': id, 'name': name, 'look': look, 'level': ?level, 'on': online, 'played': played, 'won': won, 'score': score};
+  Json toJson() => {'id': id, 'name': name, 'look': look, 'level': ?level, 'on': online, 'played': played, 'won': won, 'score': score, 'no': ?no};
 
   static Player? parse(Object? j) {
     if (j is! Map || j['id'] is! String) return null;
@@ -61,6 +66,7 @@ class Player {
       played: count(j['played']),
       won: count(j['won']),
       score: count(j['score']),
+      no: cleanNumber(j['no']),
     );
   }
 }

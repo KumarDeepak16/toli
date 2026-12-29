@@ -207,12 +207,12 @@ void main() {
         '09-chat',
         '11-ttt',
         '12-bingo',
-        '13-guess',
         '14-rps-show',
         '15-doodle-vote-2',
         '16-end',
         '17-ludo',
-        '18-ulta-guess',
+        '19-snakes',
+        '20-sort',
         '02-profile',
         '06-stats',
       ]) {
@@ -268,7 +268,7 @@ void main() {
         ),
         Positioned(left: w * .36, top: h * .20, child: phone('17-ludo', w * .18)),
         Positioned(left: w * .565, top: h * .10, child: phone('03-home', w * .18)),
-        Positioned(left: w * .77, top: h * .20, child: phone('18-ulta-guess', w * .18)),
+        Positioned(left: w * .77, top: h * .20, child: phone('19-snakes', w * .18)),
       ]);
     }
 
@@ -299,12 +299,12 @@ void main() {
     for (final (i, (shot, big, small, bg)) in [
       ('03-home', 'Your phone\nis the server', 'Open a room. Share the code. Play.', C.sun),
       ('17-ludo', 'Ludo, the\nreal rules', 'Roll, race, and send them back.', C.violet),
-      ('18-ulta-guess', 'Sing it.\nIn reverse', 'Can they still name the song?', C.teal),
+      ('19-snakes', 'Mind the\nsnakes', 'They lie somewhere else every time.', C.green),
       ('15-doodle-vote-2', 'One word.\nEverybody draws', 'Then the room picks the best one.', C.sky),
       ('12-bingo', 'Bingo, the\nnotebook way', 'Take turns or let it call fast.', C.pink),
       ('11-ttt', 'Three in a row.\nNo mercy', 'Against friends or the CPU.', C.blue),
       ('14-rps-show', 'Settle it\nproperly', 'Up to eight hands at once.', C.coral),
-      ('13-guess', 'Higher.\nLower. Got it', 'The range shrinks with every guess.', C.green),
+      ('20-sort', 'Sort the\ncolours', 'Same glasses for all. Fastest wins.', C.teal),
       ('09-chat', 'Trash talk,\nsealed', 'Encrypted chat, voice, stickers and files.', C.tint(C.violet, .45)),
       ('02-profile', 'Be a cloud.\nOr a cool guy', '19 characters, thousands of looks.', C.tint(C.blue, .35)),
       ('06-stats', 'Keep score.\nForever', 'Every match, win and streak.', C.tint(C.green, .35)),

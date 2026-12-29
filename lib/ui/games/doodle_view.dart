@@ -108,7 +108,7 @@ class _Cloud extends StatefulWidget {
 }
 
 class _CloudState extends State<_Cloud> with SingleTickerProviderStateMixin {
-  static const _sizes = [23.0, 17.0, 19.0, 16.0, 21.0, 18.0], _tilts = [-.03, .02, 0.0, .035, -.02];
+  static const _sizes = [17.0, 13.5, 15.0, 13.0, 16.0, 14.0], _tilts = [-.03, .02, 0.0, .035, -.02];
   static const _tints = [Color(0xFFFFD66B), Color(0xFFFFB8D2), Color(0xFFBFD6FF), Color(0xFFB9EDCF), C.paper, Color(0xFFFFC9A8), Color(0xFFD8CBFF)];
   late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 7));
 
@@ -128,8 +128,8 @@ class _CloudState extends State<_Cloud> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => Wrap(
     alignment: WrapAlignment.center,
     crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 9,
-    runSpacing: 11,
+    spacing: 6,
+    runSpacing: 8,
     children: [
       for (final (i, w) in widget.ideas.indexed)
         Rise(
@@ -146,7 +146,7 @@ class _CloudState extends State<_Cloud> with SingleTickerProviderStateMixin {
                 onTap: () => widget.onPick(w),
                 label: w,
                 child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: _sizes[i % _sizes.length] * .85, vertical: _sizes[i % _sizes.length] * .5),
+                  padding: EdgeInsets.symmetric(horizontal: _sizes[i % _sizes.length] * .8, vertical: _sizes[i % _sizes.length] * .56),
                   decoration: lit(_tints[i % _tints.length], radius: 40),
                   child: Text(w, style: T.body(_sizes[i % _sizes.length], weight: 680, height: 1.1)),
                 ),
@@ -264,7 +264,12 @@ class _DrawScreenState extends State<DrawScreen> {
                   offset: Offset(0, can ? 0 : 1.4),
                   duration: Ease.slow,
                   curve: Ease.out,
-                  child: Glass(radius: 30, fill: .9, pad: const EdgeInsets.fromLTRB(10, 6, 10, 10), child: InkTools(_ink)),
+                  // Out of the way while the finger is down, so the whole sheet can be used.
+                  child: ValueListenableBuilder(
+                    valueListenable: _ink.drawing,
+                    builder: (_, on, child) => AnimatedOpacity(opacity: on ? .15 : 1, duration: Ease.fast, child: child),
+                    child: Glass(radius: 30, fill: .9, pad: const EdgeInsets.fromLTRB(8, 6, 8, 8), child: InkTools(_ink)),
+                  ),
                 ),
               ),
             ),
@@ -310,37 +315,50 @@ class _Stamp extends StatelessWidget {
 }
 
 /// All drawings side by side, for voting and for the result.
-class _Gallery extends StatelessWidget {
+class _Gallery extends StatefulWidget {
   const _Gallery(this.m, this.room);
   final MatchView m;
   final Room room;
+  @override
+  State<_Gallery> createState() => _GalleryState();
+}
+
+class _GalleryState extends State<_Gallery> {
+  MatchView get m => widget.m;
+  Room get room => widget.room;
+
+  /// Shown at once. The host's answer takes a moment, and until then a tap seemed to do nothing.
+  String? _mine;
 
   @override
   Widget build(BuildContext context) {
     final g = m.g!, me = room.me.id;
-    final options = (g['options'] as List).cast<String>(), mine = g['mine'] as String?, votes = (g['votes'] as Map?)?.cast<String, String>();
+    final options = (g['options'] as List).cast<String>(), mine = _mine ?? g['mine'] as String?, votes = (g['votes'] as Map?)?.cast<String, String>();
     final over = m.winners != null, playing = m.seats.contains(me), two = m.seats.length == 2;
     // Same place from the first look to the result.
     final list = (g['shown'] as List? ?? options).cast<String>();
     bool canVote(String id) => !over && playing && options.contains(id) && (id != me || two);
     String label(String id) => over ? nameOf(room, id) : (id == me ? 'Yours' : 'Drawing ${list.indexOf(id) + 1}');
-    void vote(String id) => room.act({'vote': id});
+    void vote(String id) {
+      if (id == mine) return;
+      Buzz.solid();
+      setState(() => _mine = id);
+      room.act({'vote': id});
+    }
 
     return Column(
       children: [
         Status(
           over
               ? '${g['word']}'
-              : g['revote'] == true
-              ? 'Tied. Vote again'
+              : mine != null && playing
+              ? 'Vote is in'
               : 'Which one is best?',
           sub: over
               ? null
-              : !playing
-              ? '${(g['voted'] as List).length} of ${m.seats.length} voted'
-              : two && !m.seats.any((s) => room.player(s)?.isBot ?? false)
-              ? 'You both have to agree. Talk it out'
-              : 'Tap a drawing to see it big',
+              : !playing || mine != null
+              ? '${max((g['voted'] as List).length, mine == null ? 0 : 1)} of ${m.seats.length} voted'
+              : 'One vote each. Tap a drawing to see it big',
         ),
         const SizedBox(height: 10),
         Expanded(

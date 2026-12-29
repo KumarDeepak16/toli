@@ -6,13 +6,15 @@ import 'package:solar_icons/solar_icons.dart';
 import '../core/app.dart';
 import '../core/post.dart';
 import '../games/game.dart';
+import '../net/broker.dart';
 import '../net/code.dart';
 import '../net/room.dart';
 import '../net/talk.dart';
-import 'bento.dart';
+import 'board.dart';
 import 'buddy.dart';
 import 'chat.dart';
 import 'fx.dart';
+import 'game_grid.dart';
 import 'game_screen.dart';
 import 'home.dart';
 import 'invite.dart';
@@ -20,6 +22,7 @@ import 'kit.dart';
 import 'people.dart';
 import 'more.dart';
 import 'player_card.dart';
+import 'rooms.dart';
 import 'setup.dart';
 import 'theme.dart';
 import 'update.dart';
@@ -56,7 +59,22 @@ class _RoomScreenState extends State<RoomScreen> {
     _sub = room.notices.listen(_onNotice);
     _post;
     room.net.addListener(_toChat);
+    soundsOpen.addListener(_oneAtATime);
+    room.match.addListener(_onMatch);
     _toChat();
+  }
+
+  /// The sounds and the call share one place.
+  void _oneAtATime() => soundsOpen.value ? _talk.open.value = false : null;
+
+  String? _playing;
+
+  /// A new game needs the whole screen: the panel folds, the call goes on.
+  void _onMatch() {
+    final id = room.match.value?.id;
+    if (id == _playing) return;
+    _playing = id;
+    if (id != null) _talk.open.value = false;
   }
 
   bool _chatShown = false;
@@ -71,10 +89,8 @@ class _RoomScreenState extends State<RoomScreen> {
   void _onTalk() {
     if (_talk.asking == _asked) return;
     _asked = _talk.asking;
-    if (_asked != null) {
-      Sound.play('receive');
-      askToHear(room, _talk);
-    }
+    if (_asked != null) Sound.play('receive');
+    askToHear(room, _talk);
   }
 
   void _onNotice(Notice n) {
@@ -84,6 +100,8 @@ class _RoomScreenState extends State<RoomScreen> {
         Buzz.bad();
         toast(n.text, icon: SolarIconsOutline.dangerCircle, color: C.coral);
       case 'join':
+        // The host is often still in the chat app where the link went out.
+        if (!Device.inFront) return Device.notify(n.text, 'Tap to play');
         Sound.play('join');
         toast(n.text, icon: SolarIconsBold.checkCircle, color: C.green);
       case 'leave':
@@ -112,6 +130,12 @@ class _RoomScreenState extends State<RoomScreen> {
     _talk
       ..removeListener(_onTalk)
       ..dispose();
+    soundsOpen.removeListener(_oneAtATime);
+    room.match.removeListener(_onMatch);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      soundsOpen.value = false;
+      toastKey.currentState?.drop(_talk.answer);
+    });
     Device.awake(false);
     super.dispose();
   }
@@ -162,7 +186,9 @@ class _RoomScreenState extends State<RoomScreen> {
               left: 14,
               right: 14,
               bottom: MediaQuery.paddingOf(context).bottom + 20 + (m == null || Dock.fits(context) ? Dock.height : 0),
-              child: Center(child: VoicePanel(room, _talk)),
+              child: Center(
+                child: Stack(alignment: Alignment.bottomCenter, children: [VoicePanel(room, _talk), SoundPanel(room)]),
+              ),
             ),
           ],
         );
@@ -197,6 +223,55 @@ class _Reconnecting extends StatelessWidget {
   );
 }
 
+/// What the door says while it knocks: true things, and what would help.
+class _Knocking extends StatefulWidget {
+  const _Knocking(this.code);
+  final String code;
+  @override
+  State<_Knocking> createState() => _KnockingState();
+}
+
+class _KnockingState extends State<_Knocking> {
+  final _since = Stopwatch()..start();
+  late final _t = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _t;
+  }
+
+  @override
+  void dispose() {
+    _t.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _since.elapsed.inSeconds;
+    final (title, text) = s < 9
+        ? ('Knocking', 'Looking for ${prettyCode(widget.code)} on this Wi-Fi and over the internet.')
+        : !Broker.online
+        ? ('No internet here', 'Turn on Wi-Fi or mobile data. We go on by ourselves.')
+        : ('Nobody at the door yet', 'You are online. Ask your friend to open Toli. You get in the moment they do.');
+    return Semantics(
+      liveRegion: true,
+      child: AnimatedSwitcher(
+        duration: Ease.base,
+        child: Column(
+          key: ValueKey(title),
+          children: [
+            Text(title, style: T.display(32), textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(text, textAlign: TextAlign.center, style: T.body(16)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Shown while joining, and when the room is gone.
 class _Door extends StatelessWidget {
   const _Door(this.room, {super.key, required this.onLeave});
@@ -225,26 +300,24 @@ class _Door extends StatelessWidget {
                 else
                   Buddy(room.me.look, size: 230, disc: false, mood: Mood.sad),
                 const SizedBox(height: 28),
-                Text(
-                  joining
-                      ? 'Knocking'
-                      : net == Net.lost
-                      ? 'Nobody answered'
-                      : switch (room.out) {
-                          Out.closed => 'Room closed',
-                          Out.denied => 'Could not join',
-                          Out.oldMe => 'Time to update',
-                          Out.oldHost => 'The host needs an update',
-                        },
-                  style: T.display(32),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  joining ? 'Looking for ${prettyCode(room.code)} on this Wi-Fi, then over the internet.' : '${room.ended}.',
-                  textAlign: TextAlign.center,
-                  style: T.body(16),
-                ),
+                if (joining)
+                  _Knocking(room.code)
+                else ...[
+                  Text(
+                    net == Net.lost
+                        ? 'Nobody answered'
+                        : switch (room.out) {
+                            Out.closed => 'Room closed',
+                            Out.denied => 'Could not join',
+                            Out.oldMe => 'Time to update',
+                            Out.oldHost => 'The host needs an update',
+                          },
+                    style: T.display(32),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text('${room.ended}.', textAlign: TextAlign.center, style: T.body(16)),
+                ],
                 const Spacer(),
                 if (net == Net.closed && room.out == Out.oldMe) ...[
                   Pill('Update Toli', icon: SolarIconsBold.downloadMinimalistic, onTap: () => checkUpdate(context)),
@@ -277,10 +350,7 @@ class _Lobby extends StatelessWidget {
 
   Future<void> _start(BuildContext context, GameInfo g) async {
     final host = room as HostRoom;
-    if (g.live && host.players.value.where((p) => p.online && !p.isBot).length < 2) {
-      return needLive(context, g, 'Invite friends', () => showInvite(context, room));
-    }
-    if (host.players.value.where((p) => p.online).length < 2) host.addBot(rivals[1].name, rivals[1].look, 1);
+    if (!g.solo && host.players.value.where((p) => p.online).length < 2) host.addBot(rivals[1].name, rivals[1].look, 1);
     final s = await sheet<Setup>(
       context,
       (_) => SetupSheet(
@@ -340,8 +410,7 @@ class _Lobby extends StatelessWidget {
                           padding: const EdgeInsets.fromLTRB(6, 22, 6, 10),
                           child: Text(room.isHost ? 'Pick a game' : 'The host picks a game', style: T.display(21)),
                         ),
-                        Bento(
-                          note: (g) => g.live ? '2 to ${g.max}, live' : (g.max == 2 ? '2 play' : '2 to ${g.max}'),
+                        GameGrid(
                           onTap: (g) =>
                               room.isHost ? _start(context, g) : toast('Only the host can start. Nudge them in chat', icon: SolarIconsBold.chatRoundLine),
                         ),
@@ -456,7 +525,7 @@ class _Ticket extends StatelessWidget {
   );
 }
 
-/// Who is here. The host can add a CPU or remove someone.
+/// Who is here. The host can add a CPU, ping a friend, or remove someone.
 class _Gang extends StatelessWidget {
   const _Gang(this.room, this.talk);
   final Room room;
@@ -499,18 +568,15 @@ class _Gang extends StatelessWidget {
     ),
   );
 
-  Future<void> _remove(BuildContext context, Player p) async {
-    if (p.isBot || await confirm(context, 'Remove ${p.name}?', 'They cannot come back to this room.', 'Remove')) (room as HostRoom).kick(p.id);
-  }
-
   @override
   Widget build(BuildContext context) => Glass(
     radius: 32,
     pad: const EdgeInsets.fromLTRB(8, 14, 8, 12),
-    child: ValueListenableBuilder(
-      valueListenable: room.players,
-      builder: (context, players, _) => LayoutBuilder(
+    child: ListenableBuilder(
+      listenable: Listenable.merge([room.players, room.net]),
+      builder: (context, _) => LayoutBuilder(
         builder: (context, box) {
+          final players = room.players.value;
           final w = box.maxWidth / (box.maxWidth > 460 ? 6 : 4);
           return AnimatedSize(
             duration: Ease.base,
@@ -524,32 +590,37 @@ class _Gang extends StatelessWidget {
                     key: ValueKey(p.id),
                     width: w,
                     child: Rise(
-                      child: Tap(
-                        sound: null,
-                        onTap: () => showPlayer(context, p.id == room.me.id ? room.me : p),
-                        onLong: room.isHost && p.id != room.me.id ? () => _remove(context, p) : null,
-                        label: '${p.name}${p.online ? '' : ', reconnecting'}',
-                        child: Column(
-                          children: [
-                            AnimatedOpacity(
-                              opacity: p.online ? 1 : .35,
-                              duration: Ease.base,
-                              child: Buddy(p.look, size: 66, mood: p.online ? Mood.idle : Mood.sleep),
+                      child: Stack(
+                        alignment: Alignment.topCenter,
+                        children: [
+                          Tap(
+                            sound: null,
+                            onTap: () => showPlayer(context, p.id == room.me.id ? room.me : p),
+                            label: '${p.name}${p.online ? '' : ', reconnecting'}',
+                            child: Column(
+                              children: [
+                                AnimatedOpacity(
+                                  opacity: p.online ? 1 : .35,
+                                  duration: Ease.base,
+                                  child: Buddy(p.look, size: 66, mood: p.online ? Mood.idle : Mood.sleep),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(p.id == room.me.id ? 'You' : p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 700)),
+                                Text(
+                                  p.isBot
+                                      ? 'CPU'
+                                      : !p.online
+                                      ? 'Back soon'
+                                      : p.id == (room.isHost ? room.me.id : (room as GuestRoom).hostId)
+                                      ? 'Host'
+                                      : 'Friend',
+                                  style: T.body(13, color: C.dim),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 6),
-                            Text(p.id == room.me.id ? 'You' : p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 700)),
-                            Text(
-                              p.isBot
-                                  ? 'CPU'
-                                  : !p.online
-                                  ? 'Back soon'
-                                  : p.id == (room.isHost ? room.me.id : (room as GuestRoom).hostId)
-                                  ? 'Host'
-                                  : 'Friend',
-                              style: T.body(13, color: C.dim),
-                            ),
-                          ],
-                        ),
+                          ),
+                          if (room.isHost && p.id != room.me.id) Transform.translate(offset: const Offset(27, 0), child: KickDot(room as HostRoom, p)),
+                        ],
                       ),
                     ),
                   ),
@@ -570,6 +641,29 @@ class _Gang extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text('Add CPU', style: T.body(15, weight: 700)),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (room.isHost && room.net.value == Net.live && players.length < maxPlayers)
+                  SizedBox(
+                    width: w,
+                    child: Tap(
+                      onTap: () async {
+                        if (await showGang(context, room: room) case (call: final p?)) unawaited(callFriend(room, p));
+                      },
+                      label: 'Ping a friend',
+                      child: Column(
+                        children: [
+                          Container(
+                            margin: const EdgeInsets.all(4),
+                            width: 54,
+                            height: 54,
+                            decoration: const BoxDecoration(shape: BoxShape.circle, color: C.paper),
+                            child: const Icon(SolarIconsOutline.bell, size: 24),
+                          ),
+                          const SizedBox(height: 6),
+                          Text('Ping', style: T.body(15, weight: 700)),
                         ],
                       ),
                     ),

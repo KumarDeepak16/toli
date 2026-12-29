@@ -3,13 +3,20 @@ part of 'room.dart';
 typedef Dial = Future<Link?> Function(RoomKeys keys);
 
 class GuestRoom extends Room {
-  GuestRoom(super.me, super.files, String code, {required this.dials}) {
+  GuestRoom(super.me, super.files, String code, {required this.dials, this.patience = Duration.zero}) {
     this.code = code;
     files.onDone = (_) {};
   }
 
   /// Ways to reach the host, best first. Later ones start a moment later.
   final List<Dial> dials;
+
+  /// When each of [dials] starts, in milliseconds. The last is the detour through a broker,
+  /// which only gets its turn when the direct ways take long.
+  static const _starts = [0, 400, 3500];
+
+  /// How long the first join keeps knocking, because the host may be about to open the app.
+  final Duration patience;
 
   /// How long to keep trying before asking the player.
   static const giveUp = Duration(seconds: 90);
@@ -33,7 +40,9 @@ class GuestRoom extends Room {
   Future<bool> join() async {
     net.value = Net.joining;
     _keys = await RoomKeys.derive(code);
-    for (var i = 0; i < 2 && !_left && net.value == Net.joining; i++) {
+    final since = Stopwatch()..start();
+    for (var i = 0; (i < 2 || since.elapsed < patience) && !_left && net.value == Net.joining; i++) {
+      if (i > 1) await Future<void>.delayed(const Duration(milliseconds: 600));
       if (await _attempt()) return true;
     }
     if (net.value == Net.joining) {
@@ -49,7 +58,7 @@ class GuestRoom extends Room {
     final out = Completer<Link?>();
     var left = dials.length;
     Future<void> run(int i) async {
-      await Future<void>.delayed(Duration(milliseconds: 900 * i));
+      await Future<void>.delayed(Duration(milliseconds: _starts[min(i, 2)]));
       do {
         if (out.isCompleted || _left) break;
         final l = await dials[i](_keys!).catchError((_) => null);
@@ -118,6 +127,7 @@ class GuestRoom extends Room {
       'played': me.played,
       'won': me.won,
       'score': me.score,
+      'no': me.no,
       'seq': chat.lastSeq,
     });
     final ok = await welcome.future.timeout(const Duration(seconds: 10), onTimeout: () => false);
@@ -260,6 +270,7 @@ class GuestRoom extends Room {
   void fetch(ChatMsg m) {
     final link = _link, f = m.file;
     if (link == null || f == null || !_ready.contains(f.id)) return _notify('error', 'Not ready yet. Try again in a moment');
+    if (link.relayed && f.size > maxRelayed) return _notify('error', _tooBig);
     files.fetch(link, f);
   }
 

@@ -10,6 +10,7 @@ import '../../games/game.dart';
 import '../../games/ludo.dart';
 import '../../net/room.dart';
 import '../buddy.dart';
+import '../die.dart';
 import '../game_screen.dart';
 import '../kit.dart';
 import '../more.dart';
@@ -76,13 +77,11 @@ class LudoView extends StatefulWidget {
 }
 
 class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
-  static const _throwMs = 1240, _landMs = 820;
-
   /// Squares stay coloured this long after a walk, then have faded.
   static const _trailMs = 900;
   late final _throw = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: _throwMs),
+    duration: const Duration(milliseconds: Dice.throwMs),
     // The roll is the game, not decoration: it keeps its time when the phone turns animations off.
     animationBehavior: AnimationBehavior.preserve,
     value: 1,
@@ -147,7 +146,7 @@ class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
   }
 
   void _onThrow() {
-    if (_shown || _throw.value < _landMs / _throwMs) return;
+    if (_shown || _throw.value < Dice.landMs / Dice.throwMs) return;
     setState(() => _shown = true);
     // A third six is bad luck worth a laugh.
     if (_g['stuck'] == 'six' && _mine) Sound.own('any', after: 250, secs: 5);
@@ -202,7 +201,7 @@ class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
   /// Once the die lies still, all pieces of whoever threw it hop once: here they are.
   /// While you choose, the ones that can move keep hopping.
   double _bounce(String id, bool can) {
-    final f = (_throw.value * _throwMs - _landMs) / (_throwMs - _landMs);
+    final f = (_throw.value * Dice.throwMs - Dice.landMs) / (Dice.throwMs - Dice.landMs);
     if (_throw.isAnimating && f > 0 && id == _g['turn']) return sin(f * pi) * (Calm.on.value ? .4 : .9);
     if (Calm.on.value) return can ? .6 : 0;
     return can && _beat.value < .4 ? sin(_beat.value / .4 * pi) * .8 : 0;
@@ -286,7 +285,7 @@ class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final m = widget.m, turn = _g['turn'] as String, corners = (_g['corner'] as Map).cast<String, int>();
-    final text = _words(), roomy = Dock.fits(context), pad = roomy ? 112.0 : 76.0;
+    final text = _words(), roomy = Dock.fits(context);
     final canRoll = _mine && _g['step'] == 'roll', color = C.ludo[corners[turn] ?? 0];
     final view = Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -355,40 +354,16 @@ class _LudoViewState extends State<LudoView> with TickerProviderStateMixin {
           ),
         ),
         SizedBox(height: roomy ? 18 : 10),
-        Tap(
-          sound: null,
-          scale: .95,
-          label: canRoll ? 'Roll the die' : text,
-          onTap: canRoll ? () => widget.room.act({'roll': true}) : null,
-          child: Flex(
-            direction: roomy ? Axis.vertical : Axis.horizontal,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // In the colour of this phone's player when it is theirs to roll, white otherwise.
-              SizedBox.square(
-                dimension: pad,
-                child: RepaintBoundary(
-                  child: TweenAnimationBuilder<Color?>(
-                    duration: Ease.base,
-                    tween: ColorTween(end: canRoll || (_mine && !_shown) ? color : C.paper),
-                    builder: (_, body, _) => CustomPaint(
-                      painter: _Die(_throw, _beat, from: _was, to: _die, seed: _g['rolls'] as int, dots: color, body: body!, ask: canRoll),
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: 12, height: roomy ? 2 : 0),
-              // The old words go at once, so two lines never lie on each other.
-              Semantics(
-                liveRegion: true,
-                child: AnimatedSwitcher(
-                  duration: Ease.fast,
-                  reverseDuration: Duration.zero,
-                  child: Text(text, key: ValueKey(text), maxLines: 1, style: T.display(23)),
-                ),
-              ),
-            ],
-          ),
+        DicePad(
+          _throw,
+          _beat,
+          from: _was,
+          to: _die,
+          seed: _g['rolls'] as int,
+          color: color,
+          full: canRoll || (_mine && !_shown),
+          text: text,
+          onRoll: canRoll ? () => widget.room.act({'roll': true}) : null,
         ),
       ],
     );
@@ -684,160 +659,4 @@ class _Pieces extends CustomPainter {
 
   @override
   bool shouldRebuildSemantics(_Pieces o) => true;
-}
-
-/// A small white cube: tumbles in space, three bounces, and lies flat on [to].
-/// Its dots take the colour of whoever plays.
-class _Die extends CustomPainter {
-  _Die(this.t, this.beat, {required this.from, required this.to, required this.seed, required this.dots, required this.body, required this.ask})
-    : super(repaint: Listenable.merge([t, beat]));
-  final Animation<double> t, beat;
-  final int from, to, seed;
-
-  /// White dots on a coloured die, coloured dots on a white one.
-  final Color dots, body;
-  final bool ask;
-
-  /// Turns the front of the cube to where this number sits. Opposite sides add up to seven.
-  static Matrix4 _side(int n) => switch (n) {
-    1 => Matrix4.identity(),
-    2 => Matrix4.rotationY(pi / 2),
-    3 => Matrix4.rotationX(pi / 2),
-    4 => Matrix4.rotationX(-pi / 2),
-    5 => Matrix4.rotationY(-pi / 2),
-    _ => Matrix4.rotationY(pi),
-  };
-
-  static const _pips = {
-    1: [(0.0, 0.0)],
-    2: [(-1.0, -1.0), (1.0, 1.0)],
-    3: [(-1.0, -1.0), (0.0, 0.0), (1.0, 1.0)],
-    4: [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)],
-    5: [(-1.0, -1.0), (1.0, -1.0), (0.0, 0.0), (-1.0, 1.0), (1.0, 1.0)],
-    6: [(-1.0, -1.0), (1.0, -1.0), (-1.0, 0.0), (1.0, 0.0), (-1.0, 1.0), (1.0, 1.0)],
-  };
-
-  /// Height of the bounces, in time with the knocks in dice.mp3.
-  static double _height(double ms) {
-    for (final (a, b, h) in const [(60.0, 420.0, 1.0), (420.0, 660.0, .34), (660.0, 820.0, .12)]) {
-      if (ms >= a && ms < b) return h * sin((ms - a) / (b - a) * pi);
-    }
-    return 0;
-  }
-
-  @override
-  void paint(Canvas c, Size s) {
-    final calm = Calm.on.value, ms = t.value * _LudoViewState._throwMs, moving = ms < _LudoViewState._landMs;
-    // With less motion it still rolls, but only once around and low.
-    final up = _height(ms) * (calm ? .4 : 1), e = moving ? const Cubic(.3, .5, .4, 1).transform(ms / _LudoViewState._landMs) : 1.0;
-    final wait = ask && t.value == 1 ? sin(beat.value * 2 * pi) : 0.0;
-    final k = s.width * .29, rest = s.center(Offset.zero), o = rest - Offset(0, up * s.height * .55 + wait.abs() * 2);
-    c.drawOval(
-      Rect.fromCenter(center: rest + Offset(0, k * 1.3), width: k * 2 * (1 - up * .4), height: k * .4 * (1 - up * .4)),
-      Paint()
-        ..color = const Color(0xFF2A2550).withValues(alpha: .16 - up * .08)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
-
-    // From the old number to the new one, plus whole turns about a slanted axis.
-    // Both ends are exact, so nothing jumps.
-    final r = Random(seed), axis = Matrix4.rotationZ(r.nextDouble() * 2 * pi);
-    final spin = axis.multiplied(Matrix4.rotationY((1 - e) * (calm ? 2 : 4) * pi)).multiplied(Matrix4.inverted(axis));
-    // It tumbles in space but comes to rest flat, like everything else on the table.
-    final view = Matrix4.rotationX(-.4 * (1 - e)).multiplied(Matrix4.rotationY(.4 * (1 - e)));
-    final turn = Matrix4Tween(begin: Matrix4.inverted(_side(from)), end: Matrix4.inverted(_side(to))).lerp(e);
-
-    c
-      ..save()
-      ..translate(o.dx, o.dy)
-      ..rotate(wait * .06);
-    _cube(c, view.multiplied(spin).multiplied(turn), k);
-    c.restore();
-  }
-
-  void _cube(Canvas c, Matrix4 m, double k) {
-    const round = .30;
-    final h = 1 - round;
-    Offset flat(double x, double y, double z) =>
-        Offset(m.entry(0, 0) * x + m.entry(0, 1) * y + m.entry(0, 2) * z, m.entry(1, 0) * x + m.entry(1, 1) * y + m.entry(1, 2) * z) * k;
-    final hull = Path()
-      ..addPolygon(
-        _hull([
-          for (final x in [-h, h])
-            for (final y in [-h, h])
-              for (final z in [-h, h]) flat(x, y, z),
-        ]),
-        true,
-      );
-    // Outline of a cube with round edges: the hull of its corners, with a fat round pen.
-    final full = body != C.paper, dark = full ? C.deep(body, .30) : const Color(0xFFBFBAD3);
-    final skin = Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(-k, -k * 1.3),
-        Offset(k * .8, k * 1.4),
-        [C.tint(body, full ? .16 : 0), body, full ? C.deep(body, .12) : const Color(0xFFE6E3F0)],
-        const [0, .5, 1],
-      );
-    // The same thin foot as the squares of the board.
-    final foot = Paint()..color = full ? C.deep(body, .36) : const Color(0xFFC3BED9);
-    final low = hull.shift(Offset(0, k * .15));
-    c
-      ..drawPath(low, foot)
-      ..drawPath(
-        low,
-        foot
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = round * 2 * k,
-      )
-      ..drawPath(hull, skin)
-      ..drawPath(
-        hull,
-        skin
-          ..style = PaintingStyle.stroke
-          ..strokeJoin = StrokeJoin.round
-          ..strokeWidth = round * 2 * k,
-      );
-    final ink = Paint()..color = full ? C.paper : C.deep(dots, .12);
-    for (var n = 1; n <= 6; n++) {
-      final f = m.multiplied(_side(n)), nx = f.entry(0, 2), ny = f.entry(1, 2), nz = f.entry(2, 2);
-      if (nz < .04) continue;
-      // Light from the top left, in front.
-      final light = (nx * -.26 + ny * -.44 + nz * .86).clamp(0.0, 1.0), base = Color.lerp(dark, body, min(1, light * 1.2))!;
-      final face = RRect.fromRectAndRadius(Rect.fromCircle(center: Offset.zero, radius: .86), const Radius.circular(.34));
-      c
-        ..save()
-        ..transform(
-          (Matrix4.diagonal3Values(k, k, k)
-                ..multiply(f)
-                ..translateByDouble(0, 0, 1, 1))
-              .storage,
-        )
-        ..drawRRect(face, Paint()..color = base);
-      final dot = n == 1 ? .25 : .165;
-      for (final (x, y) in _pips[n]!) {
-        c.drawCircle(Offset(x * .46, y * .46), dot, ink);
-      }
-      c.restore();
-    }
-  }
-
-  static List<Offset> _hull(List<Offset> p) {
-    p.sort((a, b) => a.dx == b.dx ? a.dy.compareTo(b.dy) : a.dx.compareTo(b.dx));
-    List<Offset> half(Iterable<Offset> pts) {
-      final h = <Offset>[];
-      for (final q in pts) {
-        while (h.length > 1 && (h.last - h[h.length - 2]).dx * (q - h.last).dy - (h.last - h[h.length - 2]).dy * (q - h.last).dx <= 0) {
-          h.removeLast();
-        }
-        h.add(q);
-      }
-      return h..removeLast();
-    }
-
-    return [...half(p), ...half(p.reversed)];
-  }
-
-  @override
-  bool shouldRepaint(_Die o) => o.to != to || o.from != from || o.seed != seed || o.dots != dots || o.body != body || o.ask != ask;
 }

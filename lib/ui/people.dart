@@ -63,6 +63,29 @@ class NetDot extends StatelessWidget {
   );
 }
 
+/// A cross that takes somebody out of the room. Asks first when it is a person.
+class KickDot extends StatelessWidget {
+  const KickDot(this.room, this.p, {super.key});
+  final HostRoom room;
+  final Player p;
+
+  @override
+  Widget build(BuildContext context) => Tap(
+    label: 'Remove ${p.name}',
+    onTap: () async {
+      final yes = p.isBot || await confirm(context, 'Remove ${p.name}?', 'They are out at once and cannot come back while this room is open.', 'Remove');
+      if (yes) room.kick(p.id);
+    },
+    child: Padding(
+      padding: const EdgeInsets.all(7),
+      child: const DecoratedBox(
+        decoration: BoxDecoration(color: C.paper, shape: BoxShape.circle),
+        child: Icon(SolarIconsBold.closeCircle, size: 25, color: C.ink),
+      ),
+    ),
+  );
+}
+
 /// The connection in words, and everyone in the room.
 Future<void> showPeople(BuildContext context, Room room) => sheet<void>(
   context,
@@ -111,6 +134,7 @@ Future<void> showPeople(BuildContext context, Room room) => sheet<void>(
                   ),
                   const SizedBox(width: 7),
                   Text(p.online ? 'Here' : 'Away', style: T.body(14.5, weight: 600, color: C.dim)),
+                  if (room.isHost && p.id != room.me.id) KickDot(room as HostRoom, p),
                 ],
               ),
             ),

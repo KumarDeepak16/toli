@@ -40,7 +40,7 @@ class Stats {
       } else {
         run = 0;
         open = false;
-        if (m.champs.isEmpty) tied++;
+        if (m.champs.isEmpty && m.players.length > 1) tied++;
       }
       final (p, x) = games[m.kind] ?? (0, 0);
       games[m.kind] = (p + 1, x + (w ? 1 : 0));
@@ -344,7 +344,14 @@ class _Row extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
               decoration: BoxDecoration(color: won ? C.ink : C.paper, borderRadius: BorderRadius.circular(16)),
-              child: Text(tie ? 'Tie' : (won ? 'Won' : 'Lost'), style: T.body(14, weight: 650, color: won ? C.paper : C.ink, height: 1)),
+              child: Text(
+                m.players.length == 1
+                    ? 'Solo'
+                    : tie
+                    ? 'Tie'
+                    : (won ? 'Won' : 'Lost'),
+                style: T.body(14, weight: 650, color: won ? C.paper : C.ink, height: 1),
+              ),
             ),
           ],
         ),

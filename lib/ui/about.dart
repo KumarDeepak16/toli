@@ -38,8 +38,9 @@ class AboutScreen extends StatelessWidget {
                 child: ListView(
                   padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
                   children: [
-                    const Center(child: Prop('logo', size: 200)),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
+                    const Center(child: LiveIcon()),
+                    const SizedBox(height: 14),
                     Text('toli', textAlign: TextAlign.center, style: T.display(64, height: 1)),
                     Text(
                       'Hindi for your own little gang',
@@ -47,42 +48,7 @@ class AboutScreen extends StatelessWidget {
                       style: T.body(16, color: C.dim),
                     ),
                     const SizedBox(height: 22),
-                    Rise(
-                      index: 1,
-                      child: Glass(
-                        radius: 32,
-                        glow: C.pink,
-                        pad: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                ClipOval(child: Image.asset('assets/brand/deepak.webp', width: 68, height: 68, semanticLabel: 'Deepak Kumar')),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Deepak Kumar', style: T.display(24)),
-                                      Text('Designed and built Toli', style: T.body(15, color: C.dim)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'The best games I remember needed a pen, a torn notebook page and friends sitting too close. '
-                              'Toli is that page. No sign up, no ads, nobody in the middle. Just your phones, talking to each other.',
-                              style: T.body(17, height: 1.45),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Rise(index: 2, child: _Dedication()),
+                    const Rise(index: 1, child: _Maker()),
                     const SizedBox(height: 12),
                     Rise(
                       index: 3,
@@ -148,49 +114,106 @@ class AboutScreen extends StatelessWidget {
   );
 }
 
-/// For Dumbo. Tap for a little love.
-class _Dedication extends StatefulWidget {
-  const _Dedication();
+/// Who made it, why, and for whom. Tap Dumbo for a little love.
+class _Maker extends StatefulWidget {
+  const _Maker();
   @override
-  State<_Dedication> createState() => _DedicationState();
+  State<_Maker> createState() => _MakerState();
 }
 
-class _DedicationState extends State<_Dedication> {
-  Mood _mood = Mood.idle;
+class _MakerState extends State<_Maker> {
+  Mood _mood = Mood.happy;
   int _burst = 0;
 
+  static const _night = Color(0xFF1E1C2B), _soft = Color(0xFFB9B5CF);
+
   @override
-  Widget build(BuildContext context) => Tap(
-    sound: 'join',
-    label: 'Dedicated to my Dumbo',
-    onTap: () => setState(() {
-      _mood = _mood == Mood.love ? Mood.cheer : Mood.love;
-      _burst++;
-    }),
-    child: Glass(
-      radius: 32,
-      glow: C.blue,
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(34),
+    child: ColoredBox(
+      color: _night,
       child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 10, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Dedicated to', style: T.body(15, color: C.dim)),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('my Dumbo', style: T.display(38)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        text: 'I made a phone app to get my friends ',
+                        children: [
+                          TextSpan(
+                            text: 'off their phones.',
+                            style: T.display(29, color: C.sun, height: 1.16),
+                          ),
+                        ],
                       ),
+                      style: T.display(29, color: C.paper, height: 1.16),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'It works, mostly. One round in, someone is shouting at a die, someone is drawing a potato and calling it a mango, '
+                      'and whatever was heavy that day is suddenly not. No sign up, no ads. Just timepass, the good kind.',
+                      style: T.body(16.5, color: _soft, height: 1.45),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        ClipOval(child: Image.asset('assets/brand/deepak.webp', width: 48, height: 48, semanticLabel: 'Deepak Kumar')),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Deepak Kumar', style: T.body(17, weight: 700, color: C.paper, height: 1.2)),
+                              Text('Designed it, built it, still loses at Ludo', style: T.body(14, color: _soft, height: 1.25)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Tap(
+                sound: 'join',
+                label: 'Dedicated to my Dumbo',
+                onTap: () => setState(() {
+                  _mood = _mood == Mood.love ? Mood.cheer : Mood.love;
+                  _burst++;
+                }),
+                child: Container(
+                  margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  padding: const EdgeInsets.only(left: 18, right: 4),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF3C63D8), Color(0xFF7FB4FF)]),
+                    borderRadius: BorderRadius.circular(27),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Dedicated to', style: T.body(14, color: const Color(0xD9FFFFFF), height: 1.2)),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('my Dumbo', style: T.display(34, color: C.paper)),
+                            ),
+                            Text('Player one. Always.', style: T.body(14, color: const Color(0xD9FFFFFF), height: 1.3)),
+                          ],
+                        ),
+                      ),
+                      Buddy(const [dumbo, 3, 6, 1, 0], size: 138, disc: false, mood: _mood),
                     ],
                   ),
                 ),
-                Buddy(const [dumbo, 3, 6, 1, 0], size: 168, disc: false, mood: _mood),
-              ],
-            ),
+              ),
+            ],
           ),
           if (_burst > 0) Positioned.fill(child: Confetti(Party.confetti, key: ValueKey(_burst))),
         ],
@@ -214,13 +237,13 @@ Future<void> showPrivacy(BuildContext context) => sheet<void>(
           SolarIconsBold.lockKeyhole,
           C.blue,
           'Sealed between phones',
-          'Moves, chat, files and voice are encrypted and go straight to the phones in your room. The host phone passes chat and files on.',
+          'Moves, chat, files and voice are encrypted for the phones in your room. The host phone passes chat and files on.',
         ),
         const (
           SolarIconsBold.global,
           C.violet,
           'When you play over the internet',
-          'Public relay and STUN servers help the phones find each other. They see your IP address, never the room code, your name or what you say.',
+          'Public servers help the phones find each other, ring at a friend by tag, and carry the sealed game where no direct line is possible. They see your IP address, never the room code, your name or what you say.',
         ),
         const (
           SolarIconsBold.microphone,
@@ -241,7 +264,7 @@ Future<void> showPrivacy(BuildContext context) => sheet<void>(
             SolarIconsBold.chart,
             C.ink,
             'How Toli is used',
-            'If you allow it: a random number for this phone, your player name, country, Android and app version, and how long and which games you play each day. It goes to a Google Sheet only the maker reads. Turn it off in Settings. No ads.',
+            'A new phone is counted once: its country, model, Android and app version and a random number, no name. If you allow more: your player name, and how long and which games you play each day. It goes to a Google Sheet only the maker reads. Turn it off in Settings. No ads.',
           ),
       ])
         Padding(

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../net/bell.dart';
+import '../net/broker.dart';
 import '../net/lan.dart';
 import '../net/room.dart';
 import '../net/rtc.dart';
@@ -11,7 +13,7 @@ import 'store.dart';
 import 'usage.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.2.0';
+const appVersion = '1.3.0';
 
 late Store store;
 
@@ -37,8 +39,10 @@ abstract final class Device {
 
   /// [picture] is an asset shown beside the text, usually someone's face.
   static void notify(String title, String body, [String? picture]) => call<void>('notify', {'title': title, 'body': body, 'picture': picture});
-  static bool get inFront =>
-      WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused && WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden;
+  static bool get inFront => switch (WidgetsBinding.instance.lifecycleState) {
+    AppLifecycleState.paused || AppLifecycleState.hidden || AppLifecycleState.detached => false,
+    _ => true,
+  };
 }
 
 /// True when motion should be light: battery saver, a weak phone, the system
@@ -91,6 +95,9 @@ abstract final class Sound {
     'cut',
     'star',
     'home',
+    'bite',
+    'climb',
+    'pour',
   ];
 
   /// Every clip kept ready. A test checks that each one is in the app.
@@ -197,6 +204,24 @@ abstract final class Buzz {
 final earned = ValueNotifier(0);
 final ValueNotifier<int?> leveledUp = ValueNotifier(null);
 
+/// The match just played beat this phone's own best.
+final newBest = ValueNotifier(false);
+
+/// What counts as a result in games people play against themselves: points in Tower, and in
+/// Sharbat the time for all tables, for each level. Null when there is none.
+({String key, int value, bool less})? resultOf(MatchView m, String who) {
+  final g = m.g;
+  switch (m.kind) {
+    case 'tower' when g != null:
+      final n = (g['scores'] as Map)[who] as int?;
+      return n == null || n == 0 ? null : (key: 'tower', value: n, less: false);
+    case 'sort' when g != null:
+      final p = (g['places'] as Map)[who] as Map?;
+      return p == null || p['done'] != g['tables'] ? null : (key: 'sort${m.opts['level'] ?? 0}', value: p['ms'] as int, less: true);
+  }
+  return null;
+}
+
 /// Saves history and chat for a room, and tells Android it is open.
 T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
   room.log = saved?.log ?? '${DateTime.now().millisecondsSinceEpoch}';
@@ -226,6 +251,8 @@ T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
       if (!m.all.contains(room.me.id)) return;
       Usage.match(m.kind, friends: players.any((p) => p.id != room.me.id && !p.isBot));
       leveledUp.value = null;
+      final mine = resultOf(m, room.me.id);
+      newBest.value = mine != null && store.beat(mine.key, mine.value, less: mine.less);
       final before = Level.of(store.score);
       earned.value = store.addMatch(m, players, room.log, room.me.id);
       if (Level.of(store.score) > before) leveledUp.value = Level.of(store.score);
@@ -245,7 +272,9 @@ T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
       }
       keep();
     });
-    room.players.addListener(keep);
+    room.players
+      ..addListener(keep)
+      ..addListener(() => store.meet([for (final p in room.players.value) p.id == room.me.id || p.isBot ? null : p].nonNulls));
     room.codes.addListener(() {
       if (room is GuestRoom && room.net.value == Net.live) store.saveRoom(room.code, room.token);
       keep();
@@ -278,10 +307,108 @@ Future<bool> openServer(HostRoom r) async {
 
 HostRoom newHost() {
   RtcDoor? door;
-  return HostRoom(store.profile!, store.files, door: (keys, onLink) => (door = RtcDoor(keys, onLink)).open(), stopDoor: () => door?.close());
+  BrokerDoor? back;
+  return HostRoom(
+    store.profile!,
+    store.files,
+    // Two ways in from the internet: straight to this phone, and through a broker where that is impossible.
+    door: (keys, onLink) async {
+      final a = (door = RtcDoor(keys, onLink)).open(), b = (back = BrokerDoor(keys, onLink)).open();
+      return await b || await a;
+    },
+    stopDoor: () {
+      door?.close();
+      back?.close();
+    },
+  );
 }
 
-GuestRoom newGuest(String code) => GuestRoom(store.profile!, store.files, code, dials: [lanDial, rtcDial]);
+GuestRoom newGuest(String code) => GuestRoom(store.profile!, store.files, code, dials: [lanDial, rtcDial, brokerDial], patience: const Duration(seconds: 90));
+
+/// How friends reach this phone while no room is open. Follows the app and the room by itself.
+abstract final class Reach {
+  static Bell? _bell;
+
+  /// Somebody wants to come into the room of this phone, which is closed.
+  static final knocks = ValueNotifier(0);
+
+  /// The last friend who called.
+  static final ValueNotifier<Ping?> ping = ValueNotifier(null);
+
+  /// The last one who added this phone by its tag.
+  static final ValueNotifier<Player?> met = ValueNotifier(null);
+
+  static bool _started = false;
+
+  static void start() {
+    _started = true;
+    AppLifecycleListener(onShow: tune, onHide: tune);
+    currentRoom.addListener(tune);
+    // A friend's Toli is often closed when the link is opened. Until both are open once, it asks again.
+    Timer.periodic(const Duration(seconds: 40), (_) => _greet());
+    tune();
+  }
+
+  /// Makes a friend of [p], who gave this phone their tag, and lets them know, so they have this one too.
+  /// False when they are a friend already.
+  static bool add(Player p) {
+    if (store.friends.any((f) => f.no == p.no)) return false;
+    store
+      ..meet([p])
+      ..owe(p.no!);
+    _greet();
+    return true;
+  }
+
+  static bool _greeting = false;
+  static Future<void> _greet() async {
+    final me = store.profile;
+    if (me == null || _bell == null || _greeting || !Device.inFront) return;
+    _greeting = true;
+    try {
+      for (final no in store.owed) {
+        final p = await Bell.hello(no, me);
+        // Taken off the list while it rang: then it stays off.
+        if (p == null || !store.owed.contains(no)) continue;
+        store
+          ..owe(no, done: true)
+          ..meet([p]);
+        news.value++;
+      }
+    } finally {
+      _greeting = false;
+    }
+  }
+
+  /// Goes up when a friend's name and face have come in.
+  static final news = ValueNotifier(0);
+
+  static void tune() {
+    if (!_started || store.profile == null) return;
+    // In the background only an open room keeps the lines up.
+    if (!Device.inFront && currentRoom.value == null) {
+      _bell?.stop();
+      _bell = null;
+      return;
+    }
+    if (_bell == null) {
+      _bell = Bell(store.number, onPing: (p) => ping.value = p, me: () => store.profile, onHello: _met)..start();
+      _greet();
+    }
+    final bell = _bell!;
+    bell.watch(currentRoom.value == null ? store.rooms.firstOrNull?.code : null, () => knocks.value++);
+  }
+
+  static void _met(Player p) {
+    if (p.no == store.number) return;
+    final known = store.friends.any((f) => f.no == p.no);
+    store
+      ..meet([p])
+      ..owe(p.no!, done: true);
+    news.value++;
+    if (!known) met.value = p;
+  }
+}
 
 Future<void> exitRoom() async {
   final r = currentRoom.value;

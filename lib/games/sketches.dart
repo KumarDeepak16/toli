@@ -1,16 +1,31 @@
 import 'dart:math';
 
-/// Words offered when only people play.
+/// Words offered when only people play: one or two words, real things everyone knows and can draw.
 const words = [
-  'Auto rickshaw', 'Cutting chai', 'Mango', 'Kite', 'Elephant', 'Cricket bat', 'Samosa', 'Peacock', 'Rainy day', 'Tiger', //
-  'Umbrella', 'Train', 'Lighthouse', 'Robot', 'Octopus', 'Bicycle', 'Dragon', 'Volcano', 'Pizza', 'Astronaut', 'Camel',
-  'Treasure map', 'Haunted house', 'Mermaid', 'Penguin', 'Dinosaur', 'Milkshake', 'Wedding', 'Traffic jam', 'Sleeping cat',
-  'Angry chef', 'Flying car', 'Beach day', 'Superhero', 'Banana', 'Guitar', 'Spider', 'Castle', 'Pirate', 'Owl', 'Cactus',
-  'Lunch box', 'Street dog', 'Monday morning', 'Alien selfie', 'Bad haircut', 'Lost sock', 'Dancing potato', 'Lazy sloth',
-  'First day at gym', 'Burnt toast', 'Giant burger', 'Secret agent', 'Snowball fight', 'Roller coaster', 'Hot air balloon',
-  'Movie night', 'Ghost at work', 'Yoga cow', 'Shark in a suit', 'Moon picnic', 'Sleepy teacher', 'Selfie stick', 'Wi-Fi monster',
-  'Grandma on a bike', 'Cat judge', 'Rubber duck', 'Time machine', 'Tiny king', 'Noodle fight', 'Magic lamp', 'Submarine',
-  'Campfire', 'Skateboard', 'Headphones', 'Popcorn', 'Fire truck', 'Beehive', 'Windmill', 'Cup noodles', 'Football goal',
+  // Home
+  'Mouse', 'Wi-Fi', 'Television', 'Remote', 'Fan', 'Fridge', 'Cooler', 'Sofa', 'Bed', 'Pillow', 'Chair', 'Table lamp', 'Bulb', 'Mirror', 'Clock', 'Door',
+  'Window', 'Lock', 'Key', 'Bucket', 'Mug', 'Broom', 'Slippers', 'Toothbrush', 'Soap', 'Towel', 'Iron', 'Washing machine', 'Pressure cooker', 'Gas stove',
+  'Spoon', 'Plate', 'Water bottle', 'Kettle', 'Matchbox', 'Candle', 'Scissors', 'Stairs', 'Flower pot', 'Lizard', 'Mosquito', 'Spider',
+  // Road
+  'Auto rickshaw', 'Car', 'Bus', 'Truck', 'Bicycle', 'Scooter', 'Bike', 'Train', 'Aeroplane', 'Helicopter', 'Boat', 'Traffic light', 'Zebra crossing',
+  'Street light', 'Helmet', 'Petrol pump', 'Bridge', 'Railway track', 'Traffic jam', 'Food stall', 'Hospital', 'Temple', 'ATM', 'Speed breaker',
+  // Food
+  'Samosa', 'Jalebi', 'Pizza', 'Burger', 'Momos', 'Noodles', 'Pani puri', 'Dosa', 'Paratha', 'Roti', 'Lassi', 'Cutting chai', 'Biscuit', 'Birthday cake',
+  'Ice cream', 'Kulfi', 'Popcorn', 'Chocolate', 'Egg', 'Lunch box', 'Sandwich', 'Cold drink', 'Laddu',
+  // Fruit and vegetables
+  'Mango', 'Banana', 'Apple', 'Grapes', 'Watermelon', 'Pineapple', 'Orange', 'Coconut', 'Papaya', 'Strawberry', 'Lemon', 'Carrot', 'Onion', 'Tomato',
+  'Potato', 'Chilli', 'Corn', 'Brinjal',
+  // College and work
+  'Laptop', 'Mobile phone', 'Charger', 'Headphones', 'Keyboard', 'School bag', 'Pencil', 'Book', 'Calculator', 'Blackboard', 'Classroom', 'ID card',
+  'Exam', 'Library', 'Canteen', 'Hostel room', 'Specs', 'Wallet', 'Selfie', 'Camera',
+  // Punjab
+  'Tractor', 'Turban', 'Dhol', 'Bhangra', 'Wheat field', 'Sugarcane', 'Hand pump', 'Farmer', 'Buffalo', 'Kabaddi', 'Tandoor', 'Moustache',
+  // Animals
+  'Dog', 'Cat', 'Cow', 'Elephant', 'Tiger', 'Lion', 'Monkey', 'Horse', 'Camel', 'Goat', 'Rabbit', 'Parrot', 'Peacock', 'Pigeon', 'Owl', 'Fish', 'Snake',
+  'Frog', 'Tortoise', 'Butterfly', 'Penguin', 'Duck',
+  // Play and outside
+  'Kite', 'Cricket bat', 'Football', 'Carrom board', 'Balloon', 'Guitar', 'Swing', 'Umbrella', 'Rain', 'Rainbow', 'Sun', 'Moon', 'Cloud', 'Tree',
+  'Mountain', 'Beach', 'River', 'House', 'Wedding', 'Bride', 'Diwali lamp', 'Fireworks', 'Gym', 'Robot', 'Ghost', 'Superhero',
 ];
 
 /// Words a CPU knows how to draw, with the strokes for each.
@@ -124,9 +139,23 @@ final Map<String, List<List<int>> Function()> sketches = {
   ],
 };
 
+/// The sketch a CPU uses for [word]: a flower for a flower pot. Null when it knows none.
+String? sketchFor(String word) {
+  final parts = word.toLowerCase().split(RegExp('[^a-z]+')).toSet();
+  for (final k in sketches.keys) {
+    final key = switch (k) {
+      'Cutting chai' => 'chai',
+      'Auto rickshaw' => 'auto',
+      _ => k.toLowerCase(),
+    };
+    if (key.split(' ').every(parts.contains)) return k;
+  }
+  return null;
+}
+
 List<List<int>> sketchOf(String word, Random rng, int level) {
   final wobble = const [26, 14, 6][level];
-  final base = (sketches[word] ?? _puzzled)();
+  final base = (sketches[sketchFor(word)] ?? _puzzled)();
   final dx = rng.nextInt(61) - 30, dy = rng.nextInt(61) - 30;
   return [
     for (final s in base)

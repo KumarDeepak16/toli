@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'core/app.dart';
 import 'core/store.dart';
 import 'core/usage.dart';
+import 'net/bell.dart';
 import 'net/code.dart';
+import 'net/room.dart';
 import 'ui/home.dart';
 import 'ui/buddy.dart';
 import 'ui/invite.dart';
@@ -24,18 +26,13 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   // Photos in chat may use this much memory before old ones are let go.
   PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
-  store = await Store.open();
+  store = (await Store.open())..oneRoom();
   await Calm.init();
   Sound.init();
   unawaited(Art.forLooks([?store.profile?.look]));
   // The games by others keep their own licences, shown with all the rest in About.
   LicenseRegistry.addLicense(() async* {
-    for (final (name, file) in const [
-      ('HexGL', 'hexgl/LICENSE'),
-      ('HexGL sounds', 'hexgl/audio-LICENSE'),
-      ('Tower Game', 'tower/LICENSE'),
-      ('2048', '2048/LICENSE'),
-    ]) {
+    for (final (name, file) in const [('Tower Game', 'tower/LICENSE')]) {
       yield LicenseEntryWithLineBreaks([name], await rootBundle.loadString('assets/arcade/$file'));
     }
   });
@@ -55,6 +52,11 @@ class _ToliAppState extends State<ToliApp> {
   @override
   void initState() {
     super.initState();
+    Reach.knocks.addListener(_onKnock);
+    Reach.ping.addListener(_onPing);
+    Reach.met.addListener(_onMet);
+    Reach.start();
+    currentRoom.addListener(_onRoom);
     Device.listen((call) async {
       switch (call.method) {
         case 'power':
@@ -64,6 +66,11 @@ class _ToliAppState extends State<ToliApp> {
       }
     });
     _links = AppLinks().uriLinkStream.listen((uri) {
+      if (parseTag('$uri') case final friend?) {
+        _tagged = friend;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openTag());
+        return;
+      }
       final code = parseCode(uri.toString());
       if (code == null) return;
       invited.value = code;
@@ -71,19 +78,67 @@ class _ToliAppState extends State<ToliApp> {
     });
   }
 
-  /// Two minutes in the background: close up so nothing keeps running.
+  /// Closed from the notification, or after hours in the background.
   Future<void> _wentAway() async {
     final hosted = currentRoom.value?.isHost ?? false;
-    await exitRoom();
+    // The screens first: a room that is gone has nothing left to show.
     navigator.currentState?.popUntil((r) => r.isFirst);
-    toast(
-      hosted ? 'It stays open for two minutes without you' : 'You were away for more than two minutes',
-      title: hosted ? 'Your room closed' : 'You left the room',
-    );
+    await exitRoom();
+    toast(hosted ? 'Open it again any time, with the same code' : 'Join again with the same code', title: hosted ? 'Your room is closed' : 'You left the room');
+  }
+
+  void _onKnock() {
+    if (!splashDone || currentRoom.value != null) return;
+    final now = DateTime.now();
+    if (now.difference(_knocked) < const Duration(seconds: 12)) return;
+    _knocked = now;
+    Sound.play('receive');
+    toast('Someone is at your door', title: 'Knock knock', look: store.profile?.look, yes: 'Open', no: 'No', onAnswer: _open);
+  }
+
+  void _open(bool yes) => yes ? openMyRoom?.call() : null;
+
+  /// In a room now: a knock or a call from before is answered or out of date.
+  void _onRoom() {
+    if (currentRoom.value == null) return;
+    toastKey.currentState
+      ?..drop(_open)
+      ..drop(_join);
+  }
+
+  DateTime _knocked = DateTime(0);
+
+  void _onMet() {
+    final p = Reach.met.value;
+    if (p == null) return;
+    Sound.play('receive');
+    toast('added you. You can ping each other now', title: p.name, look: p.look);
+  }
+
+  void _onPing() {
+    final p = Reach.ping.value;
+    if (p == null || currentRoom.value?.code == p.code) return;
+    Sound.play('receive');
+    Buzz.solid();
+    if (!Device.inFront) Device.notify('${p.from.name} wants you in', 'Tap to join the room', facePicture(p.from.look));
+    toast('wants you in. Join?', title: p.from.name, look: p.from.look, yes: 'Join', no: 'No', onAnswer: _join);
+  }
+
+  void _join(bool yes) => yes ? _answer(Reach.ping.value!.code) : null;
+
+  Future<void> _answer(String code) async {
+    final nav = navigator.currentState;
+    if (nav == null || !await _leaveFor(nav)) return;
+    nav.popUntil((r) => r.isFirst);
+    joinRoom(nav, code);
   }
 
   @override
   void dispose() {
+    Reach.knocks.removeListener(_onKnock);
+    Reach.ping.removeListener(_onPing);
+    Reach.met.removeListener(_onMet);
+    currentRoom.removeListener(_onRoom);
     _links?.cancel();
     super.dispose();
   }
@@ -109,8 +164,28 @@ class _ToliAppState extends State<ToliApp> {
 /// An invite that arrived from a link and is not used yet.
 final ValueNotifier<String?> invited = ValueNotifier(null);
 
+/// A friend from a tag link who is not added yet.
+Player? _tagged;
+
+/// Adds the friend from a tag link once there is a profile, and shows them, ready to ping.
+void _openTag() {
+  final nav = navigator.currentState, p = _tagged;
+  if (nav == null || p == null || store.profile == null || !splashDone) return;
+  _tagged = null;
+  if (p.no == store.number) return toast('This is your own tag. Send it to a friend');
+  final fresh = Reach.add(p), name = store.friends.firstWhere((f) => f.no == p.no).name;
+  if (fresh) Sound.play('join');
+  toast(fresh ? 'is in your gang now' : 'is in your gang already', title: name, look: p.look);
+  if (currentRoom.value != null) return;
+  nav.popUntil((r) => r.isFirst);
+  openMyGang?.call();
+}
+
 /// Opens a waiting invite once there is a profile and no other room.
 Future<void> openInvite() async {
+  // The first profile was just made: from now on friends can reach this phone.
+  Reach.tune();
+  _openTag();
   final nav = navigator.currentState, code = invited.value;
   if (nav == null || code == null || store.profile == null || !splashDone) return;
   if (currentRoom.value case final r?) {
@@ -118,15 +193,20 @@ Future<void> openInvite() async {
       invited.value = null;
       return;
     }
-    if (!await confirm(nav.context, 'Switch rooms?', 'You are in a room now. Joining this invite leaves it.', 'Leave and join')) {
+    if (!await _leaveFor(nav)) {
       invited.value = null;
       return;
     }
-    await exitRoom();
   }
   invited.value = null;
   nav.popUntil((r) => r.isFirst);
   if (nav.mounted && await showInvited(nav.context, code)) joinRoom(nav, code);
 }
 
-void goHome(BuildContext context) => Navigator.of(context).pushAndRemoveUntil(screen<void>(const Home()), (_) => false);
+/// Out of the room this phone is in, if there is one and the player agrees.
+Future<bool> _leaveFor(NavigatorState nav) async {
+  if (currentRoom.value == null) return true;
+  if (!await confirm(nav.context, 'Switch rooms?', 'You are in a room now. Joining another one leaves it.', 'Leave and join')) return false;
+  await exitRoom();
+  return true;
+}

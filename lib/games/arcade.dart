@@ -2,29 +2,25 @@ import 'dart:math';
 
 import 'game.dart';
 
-/// Games everybody plays at the same moment, each on the own phone: Tower, 2048, HexGL and Maze.
+/// Games everybody plays at the same moment, each on the own phone. For now that is Tower.
 /// The phones report their score, the host waits until all have loaded, starts them together,
-/// and ends the round. The best score wins, or the first one over the line.
+/// and ends the round when the last one is out. The best score wins.
 class Arcade extends Game {
-  Arcade(super.seats, super.rng, this.kind, {this.secs = 120, this.humans = const {}, this.level = 1}) : seed = rng.nextInt(1 << 31);
+  Arcade(super.seats, super.rng, this.kind, {this.secs = 0, this.humans = const {}}) : seed = rng.nextInt(1 << 31);
 
-  static const kinds = ['tower', '2048', 'hexgl', 'maze'];
-
-  /// First over the line wins.
-  static const races = ['hexgl', 'maze'];
+  static const kinds = ['tower'];
   static const loadMs = 15000, countMs = 3000;
 
-  /// A race ends at the finish, at [lap].
-  static const lap = 1000;
+  /// Without a time limit, a round in which nobody does anything for this long is over.
+  static const idleMs = 30000;
 
   /// More than anyone can reach. Keeps nonsense from a broken phone out.
   static const most = 4000000;
 
   final String kind;
-  final int secs;
 
-  /// How big the maze is, 0 to 2. A big one takes a CPU longer.
-  final int level;
+  /// 0 plays until everyone is out.
+  final int secs;
 
   /// The same luck for everyone.
   final int seed;
@@ -39,8 +35,6 @@ class Arcade extends Game {
 
   /// load, go (three, two, one), run
   String step = 'load';
-
-  bool get race => races.contains(kind);
 
   @override
   void start(int now) {
@@ -70,28 +64,20 @@ class Arcade extends Game {
       return null;
     }
     final n = intOf(a['score']);
-    if (n == null || n < 0 || n > (race ? lap : most)) return 'That score makes no sense';
+    if (n == null || n < 0 || n > most) return 'That score makes no sense';
     // A last number that arrives after the end is no mistake.
     if (step != 'run' || done.contains(pid)) return null;
     // Someone who came back starts again from nothing, but keeps what they had.
     scores[pid] = max(scores[pid] ?? 0, n);
-    if (a['over'] == true) {
-      done.add(pid);
-      if (race && n == lap) finish([pid]);
-    }
+    if (a['over'] == true) done.add(pid);
+    if (secs == 0) timer(now, idleMs);
     _judge();
     return null;
   }
 
   void _judge() {
-    if (winners != null || step != 'run') return;
-    final left = [
-      for (final s in seats)
-        if (!done.contains(s)) s,
-    ];
-    if (left.isEmpty) return _best();
-    // The last one standing need not go on once nobody can catch up.
-    if (!race && left.length == 1 && done.every((s) => (scores[s] ?? 0) < (scores[left.first] ?? 0))) finish(left);
+    // The last one standing plays on, even when ahead: how high does it go?
+    if (winners == null && step == 'run' && seats.every(done.contains)) _best();
   }
 
   void _best() {
@@ -108,7 +94,7 @@ class Arcade extends Game {
         timer(now, countMs);
       case 'go':
         step = 'run';
-        timer(now, secs * 1000);
+        timer(now, secs == 0 ? idleMs : secs * 1000);
       default:
         _best();
     }
@@ -120,14 +106,10 @@ class Arcade extends Game {
     if (step != 'run' || done.contains(pid)) return null;
     final had = scores[pid] ?? 0;
     int more(List<int> of) => (of[level] * (.6 + rng.nextDouble() * .8)).round();
-    final (add, out) = switch (kind) {
-      'tower' => (rng.nextInt(2) * more(const [26, 34, 46]), const [.05, .03, .015][level]),
-      '2048' => (more(const [26, 44, 68]), 0.0),
-      'maze' => (more(const [30, 42, 58]) * 3 ~/ (level + 2), 0.0),
-      _ => (more(const [8, 11, 14]), 0.0),
+    return {
+      'score': had + rng.nextInt(2) * more(const [26, 34, 46]),
+      'over': rng.nextDouble() < const [.05, .03, .015][level],
     };
-    final n = race ? min(lap, had + add) : had + add;
-    return {'score': n, 'over': race ? n == lap : rng.nextDouble() < out};
   }
 
   @override

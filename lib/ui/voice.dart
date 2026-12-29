@@ -3,6 +3,7 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../net/room.dart';
 import '../net/talk.dart';
+import 'board.dart';
 import 'buddy.dart';
 import 'chat.dart';
 import 'kit.dart';
@@ -30,6 +31,7 @@ class MicDot extends StatelessWidget {
         fg: tint == null ? C.ink : C.paper,
         onTap: () async {
           if (talk.joined) {
+            soundsOpen.value = false;
             talk.open.value = !talk.open.value;
             return;
           }
@@ -261,9 +263,9 @@ class _Wave extends StatelessWidget {
   }
 }
 
-/// Asks before any voice is played.
+/// Asks before any voice is played, and takes the question back once it needs no answer.
 void askToHear(Room room, Talk talk) {
   final who = talk.asking, p = who == null ? null : room.player(who);
-  if (p == null) return;
+  if (p == null) return toastKey.currentState?.drop(talk.answer);
   toast('is live. Want to listen?', title: p.name, look: p.look, yes: 'Listen', no: 'No', onAnswer: talk.answer);
 }

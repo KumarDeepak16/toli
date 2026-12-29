@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat
 import io.flutter.FlutterInjector
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -41,18 +42,40 @@ import kotlin.math.abs
 class MainActivity : FlutterActivity() {
     companion object {
         const val ALERTS = "alerts"
+        private const val ENGINE = "toli"
         var channel: MethodChannel? = null
+        var alive = false
+
+        /** Ends Dart, and with it the room. Only when the app is really gone. */
+        fun end() {
+            FlutterEngineCache.getInstance().run {
+                val engine = get(ENGINE)
+                remove(ENGINE)
+                engine?.destroy()
+            }
+            channel = null
+            pool?.release()
+            pool = null
+            clips.clear()
+            ready.clear()
+            early.clear()
+        }
+
+        // As old as the engine, not as the activity: Dart loads the sounds only once.
+        private var pool: SoundPool? = null
+        private val clips = HashMap<String, Int>()
+        private val ready = HashSet<Int>()
+
+        /** Asked for while still loading: played as soon as it is there, unless that is too late. */
+        private val early = HashMap<Int, Pair<Float, Long>>()
     }
 
-    private var roomOpen = false
-    private var hosting = false
-    private lateinit var pool: SoundPool
-    private val clips = HashMap<String, Int>()
-    private val ready = HashSet<Int>()
-
-    /** Asked for while still loading: played as soon as it is there, unless that is too late. */
-    private val early = HashMap<Int, Pair<Float, Long>>()
-
+    private var roomOpen
+        get() = RoomService.open
+        set(v) { RoomService.open = v }
+    private var hosting
+        get() = RoomService.host
+        set(v) { RoomService.host = v }
     private val powerWatch = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             channel?.invokeMethod("power", saving())
@@ -63,22 +86,32 @@ class MainActivity : FlutterActivity() {
         // Links only come as new intents, see LinkActivity. One that starts the app is an old one, remembered by Android.
         if (intent.action == Intent.ACTION_VIEW) intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(state)
+        alive = true
     }
 
-    override fun configureFlutterEngine(engine: FlutterEngine) {
-        super.configureFlutterEngine(engine)
-        pool = SoundPool.Builder().setMaxStreams(6).setAudioAttributes(
+    // Android may throw this screen away while another app is in front. The engine is kept apart from
+    // it, so the room goes on and the app comes back exactly where it was.
+    override fun provideFlutterEngine(context: Context): FlutterEngine = FlutterEngineCache.getInstance().run {
+        get(ENGINE) ?: FlutterEngine(context.applicationContext).also { put(ENGINE, it) }
+    }
+
+    private fun newPool() = SoundPool.Builder().setMaxStreams(6).setAudioAttributes(
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-        ).build()
-        pool.setOnLoadCompleteListener { _, id, status ->
-            if (status == 0) {
-                ready.add(id)
-                early.remove(id)?.let { (v, at) ->
-                    if (SystemClock.uptimeMillis() - at < 400) pool.play(id, v, v, 1, 0, 1f)
+        ).build().apply {
+            setOnLoadCompleteListener { pool, id, status ->
+                if (status == 0) {
+                    ready.add(id)
+                    early.remove(id)?.let { (v, at) ->
+                        if (SystemClock.uptimeMillis() - at < 400) pool.play(id, v, v, 1, 0, 1f)
+                    }
                 }
             }
         }
+
+    override fun configureFlutterEngine(engine: FlutterEngine) {
+        super.configureFlutterEngine(engine)
+        if (pool == null) pool = newPool()
         notifications().createNotificationChannel(
             NotificationChannel(ALERTS, "Game alerts", NotificationManager.IMPORTANCE_HIGH)
         )
@@ -91,7 +124,7 @@ class MainActivity : FlutterActivity() {
                     "load" -> {
                         val loader = FlutterInjector.instance().flutterLoader()
                         for (path in call.arguments<List<String>>()!!) {
-                            assets.openFd(loader.getLookupKeyForAsset(path)).use { clips[path] = pool.load(it, 1) }
+                            assets.openFd(loader.getLookupKeyForAsset(path)).use { clips[path] = pool!!.load(it, 1) }
                         }
                         result.success(null)
                     }
@@ -99,7 +132,7 @@ class MainActivity : FlutterActivity() {
                         val id = clips[call.argument<String>("path")]
                         val v = call.argument<Double>("volume")!!.toFloat()
                         if (id != null) {
-                            if (id in ready) pool.play(id, v, v, 1, 0, 1f)
+                            if (id in ready) pool?.play(id, v, v, 1, 0, 1f)
                             else early[id] = v to SystemClock.uptimeMillis()
                         }
                         result.success(null)
@@ -118,7 +151,8 @@ class MainActivity : FlutterActivity() {
                         mapOf(
                             "country" to getSystemService(TelephonyManager::class.java)?.networkCountryIso.orEmpty()
                                 .ifEmpty { resources.configuration.locales[0].country }.uppercase(),
-                            "android" to Build.VERSION.RELEASE
+                            "android" to Build.VERSION.RELEASE,
+                            "model" to Build.MODEL
                         )
                     )
                     "awake" -> {
@@ -270,7 +304,7 @@ class MainActivity : FlutterActivity() {
         hush()
         recorded()
         if (roomOpen && !isFinishing) try {
-            startForegroundService(Intent(this, RoomService::class.java).putExtra("host", hosting))
+            startForegroundService(Intent(this, RoomService::class.java))
         } catch (_: IllegalStateException) {
             // Android refused; the room lasts as long as the process does.
         }
@@ -283,11 +317,14 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        stopService(Intent(this, RoomService::class.java))
         unregisterReceiver(powerWatch)
-        channel = null
-        pool.release()
+        val over = isFinishing
+        alive = false
         super.onDestroy()
+        if (over) {
+            stopService(Intent(this, RoomService::class.java))
+            end()
+        }
     }
 }
 

@@ -173,7 +173,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
               child: FadeTransition(
                 opacity: _line,
                 child: Text(
-                  'Version $appVersion\nby 1619.in',
+                  'v$appVersion  |  1619.in',
                   textAlign: TextAlign.center,
                   style: T.body(14.5, weight: 620, color: const Color(0xD915141B)),
                 ),

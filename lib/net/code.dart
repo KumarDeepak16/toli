@@ -36,7 +36,15 @@ class RoomKeys {
   final String topic, path;
   final Uint8List psk;
 
-  static Future<RoomKeys> derive(String code) => Isolate.run(() async {
+  static final _known = <String, Future<RoomKeys>>{};
+
+  /// Takes up to a second on a slow phone, so each code is worked out once.
+  static Future<RoomKeys> derive(String code) {
+    if (_known.length > 40) _known.clear();
+    return _known[code] ??= _derive(code);
+  }
+
+  static Future<RoomKeys> _derive(String code) => Isolate.run(() async {
     final key = await DartArgon2id(
       memory: 19456,
       iterations: 2,
@@ -57,3 +65,16 @@ String randomId([int bytes = 16]) {
 
 final _id = RegExp(r'^[0-9a-f]{32}$');
 bool isId(Object? v) => v is String && _id.hasMatch(v);
+
+/// Every phone has a number of ten digits. Friends who know it can ping the phone while Toli is open.
+String newNumber([Random? r]) {
+  final rng = r ?? Random.secure();
+  return '${1 + rng.nextInt(9)}${[for (var i = 0; i < 9; i++) rng.nextInt(10)].join()}';
+}
+
+String? cleanNumber(Object? v) {
+  final s = v is String ? v.replaceAll(RegExp(r'[\s-]'), '') : '';
+  return RegExp(r'^[1-9]\d{9}$').hasMatch(s) ? s : null;
+}
+
+String prettyNumber(String n) => '${n.substring(0, 3)} ${n.substring(3, 6)} ${n.substring(6)}';

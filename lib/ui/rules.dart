@@ -11,11 +11,6 @@ const _rules = {
     'Land on a rival to send them back to their yard. Stars and coloured starts are safe.',
     'Go all the way around and up your lane. Home needs the exact number. First with every piece home wins.',
   ],
-  'ulta': [
-    'For live players only, no CPU. Everyone records a song, hears it in reverse and sends that. The original never leaves your phone.',
-    'You get a friend\'s song in reverse. Tap Try and sing the same strange sound, then play yours in reverse: now it sounds like the song.',
-    'Say which song it is, in 2 chances. The singer answers right or wrong, and right is 1 point. Meanwhile they guess yours.',
-  ],
   'doodle': [
     'One player picks a word.',
     'Everybody draws it before the timer runs out.',
@@ -24,22 +19,17 @@ const _rules = {
   'tower': [
     'A floor swings on the hook. Tap to let it drop.',
     'Land it right on top for a golden floor. Golden floors in a row are worth more and more.',
-    'Three misses and you are out. Most points when time is up wins.',
+    'Three misses and you are out. The last one builds on, then the most points win. Alone you play for your own best.',
   ],
-  '2048': [
-    'Swipe to slide all tiles. Two of the same become one, worth double.',
-    'Everybody gets the same tiles, against the clock.',
-    'A full board with no move left ends your round. Most points win.',
+  'snakes': [
+    'Tap the die and walk. A six rolls again, three sixes in a row lose the turn.',
+    'A ladder takes you up. A snake swallows you and lets you out at its tail.',
+    'First on 100 wins, with the exact number. The snakes lie somewhere else every time.',
   ],
-  'hexgl': [
-    'One lap, all from the same line. The ship drives by itself.',
-    'Hold the left or right side to steer. Blue strips on the road give a boost.',
-    'Walls cost speed, a fall costs seconds. First over the line wins.',
-  ],
-  'maze': [
-    'One maze for everyone. The first at the star wins.',
-    'Drag anywhere on the screen. Your player goes as far as your finger does, and stops when it stops.',
-    'You leave a line behind you. Of the others you only see where they are, not the way they took.',
+  'sort': [
+    'Tap a glass, then the one to pour into. A colour only goes on the same colour, or into an empty glass.',
+    'Fill every glass with one colour. There are three tables, each harder, and everybody gets the same ones.',
+    'Most tables wins, then the least time. Stuck? Undo, start over, or give up.',
   ],
   'bingo': [
     'Shuffle your card of 1 to 25, or swap numbers, then lock it.',
@@ -51,11 +41,6 @@ const _rules = {
     'Pick stone, paper or scissors before time runs out.',
     'Stone breaks scissors, scissors cut paper, paper wraps stone.',
     'With more players, losing hands drop out until one is left.',
-  ],
-  'guess': [
-    'Everyone hides a secret number.',
-    "Take turns to guess the next player's number. You hear higher or lower.",
-    'The first to crack it wins the round.',
   ],
 };
 

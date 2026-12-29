@@ -4,18 +4,26 @@ import 'game.dart';
 import 'sketches.dart';
 
 /// Everyone draws the same word, then the room votes.
-/// A stroke is [colour, size, x0, y0, x1, y1, ...] on a 1000 x 1000 canvas.
+/// A stroke is [colour, size, x0, y0, x1, y1, ...] on a 1000 x 1000 canvas. A size above [even]
+/// is a line of one width, and [area] fills what the points go around.
 class Doodle extends Game {
   Doodle(super.seats, super.rng, {required this.secs, required this.humans}) {
-    final pool = (humans < seats.length ? sketches.keys : words).toList()..shuffle(rng);
-    ideas = pool.take(12).toList();
+    // With a CPU at the table only what it can draw.
+    final pool = [
+      for (final w in humans < seats.length ? {...sketches.keys, ...words} : words)
+        if (humans == seats.length || sketchFor(w) != null) w,
+    ]..shuffle(rng);
+    ideas = pool.take(24).toList();
     for (final s in seats) {
       art[s] = [];
     }
   }
 
   static const pickMs = 25000, readyMs = 3000, collectMs = 900, voteMs = 45000;
-  static const colours = 10, maxStrokes = 400, maxPoints = 30000;
+  static const even = 200, area = 400;
+
+  /// The last colour is the eraser.
+  static const colours = 25, eraser = 24, maxStrokes = 400, maxPoints = 30000;
 
   final int secs, humans;
   late final List<String> ideas;
@@ -33,7 +41,6 @@ class Doodle extends Game {
 
   /// Every drawing in the order it was first shown, so cards never move.
   List<String> shown = [];
-  bool revote = false;
 
   String get picker => seats.first;
 
@@ -50,7 +57,6 @@ class Doodle extends Game {
     'done': [...done],
     'options': options,
     'shown': shown,
-    'revote': revote,
     'voted': [...votes.keys],
     'mine': votes[pid],
     // Votes stay secret until the round is settled.
@@ -107,7 +113,8 @@ class Doodle extends Game {
       if (v is! int) return null;
       out.add(v);
     }
-    if (out[0] < 0 || out[0] >= colours || out[1] < 2 || out[1] > 120) return null;
+    final size = out[1] > even && out[1] < area ? out[1] - even : out[1];
+    if (out[0] < 0 || out[0] >= colours || size != area && (size < 2 || size > 120)) return null;
     for (var i = 2; i < out.length; i++) {
       // As wide as any phone, and as tall as the tallest.
       out[i] = out[i].clamp(0, i.isEven ? 1000 : 2400);
@@ -150,14 +157,7 @@ class Doodle extends Game {
       final most = best.map(people).reduce(max);
       best = best.where((o) => people(o) == most).toList();
     }
-    // One more vote between the tied drawings, then they share the round.
-    if (best.length > 1 && !revote) {
-      revote = true;
-      options = best;
-      votes.clear();
-      timer(now, voteMs);
-      return;
-    }
+    // Tied drawings share the round. Nobody has to vote twice.
     finish(best);
   }
 

@@ -29,50 +29,27 @@ void main() {
     expect(slow.step, 'go');
   });
 
-  test('the last one running wins at once when ahead, else has to pass the best', () {
+  test('the last one running plays on, even when far ahead, and the best score wins', () {
     final g = running('tower');
     g.act('a', {'score': 100, 'over': true}, 1);
     g.act('b', {'score': 300, 'over': true}, 1);
-    expect(g.winners, isNull, reason: 'c is still behind');
-    g.act('c', {'score': 200}, 1);
-    expect(g.winners, isNull);
-    g.act('c', {'score': 301}, 1);
+    g.act('c', {'score': 900}, 1);
+    expect(g.winners, isNull, reason: 'c is ahead and still building');
+    g.act('c', {'score': 950, 'over': true}, 1);
     expect(g.winners, ['c']);
   });
 
-  test('the first one out of the maze wins at once, and a CPU gets there too', () {
-    final g = running('maze')..act('a', {'score': 990}, 1);
-    expect(g.winners, isNull);
-    g.act('b', {'score': Arcade.lap, 'over': true}, 1);
-    expect(g.winners, ['b']);
-    for (final level in [0, 1, 2]) {
-      final c = Arcade(['a', 'cpu'], Random(1), 'maze', humans: {'a'}, level: level)
-        ..start(0)
-        ..timeout(0)
-        ..timeout(0);
-      var steps = 0;
-      while (c.winners == null && steps++ < 90) {
-        c.act('cpu', c.bot('cpu', 1)!, 1);
-      }
-      expect(c.winners, ['cpu']);
-      expect(steps, greaterThan(10), reason: 'a person must have a chance');
-    }
-  });
-
-  test('best score wins when time is up, equal scores share, all equal is a tie', () {
-    final g = running('2048')
-      ..act('a', {'score': 64}, 1)
-      ..act('b', {'score': 128}, 1)
-      ..act('c', {'score': 128}, 1)
-      ..timeout(1);
-    expect(g.winners, ['b', 'c']);
-    expect((running('2048')..timeout(1)).winners, isEmpty);
-  });
-
-  test('a race is won at the finish', () {
-    final g = running('hexgl')..act('a', {'score': 900}, 1);
-    g.act('b', {'score': Arcade.lap, 'over': true}, 1);
-    expect(g.winners, ['b']);
+  test('without a limit only silence ends a round, with one the clock does', () {
+    final g = running('tower')..act('a', {'score': 64}, 5000);
+    expect(g.deadline, 5000 + Arcade.idleMs, reason: 'every floor gives new time');
+    g.timeout(5000 + Arcade.idleMs);
+    expect(g.winners, ['a']);
+    final short = Arcade(['a', 'b'], Random(1), 'tower', secs: 90)..start(0);
+    short.timeout(0);
+    expect(short.deadline, 90000);
+    short.act('a', {'score': 64}, 5000);
+    expect(short.deadline, 90000);
+    expect((running('tower')..timeout(1)).winners, isEmpty, reason: 'all equal is a tie');
   });
 
   test('scores never fall and nonsense is refused', () {
@@ -83,7 +60,6 @@ void main() {
     for (final bad in [-1, 'many', null, Arcade.most + 1, 1.5]) {
       expect(g.act('a', {'score': bad}, 1), isNotNull, reason: '$bad');
     }
-    expect(running('hexgl').act('a', {'score': Arcade.lap + 1}, 1), isNotNull);
   });
 
   test('someone leaving while the others wait does not block the start or the end', () {
@@ -96,8 +72,9 @@ void main() {
     g
       ..timeout(3)
       ..act('a', {'score': 10}, 4)
-      ..remove('b', 5);
-    expect(g.winners, ['a']);
+      ..remove('b', 5)
+      ..act('a', {'score': 10, 'over': true}, 6);
+    expect(g.winners, isNotNull, reason: 'the match names whoever is left');
   });
 
   test('stronger CPUs score more', () {

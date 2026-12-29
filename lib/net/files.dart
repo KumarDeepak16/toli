@@ -12,6 +12,9 @@ const maxFile = 1024 * 1024 * 1024;
 /// Bigger files wait for a tap instead of filling someone's phone.
 const autoFetch = 50 * 1024 * 1024;
 
+/// The most that goes through a public broker when two phones have no direct line.
+const maxRelayed = 3 * 1024 * 1024;
+
 class FileMeta {
   const FileMeta(this.id, this.name, this.size, this.mime, [this.w = 0, this.h = 0]);
   final String id, name, mime;
@@ -72,7 +75,7 @@ class FileHub {
   }
 
   void fetch(SecureLink link, FileMeta meta) {
-    if (has(meta.id)) return;
+    if (has(meta.id) || link.relayed && meta.size > maxRelayed) return;
     final q = _pulls.putIfAbsent(link, () => []);
     if (_pulls.values.any((l) => l.any((p) => p.meta.id == meta.id && p.link.isOpen))) return;
     q.add(_Pull(link, meta));
@@ -117,7 +120,7 @@ class FileHub {
     progress(p.meta.id).value = min(.999, p.got / p.meta.size);
     while (p.open.isNotEmpty && p.got >= p.open.first.$1) {
       final ms = DateTime.now().difference(p.open.removeAt(0).$2).inMilliseconds;
-      if (ms < 120) p.range = min(p.range * 2, _maxRange);
+      if (ms < 120 && !p.link.relayed) p.range = min(p.range * 2, _maxRange);
       if (ms > 350) p.range = max(p.range ~/ 2, _minRange);
     }
     if (p.got == p.meta.size) {

@@ -157,7 +157,7 @@ void main() {
     await h.leave();
   });
 
-  test('a race over the network: all load, start together, see each other, first one home wins', () async {
+  test('everyone at once over the network: all load, start together, see each other, the last one ends it', () async {
     final h = await hostOn(48115);
     final gs = [
       for (final n in ['Asha', 'Kabir']) GuestRoom(person(n), hub(), h.code, dials: [dialTo(48115)]),
@@ -165,7 +165,7 @@ void main() {
     expect(await Future.wait(gs.map((g) => g.join())), everyElement(isTrue));
     final all = <Room>[h, ...gs];
     String? step(Room r) => r.match.value?.g?['step'] as String?;
-    expect(h.start('hexgl', 1, {}, [for (final r in all) r.me.id]), isNull);
+    expect(h.start('tower', 1, {}, [for (final r in all) r.me.id]), isNull);
     await until(() => all.every((r) => step(r) == 'load'));
     expect({for (final r in all) r.match.value!.g!['seed']}, hasLength(1), reason: 'the same luck on every phone');
     h.act({'ready': true});
@@ -179,7 +179,9 @@ void main() {
     h.act({'score': 400});
     gs[0].act({'score': 700});
     await until(() => all.every((r) => '${(r.match.value!.g!['scores'] as Map).values.toList()}' == '[400, 700, 0]'));
-    gs[0].act({'score': 1000, 'over': true});
+    for (final (r, n) in [(h, 400), (gs[1], 50), (gs[0], 1000)]) {
+      r.act({'score': n, 'over': true});
+    }
     await until(() => all.every((r) => r.match.value!.phase == Phase.matchEnd));
     expect([for (final r in all) r.match.value!.champs.single], everyElement(gs[0].me.id));
     for (final r in all.reversed) {

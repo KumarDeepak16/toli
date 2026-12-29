@@ -216,7 +216,8 @@ class HostRoom extends Room {
       p
         ..played = r.played
         ..won = r.won
-        ..score = r.score;
+        ..score = r.score
+        ..no = r.no;
     }
     peer.player = p;
     peer.link.send({'t': 'welcome', 'token': _tokens[p.id] ??= randomId(), 'host': me.id, 'code': code, 'chat': chatFirst});
@@ -356,6 +357,7 @@ class HostRoom extends Room {
   void fetch(ChatMsg m) {
     final peer = _peers.where((p) => p.player?.id == m.from).firstOrNull;
     if (peer == null) return _notify('error', 'The sender is not here right now');
+    if (peer.link.relayed && m.file!.size > maxRelayed) return _notify('error', _tooBig);
     files.fetch(peer.link, m.file!);
   }
 
@@ -372,7 +374,6 @@ class HostRoom extends Room {
       for (final p in players.value)
         if (seats.contains(p.id)) p.id: ?p.level,
     };
-    if (bots.isNotEmpty && infoOf(kind).live) return '${infoOf(kind).name} is for live players only';
     chatFirst = false;
     _match = Match(id: randomId(8), kind: kind, bestOf: bestOf, opts: opts, seats: seats, bots: bots)..begin(_now);
     _push();
@@ -412,7 +413,7 @@ class HostRoom extends Room {
     if (m == null) return 'No game is running';
     final err = m.act(id, a, _now);
     // Strokes change nothing others can see yet, so they are not broadcast.
-    if (err == null && !(a.containsKey('s') || a.containsKey('undo') || a.containsKey('clear'))) _push();
+    if (err == null && m.game.news && !(a.containsKey('s') || a.containsKey('undo') || a.containsKey('clear'))) _push();
     return err;
   }
 

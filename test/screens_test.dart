@@ -80,7 +80,16 @@ void main() {
     expect(sent, isNotEmpty);
     expect(sent.first, contains('https://toli.1619.in'));
   });
-  testWidgets('home', (t) => shoot(t, '03-home', () => const Home()));
+  testWidgets('home', (t) async {
+    final real = hourNow;
+    addTearDown(() => hourNow = real);
+    for (final (name, hour) in [('morning', 8), ('evening', 18), ('night', 23)]) {
+      hourNow = () => hour;
+      await shoot(t, '03-home-$name', () => const Home(), on: ['phone']);
+    }
+    hourNow = () => 13;
+    await shoot(t, '03-home', () => const Home());
+  });
   testWidgets(
     'setup solo',
     (t) => shoot(
@@ -94,7 +103,7 @@ void main() {
       then: (t) => t.tap(find.text('open')),
     ),
   );
-  testWidgets('one or more CPUs can be picked, and added to a room', (t) async {
+  testWidgets('each game asks only what it needs, and CPUs can be added to a room', (t) async {
     Setup? got;
     Widget sheetWith(SetupSheet s) => MaterialApp(
       theme: theme(),
@@ -121,20 +130,26 @@ void main() {
 
     final ludo = games.firstWhere((g) => g.kind == 'ludo');
     await open(SetupSheet(ludo, solo: true));
-    expect(find.textContaining('4 players'), findsOneWidget, reason: 'a full Ludo board to begin with');
-    for (final (i, left) in [(0, 2), (1, 1), (2, 1)]) {
-      await t.tap(find.text(rivals[i].name));
-      await t.pump();
-      expect(find.textContaining('CPUs'), left > 1 ? findsOneWidget : findsNothing, reason: 'the last one cannot be taken away');
-    }
+    expect(find.text('Best of'), findsNothing, reason: 'one Ludo is long enough');
     await start();
-    expect(got!.rivals, {2});
-
-    await open(SetupSheet(games.firstWhere((g) => g.kind == 'ttt'), solo: true));
-    await t.tap(find.text(rivals[0].name));
+    expect((got!.cpus, got!.level, got!.bestOf), (3, 1, 1), reason: 'a full board, medium');
+    await open(SetupSheet(ludo, solo: true));
+    await t.tap(find.text('2'));
+    await t.tap(find.text('Hard'));
     await t.pump();
     await start();
-    expect(got!.rivals, {0}, reason: 'two at the board, so one CPU');
+    expect((got!.cpus, got!.level), (1, 2));
+
+    await open(SetupSheet(games.firstWhere((g) => g.kind == 'ttt'), solo: true));
+    expect(find.text('Players'), findsNothing, reason: 'always two');
+    expect(find.text('Best of'), findsOneWidget);
+    await start();
+    expect((got!.cpus, got!.bestOf), (1, 3));
+
+    await open(SetupSheet(games.firstWhere((g) => g.kind == 'tower'), solo: true));
+    expect(find.text('CPU'), findsNothing, reason: 'alone, nobody to choose');
+    await start();
+    expect((got!.cpus, got!.opts['secs']), (0, 0));
 
     final h = host(1);
     await open(SetupSheet(ludo, players: h.players.value, me: h.me.id, onCpu: () => h.addBot('Golu', rivals[0].look, 0) == null ? h.players.value.last : null));
@@ -169,7 +184,7 @@ void main() {
     await shoot(t, '06-stats-empty', () => const Home(), on: ['phone'], then: (t) => t.tap(find.byIcon(SolarIconsOutline.chart)));
     final h = host(3);
     final all = [for (final p in h.players.value) p.id];
-    for (final (i, k) in ['ttt', 'doodle', 'bingo', 'rps', 'guess', 'ludo', 'doodle'].indexed) {
+    for (final (i, k) in ['ttt', 'doodle', 'bingo', 'rps', 'snakes', 'ludo', 'doodle'].indexed) {
       final m = play(k, k == 'ttt' ? all.take(2).toList() : all, (m) => m.phase == Phase.matchEnd, seed: i);
       store.addMatch(
         MatchView(m.view(i.isEven ? h.me.id : all[1], 0)..['champs'] = i == 3 ? [] : [i > 3 || i == 1 ? h.me.id : all[1]]),
@@ -238,19 +253,102 @@ void main() {
     expect((talk.joined, talk.open.value), (false, false));
     talk.dispose();
   });
-  testWidgets('rooms are kept', (t) async {
+  testWidgets('a question that has answered itself goes away, and only that one', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Toaster(key: toastKey, child: const SizedBox.expand()),
+      ),
+    );
+    void a(bool _) {}
+    void b(bool _) {}
+    bool up() => t.widget<AnimatedOpacity>(find.byType(AnimatedOpacity).first).opacity == 1;
+    toast('is live. Want to listen?', yes: 'Listen', no: 'No', onAnswer: a);
+    await t.pump();
+    expect(up(), isTrue);
+    toastKey.currentState!.drop(b);
+    await t.pump();
+    expect(up(), isTrue, reason: 'another question');
+    toastKey.currentState!.drop(a);
+    await t.pump();
+    expect(up(), isFalse);
+  });
+  testWidgets('one room for each phone, and friends to ping', (t) async {
     final a = friends[0], b = friends[1];
     store
       ..keepRoom(SavedRoom('K7M29QXA', '1', DateTime.now().subtract(const Duration(days: 1)), const [], ''))
       ..keepRoom(SavedRoom('B4C5D6E7', '2', DateTime.now(), [a, b], 'Rematch at nine?'));
-    expect([for (final r in store.rooms) r.code], ['B4C5D6E7', 'K7M29QXA']);
-    expect(store.rooms.first.people.map((p) => p.name), [a.name, b.name]);
+    expect([for (final r in store.rooms) r.code], ['B4C5D6E7'], reason: 'the older one is gone');
+    store.meet([a, b]);
+    expect(store.friends, isEmpty, reason: 'without a number nobody can be called');
+    a.no = '4085551234';
+    b.no = '9876543210';
+    store
+      ..meet([a])
+      ..meet([b, Player(a.id, 'AshaNew', a.look, no: a.no)]);
+    expect([for (final f in store.friends) f.name], [b.name, 'AshaNew'], reason: 'one line for each friend, with the newest name');
+    expect(store.number, matches(r'^[1-9]\d{9}$'));
+    expect(store.number, store.number);
     await shoot(t, '03-home-rooms', () => const Home());
-    await shoot(t, '09-rooms', () => const Home(), then: (t) => t.tap(find.bySemanticsLabel('Chat with friends')));
-    store.dropRoom(store.rooms.last);
-    expect([for (final r in store.rooms) r.code], ['B4C5D6E7']);
-
-    store.dropRoom(store.rooms.first);
+    await shoot(
+      t,
+      '09-gang',
+      () => const Home(),
+      then: (t) async {
+        await t.tap(find.bySemanticsLabel('Chat with friends'));
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text('Ping'), findsNWidgets(2));
+      },
+    );
+    a.no = b.no = null;
+    store.friends.map((f) => f.id).toList().forEach(store.unfriend);
+    // Nobody yet: the sheet explains itself, and a tag that is typed in becomes a friend.
+    await shoot(
+      t,
+      '09-gang-new',
+      () => const Home(),
+      then: (t) async {
+        store.friends.map((f) => f.id).toList().forEach(store.unfriend);
+        await t.tap(find.bySemanticsLabel('Chat with friends'));
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text('Send your link. They tap it'), findsOneWidget);
+        expect(find.text('Ping'), findsNothing);
+      },
+    );
+    await shoot(
+      t,
+      '09-gang-added',
+      () => const Home(),
+      on: ['phone'],
+      then: (t) async {
+        await t.tap(find.bySemanticsLabel('Chat with friends'));
+        await t.pump(const Duration(seconds: 1));
+        await t.enterText(find.byType(TextField), 'Asha wants you in\nhttps://toli.1619.in/#tag=4085551234&n=Asha&l=2-1-0-1-3');
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.bySemanticsLabel('Add friend'));
+        await t.pump(const Duration(milliseconds: 300));
+        expect((store.friends.single.no, store.friends.single.name), ('4085551234', 'Asha'));
+        expect(store.owed, ['4085551234'], reason: 'her phone has not heard yet');
+        expect(find.text('Ping'), findsOneWidget);
+      },
+    );
+    store.friends.map((f) => f.id).toList().forEach(store.unfriend);
+  });
+  testWidgets('the host takes someone out with the cross', (t) async {
+    final h = host(2);
+    await shoot(
+      t,
+      '05-kick',
+      () => const RoomScreen(),
+      on: ['phone'],
+      then: (t) async {
+        await t.tap(find.bySemanticsLabel('Remove ${friends[0].name}'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        await t.tap(find.text('Remove'));
+        await t.pump(const Duration(seconds: 1));
+      },
+    );
+    expect(h.players.value.map((p) => p.name), isNot(contains(friends[0].name)));
   });
   testWidgets('chat', (t) async {
     final h = host(3);

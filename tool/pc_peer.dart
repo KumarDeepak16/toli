@@ -7,9 +7,10 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/core/post.dart';
-import 'package:toli/core/wav.dart';
 import 'package:toli/games/arcade.dart';
 import 'package:toli/games/game.dart';
+import 'package:toli/games/sort.dart';
+import 'package:toli/net/broker.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/files.dart';
 import 'package:toli/net/lan.dart';
@@ -27,7 +28,7 @@ void main() {
     final me = Player(randomId(), 'Asha', [2, 1, 0, 1, 3]);
     final Room room;
     if (code.isEmpty) {
-      final h = HostRoom(me, files);
+      final h = HostRoom(me, files, door: (k, on) => BrokerDoor(k, on).open());
       log('open: ${await h.open()} code ${h.code}');
       room = h;
     } else {
@@ -35,9 +36,11 @@ void main() {
         me,
         files,
         code,
+        // With WAY=broker it comes in as from another network without a direct line.
         dials: [
-          (k) => lanDial(k, extra: [at]),
+          const String.fromEnvironment('WAY') == 'broker' ? brokerDial : (k) => lanDial(k, extra: [at]),
         ],
+        patience: const Duration(seconds: 40),
       );
       log('joined: ${await g.join()} ${g.ended}');
       room = g;
@@ -54,34 +57,7 @@ void main() {
       }
     });
     await openStore();
-    final post = SoundPost(room, keep: Directory.systemTemp.createTempSync('toli_tapes_'));
-    var rewind = '';
-
-    /// Rewind has no turns: sends a tape, hears the other one, guesses, and answers no and then yes.
-    /// SONG is a mono 16 bit WAV.
-    Future<void> sing(MatchView m, Json g) async {
-      final last = (g['last'] as Map), mine = last[me.id] as List?, other = last.entries.where((e) => e.key != me.id).firstOrNull;
-      final now = '${m.round}${g['step']}$last${(g['sent'] as List).contains(me.id)}';
-      if (now == rewind) return;
-      rewind = now;
-      await Future<void>.delayed(const Duration(seconds: 2));
-      if (g['step'] == 'sing') {
-        if ((g['sent'] as List).contains(me.id)) return;
-        final song = Wav.parse(File(const String.fromEnvironment('SONG')).readAsBytesSync())!;
-        return room.act({'tape': post.keepTape(song.reversed())});
-      }
-      if (other != null && (other.value as List)[1] == null) {
-        final ok = (g['used'] as Map)[other.key] == 2;
-        log('heard the guess "${(other.value as List)[0]}", answer $ok');
-        room.act({'ok': ok});
-      }
-      if (mine == null) {
-        final f = await post.tape(g['of'] as String, g['tape'] as String), w = f == null ? null : Wav.parse(f.readAsBytesSync());
-        log('tape ${w == null ? 'did not arrive' : '${w.length.inMilliseconds} ms, silent ${w.silent}'}');
-        room.act({'guess': 'Kesariya'});
-      }
-    }
-
+    SoundPost(room, keep: Directory.systemTemp.createTempSync('toli_tapes_'));
     // Answers every turn with the CPU's idea of a sensible move.
     var last = '';
     void turn() {
@@ -97,13 +73,19 @@ void main() {
           Timer.periodic(const Duration(seconds: 1), (t) {
             final now = room.match.value;
             if (now == null || now.phase != Phase.play || '${now.id}${now.round}${now.g?['step']}' != step) return t.cancel();
-            room.act({'score': n = min(Arcade.lap, n + (m.kind == 'hexgl' ? 9 : 25)), 'over': Arcade.races.contains(m.kind) && n == Arcade.lap});
+            room.act({'score': n += 25, 'over': n >= 300});
           });
         }
         return;
       }
-      if (m.kind == 'ulta') {
-        sing(m, g);
+      if (m.kind == 'sort') {
+        final step = '${m.id}${(g['places'] as Map)[me.id]['done']}';
+        if (step == last) return;
+        last = step;
+        final plan = Sort.solve([for (final x in g['glasses'] as List) (x as List).cast<int>().toList()]) ?? const [];
+        for (final (i, (a, b)) in plan.indexed) {
+          Future<void>.delayed(Duration(milliseconds: 1200 * (i + 1)), () => room.act({'a': a, 'b': b}));
+        }
         return;
       }
       final key =
@@ -125,12 +107,10 @@ void main() {
                 if (v == -1) i,
             ];
             room.act({'i': free[r.nextInt(free.length)]});
-          case 'ludo' when g['turn'] == me.id && g['step'] == 'roll':
+          case 'ludo' || 'snakes' when g['turn'] == me.id && g['step'] == 'roll':
             room.act({'roll': true});
           case 'ludo' when g['turn'] == me.id && g['step'] == 'move':
             room.act({'i': (g['can'] as List).first});
-          case 'guess' when g['turn'] == me.id:
-            room.act({'n': ((g['low'] as int) + (g['high'] as int)) ~/ 2});
           case 'rps' when g['show'] != true:
             room.act({'h': r.nextInt(3)});
           case 'bingo' when g['setup'] == true:

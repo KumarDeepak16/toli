@@ -149,3 +149,12 @@ Future<void> shoot(
 }
 
 FileHub stageFiles() => FileHub(Directory.systemTemp.createTempSync('toli_stage_'));
+
+/// A picture of what is on screen right now.
+Future<void> snap(WidgetTester t, GlobalKey key, String name) => t.runAsync(() async {
+  final img = await (key.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 1.5);
+  final png = await img.toByteData(format: ui.ImageByteFormat.png);
+  File('build/shots/phone/$name.png')
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(png!.buffer.asUint8List());
+});

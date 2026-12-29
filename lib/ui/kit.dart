@@ -416,6 +416,9 @@ class ToasterState extends State<Toaster> {
     if (mounted) setState(() => _up = false);
   }
 
+  /// Takes a question back that has answered itself.
+  void drop(ValueChanged<bool> question) => _up && _n.onAnswer == question ? close() : null;
+
   void _answer(bool v) {
     final f = _n.onAnswer;
     close();

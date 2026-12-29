@@ -16,7 +16,7 @@ const usageUrl = String.fromEnvironment('TOLI_USAGE');
 typedef Letter = ({String id, String title, String text, Uri? link});
 
 /// How much Toli is used: minutes, opens and matches of each day, with the name and the country.
-/// Nothing goes out before the player has been told, or after turning it off in Settings.
+/// Before the player says yes only [hello] goes out, once and without the name. Nothing after a no.
 /// A day is sent as what it adds up to so far, so sending it twice is no harm.
 abstract final class Usage {
   /// Another one in tests.
@@ -95,7 +95,28 @@ abstract final class Usage {
     // Made for this alone, so it says nothing about rooms.
     if (u['id'] is! String) store.usage = u = {...u, 'id': 'u${randomId()}'};
     final phone = await Device.call<Map<Object?, Object?>>('about');
-    return {'id': u['id'], 'name': store.profile?.name, 'country': phone?['country'], 'android': phone?['android'], 'version': appVersion};
+    final model = '${phone?['android'] ?? ''} ${phone?['model'] ?? ''}'.trim();
+    return {'id': u['id'], 'name': store.profile?.name, 'country': phone?['country'], 'android': model, 'version': appVersion};
+  }
+
+  /// One new phone: its country, its model and Android version, and a random id. No name, no games.
+  /// The player reads about it on the first screen and again in [showCounting].
+  static Future<void> hello() async {
+    if (url.isEmpty || told || store.profile == null || store.usage['hello'] == true || _busy) return;
+    _busy = true;
+    try {
+      final who = await _who()
+        ..remove('name');
+      final today = {
+        dayOf(DateTime.now()): {'opens': 1},
+      };
+      if (await _post({...who, 'days': today}) != null) store.usage = {...store.usage, 'hello': true};
+    } catch (e) {
+      // No internet. Tried again at the next start.
+      debugPrint('hello: $e');
+    } finally {
+      _busy = false;
+    }
   }
 
   static Future<void> send() async {

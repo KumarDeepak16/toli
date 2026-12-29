@@ -3,17 +3,23 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'broker.dart';
 import 'code.dart';
 import 'link.dart';
 
 /// Two phones on different networks need one introduction before they can talk
-/// directly. These public ntfy servers carry that single sealed note each way.
+/// directly. These public ntfy servers, and the brokers, carry that single sealed note each way.
 /// They never see the code, the keys, the players or anything said in the room.
 const relays = ['ntfy.sh', 'ntfy.envs.net', 'ntfy.adminforge.de', 'ntfy.hostux.net'];
 
 class Relay {
-  Relay(this.keys);
+  Relay(this.keys, {this.web = true, List<Broker>? brokers}) : brokers = brokers ?? Broker.all;
   final RoomKeys keys;
+
+  /// Off for notes that only the brokers carry.
+  final bool web;
+  final List<Broker> brokers;
+  final List<void Function()> _drops = [];
   final HttpClient _http = HttpClient()..connectionTimeout = const Duration(seconds: 6);
   final List<WebSocket> _sockets = [];
   bool _closed = false;
@@ -24,7 +30,22 @@ class Relay {
     final up = Completer<bool>();
     final seen = <String>{};
     var down = 0;
-    final about = '${keys.topic}-$channel';
+    final about = '${keys.topic}-$channel', ways = brokers.length + (web ? relays.length : 0);
+    void failed() => ++down == ways && !up.isCompleted ? up.complete(false) : null;
+
+    Future<void> take(String body) async {
+      if (!seen.add(body)) return;
+      if (seen.length > 500) seen.remove(seen.first);
+      final note = await _open(body, about);
+      if (note != null && !_closed) onNote(note);
+    }
+
+    for (final b in brokers) {
+      void hear(String _, Uint8List data) => data.length > 8192 ? null : take(latin1.decode(data));
+      _drops.add(() => b.drop('toli/$about', hear));
+      b.listen('toli/$about', hear).then((ok) => !ok ? failed() : (up.isCompleted ? null : up.complete(true)));
+    }
+
     Future<void> hold(String server) async {
       var wait = 1, first = true;
       while (!_closed) {
@@ -44,14 +65,11 @@ class Relay {
             if (j is! Map) continue;
             if (j['event'] == 'open' && !up.isCompleted) up.complete(true);
             final body = j['message'];
-            if (j['event'] != 'message' || body is! String || !seen.add(body)) continue;
-            if (seen.length > 500) seen.remove(seen.first);
-            final note = await _open(body, about);
-            if (note != null && !_closed) onNote(note);
+            if (j['event'] == 'message' && body is String) await take(body);
           }
           _sockets.remove(ws);
         } on Exception {
-          if (first && ++down == relays.length && !up.isCompleted) up.complete(false);
+          if (first) failed();
         }
         first = false;
         await Future<void>.delayed(Duration(seconds: wait));
@@ -59,7 +77,7 @@ class Relay {
       }
     }
 
-    relays.forEach(hold);
+    if (web) relays.forEach(hold);
     return up.future;
   }
 
@@ -68,20 +86,25 @@ class Relay {
       final plain = await openOnce(base64Url.decode(body), keys.psk, about);
       if (plain == null) return null;
       final note = jsonDecode(utf8.decode(gzip.decode(plain)));
-      if (note is! Map<String, dynamic>) return null;
-      final at = note['at'];
-      // Old notes are useless and could be replays.
-      if (at is! int || (DateTime.now().millisecondsSinceEpoch - at).abs() > 120000) return null;
-      return note;
+      // No look at the time in it: many phones run minutes early or late. A note played again
+      // does no harm, because the handshake that follows is new every time.
+      return note is Map<String, dynamic> ? note : null;
     } on Exception {
       return null;
     }
   }
 
-  Future<bool> post(String channel, Map<String, dynamic> note) async {
+  /// [again] says the same note went out before. The ntfy servers count messages for each address,
+  /// and many phones share one, so they are left alone while a broker takes it.
+  Future<bool> post(String channel, Map<String, dynamic> note, {bool again = false}) async {
     final about = '${keys.topic}-$channel';
     final plain = gzip.encode(utf8.encode(jsonEncode({...note, 'at': DateTime.now().millisecondsSinceEpoch})));
     final body = utf8.encode(base64Url.encode(await sealOnce(Uint8List.fromList(plain), keys.psk, about)));
+    var taken = false;
+    for (final b in brokers) {
+      if (b.send('toli/$about', body)) taken = true;
+    }
+    if (!web || taken && again) return taken;
     final sent = await Future.wait(
       relays.map((server) async {
         try {
@@ -98,11 +121,14 @@ class Relay {
         }
       }),
     );
-    return sent.contains(true);
+    return taken || sent.contains(true);
   }
 
   void close() {
     _closed = true;
+    for (final drop in _drops) {
+      drop();
+    }
     for (final s in _sockets) {
       s.close();
     }

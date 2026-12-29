@@ -12,11 +12,17 @@ abstract class Link {
   Stream<Uint8List> get incoming;
   void send(Uint8List data);
   Future<void> close();
+
+  /// Through somebody else's server, so big files stay away from it.
+  bool get relayed;
 }
 
 class WsLink implements Link {
   WsLink(this.socket);
   final WebSocket socket;
+
+  @override
+  bool get relayed => false;
 
   @override
   late final Stream<Uint8List> incoming = socket.where((m) => m is List<int>).map((m) => m is Uint8List ? m : Uint8List.fromList(m as List<int>));
@@ -123,6 +129,7 @@ class SecureLink {
   void Function(Uint8List chunk)? onChunk;
   Future<void> get done => _done.future;
   bool get isOpen => !_done.isCompleted;
+  bool get relayed => _raw.relayed;
 
   /// Throws when the other side does not hold the same room code.
   static Future<SecureLink> open(Link raw, Uint8List psk, {required bool host}) async {

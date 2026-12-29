@@ -56,6 +56,26 @@ void main() {
     expect(heard.single.keys, unorderedEquals(['id', 'name', 'country', 'android', 'version', 'days', 'got']));
   });
 
+  test('a new phone says hello once, without a name, and never after an answer', () async {
+    status = 500;
+    await Usage.hello();
+    status = 200;
+    await Usage.hello();
+    await Usage.hello();
+    expect(heard, hasLength(2), reason: 'again only because the first one did not arrive');
+    expect(heard.last.keys, unorderedEquals(['id', 'country', 'android', 'version', 'days']));
+    expect('${heard.last}', isNot(contains('Deepak')));
+    final id = heard.last['id'];
+    allow();
+    await Usage.send();
+    expect(heard.last['id'], id, reason: 'still one person');
+    await openStore();
+    allow(false);
+    heard.clear();
+    await Usage.hello();
+    expect(heard, isEmpty, reason: 'a no is a no');
+  });
+
   test('a day adds up, waits while there is no answer, and goes once it is over and sent', () async {
     allow();
     final today = Usage.dayOf(DateTime.now());

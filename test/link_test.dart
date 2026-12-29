@@ -13,6 +13,8 @@ class Pipe implements Link {
   Uint8List Function(Uint8List)? tamper;
   final List<Uint8List> log = [];
   @override
+  bool relayed = false;
+  @override
   Stream<Uint8List> get incoming => _in.stream;
   @override
   void send(Uint8List d) {

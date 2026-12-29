@@ -3,11 +3,11 @@ import 'dart:math';
 import 'arcade.dart';
 import 'bingo.dart';
 import 'doodle.dart';
-import 'guess.dart';
 import 'ludo.dart';
 import 'rps.dart';
+import 'snakes.dart';
+import 'sort.dart';
 import 'tictactoe.dart';
-import 'ulta.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -24,6 +24,9 @@ abstract class Game {
 
   /// Full length of the current timer, so clients can draw a progress ring.
   int span = 0;
+
+  /// False when the last move changed nothing that others can see, so it is not sent around.
+  bool news = true;
 
   /// Null while playing. Empty means a draw.
   List<String>? winners;
@@ -55,50 +58,66 @@ abstract class Game {
 int? intOf(Object? v) => v is int ? v : null;
 
 class GameInfo {
-  const GameInfo(this.kind, this.name, this.tagline, this.max, this.options, {this.live = false});
+  const GameInfo(this.kind, this.name, this.tagline, this.max, this.options, {this.rounds = const [1, 3, 5], this.best = 3, this.solo = false});
   final String kind, name, tagline;
   final int max;
 
-  /// For people only, never with a CPU.
-  final bool live;
+  /// Best of how many makes sense here, and what it starts with. Long games are one round.
+  final List<int> rounds;
+  final int best;
+
+  /// Fun alone too, against your own best.
+  final bool solo;
 
   /// option key -> (label, allowed values, value labels). First value is default.
   final Map<String, (String, List<int>, List<String>)> options;
 }
 
 const games = [
-  GameInfo('ludo', 'Ludo', 'Race everyone home', 4, {
-    'pieces': ('Length', [4, 2], ['Classic, 4 pieces', 'Quick, 2 pieces']),
-  }),
-  GameInfo('ulta', 'Rewind', 'Sing it, flip it, guess it', 8, {
-    'secs': ('Guessing time', [120, 60, 180], ['2 min', '1 min', '3 min']),
-    'rec': ('Length of the song', [8, 5, 15], ['8 s', '5 s', '15 s']),
-  }, live: true),
+  GameInfo(
+    'ludo',
+    'Ludo',
+    'Race everyone home',
+    4,
+    {
+      'pieces': ('Length', [4, 2], ['Classic, 4 pieces', 'Quick, 2 pieces']),
+    },
+    rounds: [1],
+    best: 1,
+  ),
+  GameInfo('snakes', 'Snakes & Ladders', 'New snakes every time', 6, {}, rounds: [1], best: 1),
   GameInfo('doodle', 'Doodle', 'Everybody draws', 8, {
     'secs': ('Drawing time', [30, 60, 90], ['30 s', '60 s', '90 s']),
   }),
-  GameInfo('tower', 'Tower', 'Stack it higher', 8, {
-    'secs': ('Time limit', [90, 60, 120], ['90 s', '60 s', '2 min']),
-  }),
-  GameInfo('2048', '2048', 'Swipe faster than they do', 8, {
-    'secs': ('Time', [120, 60, 180], ['2 min', '1 min', '3 min']),
-  }),
-  GameInfo('hexgl', 'HexGL', 'One lap, full speed', 8, {
-    'secs': ('Time limit', [180, 120], ['3 min', '2 min']),
-  }),
-  GameInfo('maze', 'Maze', 'First to the star wins', 8, {
-    'form': ('Pattern', [0, 1, 2, 3], ['Square', 'Round', 'Honeycomb', 'Triangle']),
-    'level': ('Level', [0, 1, 2], ['Easy', 'Medium', 'Hard']),
-    'secs': ('Time limit', [120, 60, 180], ['2 min', '1 min', '3 min']),
-  }),
+  GameInfo(
+    'sort',
+    'Sharbat',
+    'Sort the colours, fastest wins',
+    8,
+    {
+      'level': ('Level', [0, 1, 2], ['Easy', 'Medium', 'Hard']),
+    },
+    rounds: [1],
+    best: 1,
+    solo: true,
+  ),
+  GameInfo(
+    'tower',
+    'Tower',
+    'Stack it higher',
+    8,
+    {
+      'secs': ('Play until', [0, 90], ['Everyone is out', '90 seconds']),
+    },
+    rounds: [1],
+    best: 1,
+    solo: true,
+  ),
   GameInfo('bingo', 'Bingo', 'Five lines first', 8, {
     'fast': ('Pace', [0, 1], ['Slow, take turns', 'Fast, auto call']),
-  }),
+  }, best: 1),
   GameInfo('ttt', 'Tic Tac Toe', 'Three in a row', 2, {}),
   GameInfo('rps', 'Stone Paper Scissors', 'Last hand wins', 8, {}),
-  GameInfo('guess', 'Guess the Number', 'Crack each other\'s number', 8, {
-    'max': ('Range', [100, 50, 500], ['1 to 100', '1 to 50', '1 to 500']),
-  }),
 ];
 
 GameInfo infoOf(String kind) => games.firstWhere((g) => g.kind == kind);
@@ -116,8 +135,8 @@ class Match {
 
   static const introMs = 2000, nextIntroMs = 1600, roundEndMs = 1700;
 
-  /// Drawings and songs need a longer look than a finished board.
-  static const lookMs = {'doodle': 5000, 'ulta': 6000};
+  /// Drawings need a longer look than a finished board.
+  static const lookMs = {'doodle': 5000};
 
   final String id, kind;
   final int bestOf;
@@ -146,7 +165,7 @@ class Match {
     final info = games.where((g) => g.kind == kind).firstOrNull;
     if (info == null) return 'Unknown game';
     if (!const [1, 3, 5, 7].contains(bestOf)) return 'Pick best of 1, 3, 5 or 7';
-    if (seats < 2) return 'Needs at least 2 players';
+    if (seats < (info.solo ? 1 : 2)) return 'Needs at least 2 players';
     if (seats > info.max) return '${info.name} takes up to ${info.max} players';
     for (final MapEntry(:key, :value) in info.options.entries) {
       if (!value.$2.contains(opts[key] ?? value.$2.first)) return 'Bad ${value.$1.toLowerCase()}';
@@ -167,18 +186,11 @@ class Match {
       'doodle' => Doodle(order, rng, secs: opt('secs'), humans: order.where((s) => !bots.containsKey(s)).length),
       'bingo' => Bingo(order, rng, fast: opt('fast') == 1),
       'ttt' => TicTacToe(order, rng),
-      'ulta' => Ulta(order, rng, secs: opt('secs')),
+      'snakes' => Snakes(order, rng),
+      'sort' => Sort(order, rng, level: opt('level')),
       'ludo' => Ludo(order, rng, pieces: opt('pieces')),
-      'rps' => Rps(order, rng),
-      final k when Arcade.kinds.contains(k) => Arcade(
-        order,
-        rng,
-        k,
-        secs: opt('secs'),
-        humans: {...order.where((s) => !bots.containsKey(s))},
-        level: k == 'maze' ? opt('level') : 1,
-      ),
-      _ => Guess(order, rng, max: opt('max')),
+      'tower' => Arcade(order, rng, kind, secs: opt('secs'), humans: {...order.where((s) => !bots.containsKey(s))}),
+      _ => Rps(order, rng),
     };
     phase = Phase.intro;
     _phaseEnds = now + (round == 1 ? introMs : nextIntroMs);
@@ -245,7 +257,7 @@ class Match {
         if (!_botAt.containsKey(b) && seats.contains(b) && game.bot(b, bots[b]!) != null) {
           // In Bingo a number is read out first, so CPUs take a breath. Ludo has many small turns, so they hurry.
           final (wait, more) = switch (kind) {
-            'ludo' => (350, 500),
+            'ludo' || 'snakes' => (350, 500),
             'bingo' when game.view(b)['turn'] != null => (1700, 1100),
             _ => (700, 1100),
           };

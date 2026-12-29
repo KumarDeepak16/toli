@@ -55,7 +55,66 @@ class Store {
     return p
       ..played = _count('played')
       ..won = _count('won')
-      ..score = _count('score');
+      ..score = _count('score')
+      ..no = number;
+  }
+
+  /// The number friends can ping. Made once.
+  String get number {
+    if (cleanNumber(_j['number']) case final n?) return n;
+    final n = _j['number'] = newNumber();
+    _save();
+    return n;
+  }
+
+  static const _maxFriends = 40;
+
+  /// Everyone this phone shared a room with, or added by number, newest first.
+  List<Player> get friends => [for (final f in _j['friends'] as List? ?? const []) ?Player.parse(f)];
+
+  void _keepFriends(Iterable<Player> all) {
+    _j['friends'] = [for (final p in all.take(_maxFriends)) p.toJson()];
+    _save();
+  }
+
+  /// Only people with a number, because only they can be called.
+  void meet(Iterable<Player> people) {
+    final now = [
+      for (final p in people)
+        if (p.no != null) p,
+    ];
+    if (now.isEmpty) return;
+    _keepFriends([...now, ...friends.where((f) => !now.any((p) => p.id == f.id || p.no == f.no))]);
+  }
+
+  void unfriend(String id) => _keepFriends(friends.where((f) => f.id != id));
+
+  /// Tags of friends whose phone has not heard yet that this one added them.
+  List<String> get owed {
+    final all = {for (final f in friends) f.no};
+    return [
+      for (final n in _j['owed'] as List? ?? const [])
+        if (n is String && all.contains(n)) n,
+    ];
+  }
+
+  void owe(String no, {bool done = false}) {
+    _j['owed'] = [...owed.where((n) => n != no), if (!done) no];
+    _save();
+  }
+
+  int? best(String key) => switch ((_j['best'] as Map?)?[key]) {
+    final int n => n,
+    _ => null,
+  };
+
+  /// Keeps [n] when it is better than what was there. True when it was.
+  bool beat(String key, int n, {bool less = false}) {
+    final old = best(key);
+    if (old != null && (less ? n >= old : n <= old)) return false;
+    _j['best'] = {...?(_j['best'] as Map?), key: n};
+    _save();
+    return true;
   }
 
   int _count(String k) => _j[k] is int ? _j[k] as int : 0;
@@ -144,13 +203,18 @@ class Store {
 
   List<SavedRoom> get rooms => [for (final r in _j['rooms'] as List? ?? const []) ?SavedRoom.parse(r)];
 
-  /// Newest first. Old ones past the limit go, together with their chats.
+  /// One phone, one room. Any other goes, together with its chat.
   void keepRoom(SavedRoom r) {
     // Same chat, new code: still the same room.
     final all = [r, ...rooms.where((x) => x.code != r.code && x.log != r.log)];
-    _j['rooms'] = [for (final x in all.take(20)) x.toJson()];
+    _j['rooms'] = [for (final x in all.take(1)) x.toJson()];
     _save();
-    all.skip(20).forEach(_dropLog);
+    all.skip(1).forEach(_dropLog);
+  }
+
+  /// Clears what older versions left behind, when a phone could have many rooms.
+  void oneRoom() {
+    if (rooms case [final first, _, ...]) keepRoom(first);
   }
 
   void dropRoom(SavedRoom r) {
@@ -211,7 +275,7 @@ class Store {
   }
 
   void clearHistory() {
-    for (final k in ['history', 'score', 'played', 'won', 'rooms']) {
+    for (final k in ['history', 'score', 'played', 'won', 'rooms', 'best']) {
       _j[k] = null;
     }
     _save();

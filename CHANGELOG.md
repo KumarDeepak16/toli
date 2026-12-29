@@ -2,6 +2,28 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.3.0
+
+- Snakes & Ladders for 2 to 6: a new board every time, snakes that bite, swallow you and let you out at the tail
+- Sharbat for 1 to 8: sort the colours, three tables, the same for everyone. The least time wins, and you can give up
+- Friends get in where they could not before: when two mobile networks allow no direct line, the sealed game goes through a public broker
+- A friend who knocks too early waits at the door and is let in the moment the host opens. The door says whether this phone is offline or the host is away, and a host with Toli open hears the knock
+- A room stays open while you use other apps, for up to three hours, and coming back shows it just as it was. When someone joins meanwhile, you are told
+- Phones with a clock a few minutes off could not find each other. Now they do
+- Every phone has a Toli tag: send it as a link, and one tap makes you friends on both phones. Ping them while they have Toli open, and they join with one tap
+- One room for each phone. Older ones are cleared by themselves
+- The host can take someone out with the cross on their picture
+- Doodle: eight colours that open into three shades each, white, fill, straight lines, circles, boxes, a real eraser and redo. New everyday words from home, the road, food, college and Punjab, 24 to pick from. One tap is one vote and shows at once, and a tie is shared
+- Tower goes on until the last one is out, and can be played alone for your own best
+- Before a game you are asked only what it needs, with a good answer already picked
+- Sounds open in a small panel over the game instead of covering it
+- A new end to every match: the winner in a 3D crown, everyone's result and your points on one card
+- The home sky follows the time of day, with a dare for today and smaller, brighter game cards
+- A new phone is counted once, without a name: that someone came, and on which phone
+- A new About page, and Help Toli grow shows exactly what is sent before you say yes
+- Gone: Rewind, HexGL, Maze, 2048 and Guess the Number
+- Everyone in a room needs this version
+
 ## 1.2.0
 
 - A calmer home: fewer lines, bigger pictures, and the ring around your player is no longer cut

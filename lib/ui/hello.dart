@@ -35,20 +35,52 @@ Future<void> sayHello(BuildContext context) async {
   }
 }
 
+/// All that goes out, and all that never does, before anything is switched on. Keep it true to [Usage].
 Future<void> showCounting(BuildContext context) => sheet<void>(
   context,
   (c) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Center(child: Prop('logo', size: 112)),
-      const SizedBox(height: 8),
+      const Center(child: LiveIcon(size: 92)),
+      const SizedBox(height: 14),
       Text('Help Toli grow', textAlign: TextAlign.center, style: T.display(28)),
-      const SizedBox(height: 8),
+      const SizedBox(height: 4),
       Text(
-        'Toli tells its maker your player name, your country, your Android and app version, and how long and which games you play. Never your chats, voice, friends or exact place.',
+        'A small hello to its maker, once in a while. This is all of it.',
         textAlign: TextAlign.center,
         style: T.body(16, color: C.dim),
       ),
+      for (final (title, icon, color, words) in const [
+        (
+          'Goes along',
+          SolarIconsBold.checkCircle,
+          C.green,
+          ['Player name', 'Country', 'Play time', 'Which games', 'Phone model', 'App and Android version', 'A random id'],
+        ),
+        ('Never', SolarIconsBold.closeCircle, C.coral, ['Chats', 'Voice', 'Drawings', 'Friends', 'Contacts', 'Photos', 'Location']),
+      ]) ...[
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Icon(icon, size: 19, color: color),
+            const SizedBox(width: 7),
+            Text(title, style: T.body(15.5, weight: 700, height: 1.1)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final w in words)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(color: C.tint(color, .86), borderRadius: BorderRadius.circular(16)),
+                child: Text(w, style: T.body(14.5, weight: 600, height: 1.1)),
+              ),
+          ],
+        ),
+      ],
       const SizedBox(height: 20),
       for (final (yes, label) in const [(true, 'Fine by me'), (false, 'No, keep it off')]) ...[
         Pill(
@@ -64,7 +96,7 @@ Future<void> showCounting(BuildContext context) => sheet<void>(
         const SizedBox(height: 10),
       ],
       Text(
-        'You can change this in Settings.',
+        'A new phone is counted once, without a name. All else waits for your yes, and Settings turns it off.',
         textAlign: TextAlign.center,
         style: T.body(14, color: C.dim),
       ),

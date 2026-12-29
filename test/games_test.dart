@@ -4,12 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/games/bingo.dart';
 import 'package:toli/games/doodle.dart';
 import 'package:toli/games/game.dart';
-import 'package:toli/games/guess.dart';
 import 'package:toli/games/ludo.dart';
 import 'package:toli/games/rps.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/games/tictactoe.dart';
-import 'package:toli/games/ulta.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/theme.dart';
 
@@ -200,111 +198,6 @@ void main() {
     });
   });
 
-  group('rewind', () {
-    Json tape(String by) => {'tape': 'tape-${by * 32}'};
-
-    /// Everyone sent a tape: a guesses b, b guesses c, and so on around.
-    Ulta sent(List<String> seats) {
-      final u = Ulta([...seats], Random(1), secs: 60)..start(0);
-      for (final s in seats) {
-        expect(u.act(s, tape(s), 0), isNull);
-      }
-      return u;
-    }
-
-    test('all send at once, each gets only the reverse of the next', () {
-      final u = Ulta(['a', 'b', 'c'], Random(1), secs: 60)..start(0);
-      for (final bad in [
-        <String, dynamic>{},
-        {'tape': '../etc'},
-        {'guess': 'early'},
-        {'ok': true},
-      ]) {
-        expect(u.act('a', bad, 0), isNotNull, reason: '$bad');
-      }
-      expect(u.act('a', tape('a'), 0), isNull);
-      expect(u.act('a', tape('a'), 0), isNotNull, reason: 'one song each');
-      expect((u.step, '${u.view('b')['sent']}', u.view('b')['of'], u.view('b')['tape']), ('sing', '[a]', null, null));
-      u.act('b', tape('b'), 0);
-      u.act('c', tape('c'), 1000);
-      expect((u.step, u.deadline), ('guess', 61000));
-      expect([for (final s in 'abc'.split('')) u.view(s)['tape']], ['tape-${'b' * 32}', 'tape-${'c' * 32}', 'tape-${'a' * 32}']);
-    });
-
-    test('two chances, and only the singer says right or wrong', () {
-      final u = sent(['a', 'b']);
-      expect(u.act('b', {'ok': true}, 0), isNotNull, reason: 'nothing was said yet');
-      expect(u.act('a', {'guess': '  '}, 0), isNotNull);
-      expect(u.act('a', {'guess': ' Tum  hi ho '}, 0), isNull);
-      expect('${u.view('b')['last']}', '{a: [Tum hi ho, null]}');
-      expect(u.act('a', {'guess': 'Another'}, 0), 'Wait for the answer');
-      expect(u.act('a', {'ok': true}, 0), isNotNull, reason: 'nobody answers for themselves');
-      expect(u.act('b', {'ok': false}, 0), isNull);
-      u.act('a', {'guess': 'Kesariya'}, 0);
-      expect(u.act('b', {'ok': true}, 1000), isNull);
-      // b still guesses, with a last call.
-      expect((u.right.join(), u.winners, u.deadline), ('a', null, 1000 + Ulta.lastMs));
-      u
-        ..act('b', {'guess': 'One'}, 1000)
-        ..act('a', {'ok': false}, 1000)
-        ..act('b', {'guess': 'Two'}, 1000);
-      expect(u.winners, isNull, reason: 'the second one is not answered yet');
-      u.act('a', {'ok': false}, 1000);
-      expect(u.winners, ['a']);
-      final both = sent(['a', 'b'])
-        ..act('a', {'guess': 'x'}, 0)
-        ..act('b', {'guess': 'y'}, 0)
-        ..act('a', {'ok': true}, 0)
-        ..act('b', {'ok': true}, 0);
-      expect(both.winners, ['b', 'a'], reason: 'both get their point');
-    });
-
-    test('an answer that never comes does not cost the point', () {
-      final u = sent(['a', 'b'])
-        ..act('a', {'guess': 'Kesariya'}, 0)
-        ..timeout(60000);
-      expect((u.winners, u.deadline), (null, 60000 + Ulta.judgeMs));
-      expect(u.act('b', {'guess': 'late'}, 60001), 'Time is up');
-      u.timeout(75000);
-      expect(u.winners, ['a']);
-      expect((sent(['a', 'b'])..timeout(0)).winners, isEmpty);
-    });
-
-    test('missing songs, giving up, people leave', () {
-      Ulta open(List<String> seats) => Ulta([...seats], Random(1), secs: 60)..start(0);
-      expect((open(['a', 'b'])..timeout(0)).winners, isEmpty);
-      final one = open(['a', 'b'])
-        ..act('a', tape('a'), 0)
-        ..timeout(0);
-      expect(one.winners, ['a'], reason: 'the only one who sang');
-      final two = open(['a', 'b', 'c'])
-        ..act('a', tape('a'), 0)
-        ..act('c', tape('c'), 0)
-        ..timeout(0);
-      expect((two.step, two.view('a')['of'], two.view('b')['of']), ('guess', 'c', null));
-      expect(two.act('b', {'guess': 'One'}, 0), isNotNull, reason: 'no song, no guess');
-      expect(
-        (sent(['a', 'b'])
-              ..act('a', {'out': true}, 0)
-              ..act('b', {'out': true}, 0))
-            .winners,
-        isEmpty,
-      );
-      // c is gone, so nobody can tell b right from wrong. a and its singer b go on.
-      final left = sent(['a', 'b', 'c'])..remove('c', 0);
-      expect(left.winners, isNull);
-      left
-        ..act('a', {'guess': 'x'}, 0)
-        ..act('b', {'ok': true}, 0);
-      expect(left.winners, ['a']);
-      final gone = open(['a', 'b', 'c'])
-        ..act('a', tape('a'), 0)
-        ..act('b', tape('b'), 0)
-        ..remove('c', 0);
-      expect(gone.step, 'guess', reason: 'nobody waits for someone who left');
-    });
-  });
-
   test('bingo: cards, calls and marks', () {
     final b = Bingo(['a', 'b'], Random(2), fast: false)..start(0);
     expect({...b.boards['a']!}, {for (var i = 1; i <= 25; i++) i});
@@ -324,47 +217,6 @@ void main() {
     f.act('a', {'ready': true}, 0);
     f.act('b', {'ready': true}, 0);
     expect(f.act('a', {'n': 5}, 0), isNotNull, reason: 'not called yet');
-  });
-
-  test('guess: everyone hides a number and cracks the next player', () {
-    final g = Guess(['a', 'b', 'c'], Random(3), max: 100)..start(0);
-    expect(g.act('a', {'n': 0}, 0), isNotNull);
-    expect(g.act('a', {'n': 10}, 0), isNull);
-    expect(g.act('a', {'n': 11}, 0), isNotNull, reason: 'no changing your mind');
-    g.act('b', {'n': 60}, 0);
-    expect(g.view('a')['step'], 'hide');
-    g.act('c', {'n': 30}, 0);
-    expect(g.view('a')['step'], 'guess');
-    expect(
-      [
-        for (final p in ['a', 'b', 'c']) (g.view(p)['mine'], g.view(p)['aim']),
-      ],
-      [(10, 'b'), (60, 'c'), (30, 'a')],
-    );
-    expect('${g.view('a')}'.contains('60'), isFalse, reason: 'secrets stay on the host');
-    expect('${g.view('watcher')}'.contains('60'), isFalse);
-
-    expect(g.act('b', {'n': 50}, 0), isNotNull, reason: 'not their turn');
-    expect(g.act('a', {'n': 50}, 0), isNull);
-    expect((g.view('a')['low'], g.view('a')['high']), (50, 101));
-    expect((g.view('b')['low'], g.view('b')['high']), (0, 101), reason: 'each number has its own range');
-    g.act('b', {'n': 31}, 0);
-    g.act('c', {'n': 9}, 0);
-    expect(g.act('a', {'n': 50}, 0), isNotNull, reason: 'ruled out');
-    expect(g.act('a', {'n': 60}, 0), isNull);
-    expect(g.winners, ['a']);
-    expect(g.view('c')['secret'], 60);
-
-    final slow = Guess(['a', 'b'], Random(3), max: 50)..start(0);
-    slow.act('a', {'n': 7}, 0);
-    slow.timeout(1);
-    expect((slow.step, slow.secrets['a'], slow.secrets.length), ('guess', 7, 2), reason: 'idle people get a number');
-    final left = Guess(['a', 'b', 'c'], Random(3), max: 50)..start(0);
-    left.act('a', {'n': 7}, 0);
-    left.act('b', {'n': 8}, 0);
-    left.remove('c', 1);
-    expect(left.step, 'guess', reason: 'nobody waits for someone who left');
-    expect(left.target('b'), 'a');
   });
 
   test('stone paper scissors: hidden hands, knock-outs', () {
@@ -407,9 +259,9 @@ void main() {
   });
   test('the next round starts as soon as every person has tapped', () {
     Match ended(Map<String, int> bots) {
-      final m = Match(id: 'x', kind: 'guess', bestOf: 5, opts: {}, seats: ['a', 'b', 'c'], bots: bots, rng: Random(2))..begin(0);
+      final m = Match(id: 'x', kind: 'rps', bestOf: 5, opts: {}, seats: ['a', 'b', 'c'], bots: bots, rng: Random(2))..begin(0);
       m.wake(m.wakeAt!);
-      (m.game as Guess).winners = ['a'];
+      (m.game as Rps).winners = ['a'];
       m.act('a', {'n': -1}, 5000);
       m.wake(5000);
       expect(m.phase, Phase.roundEnd);
@@ -451,12 +303,11 @@ void main() {
       d.act('cpu', d.bot('cpu', 1)!, 5);
       expect(d.winners, isNull);
       d.act('me', {'vote': pick}, 6);
-      expect(d.revote, isFalse);
       expect(d.winners, [pick]);
       expect(d.view('me')['shown'], places, reason: 'cards stay where they were');
     }
   });
-  test('doodle: word, strokes, voting and one revote', () {
+  test('doodle: word, strokes, voting, and a tie is shared', () {
     final d = Doodle(['a', 'b'], Random(1), secs: 30, humans: 2)..start(0);
     expect(d.view('b').containsKey('ideas'), isFalse);
     expect(d.act('b', {'word': 'x'}, 0), isNotNull);
@@ -490,10 +341,7 @@ void main() {
     expect(d.step, 'vote');
     d.act('a', {'vote': 'a'}, 3);
     d.act('b', {'vote': 'b'}, 3);
-    expect(d.revote, isTrue);
-    d.act('a', {'vote': 'b'}, 4);
-    d.act('b', {'vote': 'b'}, 4);
-    expect(d.winners, ['b']);
+    expect(d.winners, unorderedEquals(['a', 'b']), reason: 'a tie is shared');
     final t = Doodle(['a', 'b', 'c'], Random(1), secs: 30, humans: 3)..start(0);
     t.act('a', {'word': 'cat'}, 0);
     for (final p in t.seats) {

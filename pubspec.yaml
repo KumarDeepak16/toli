@@ -1,7 +1,7 @@
 name: toli
-description: "Toli: Ludo, Rewind, Bingo, Doodle and more between phones. No server, no account."
+description: "Toli: Ludo, Snakes & Ladders, Doodle, Bingo and more between phones. No account."
 publish_to: 'none'
-version: 1.2.0+7
+version: 1.3.0+8
 
 environment:
   sdk: ^3.14.4
@@ -40,26 +40,6 @@ flutter:
     - assets/brand/
     - assets/fonts/
     - assets/arcade/
-    - assets/arcade/2048/
-    - assets/arcade/hexgl/
-    - assets/arcade/maze/
-    - assets/arcade/hexgl/audio/
-    - assets/arcade/hexgl/geometries/bonus/base/
-    - assets/arcade/hexgl/geometries/booster/
-    - assets/arcade/hexgl/geometries/ships/feisar/
-    - assets/arcade/hexgl/geometries/tracks/cityscape/
-    - assets/arcade/hexgl/geometries/tracks/cityscape/bonus/
-    - assets/arcade/hexgl/js/
-    - assets/arcade/hexgl/libs/
-    - assets/arcade/hexgl/textures/bonus/base/
-    - assets/arcade/hexgl/textures/hud/
-    - assets/arcade/hexgl/textures/ships/feisar/
-    - assets/arcade/hexgl/textures/ships/feisar/booster/
-    - assets/arcade/hexgl/textures/skybox/dawnclouds/
-    - assets/arcade/hexgl/textures/tracks/cityscape/
-    - assets/arcade/hexgl/textures/tracks/cityscape/scrapers1/
-    - assets/arcade/hexgl/textures/tracks/cityscape/scrapers2/
-    - assets/arcade/hexgl/textures/tracks/cityscape/start/
     - assets/arcade/tower/
     - assets/arcade/tower/assets/
   fonts:

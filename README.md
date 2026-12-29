@@ -22,25 +22,22 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 | | Players | What happens |
 |---|---|---|
 | **Ludo** | 2 to 4 | Roll, race, send rivals back, bring everyone home. Classic with 4 pieces or quick with 2 |
-| **Rewind** | 2 to 8 | Everyone records a song and sends only its reverse. Sing the sound you got, play yours in reverse, and name the song in 2 chances. Its singer says right or wrong. Live players only |
-| **Doodle** | 2 to 8 | One player picks a word, everybody draws it, the room votes |
+| **Snakes & Ladders** | 2 to 6 | The snakes and ladders lie somewhere else every time. A snake swallows you and lets you out at its tail |
+| **Doodle** | 2 to 8 | One player picks a word, everybody draws it with brush, fill and shapes, the room votes |
+| **Sharbat** | 1 to 8 | Pour until every glass holds one colour. Three tables, the same for everyone, and the least time wins |
+| **Tower** | 1 to 8 | Drop floor on floor, all at once. Three misses and you are out, and the last one builds on. Alone you play for your own best |
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
-| **HexGL** | 2 to 8 | A 3D race, one lap, all at once. Hold left or right to steer. Your friends' ships are on the track |
-| **Tower** | 2 to 8 | Drop floor on floor, all at once. Three misses and you are out |
-| **Maze** | 2 to 8 | Four patterns, three levels, one maze for all. You see where the others are, but not the way they took. First at the star wins |
-| **2048** | 2 to 8 | The same tiles for everyone, against the clock |
 | **Tic Tac Toe** | 2 | Three in a row |
 | **Stone Paper Scissors** | 2 to 8 | All hands at once, losers drop out |
-| **Guess the Number** | 2 to 8 | Everyone hides a number. Crack the next player's before yours is cracked |
 
-HexGL, Tower and 2048 are built on open-source games by others, see [assets/arcade](assets/arcade/README.md).
+Tower is built on an open-source game by others, see [assets/arcade](assets/arcade/README.md).
 
-Every game except Rewind has a CPU at three strengths. All have a turn timer, short rules, and best of 1, 3, 5 or 7.
+Every game has a CPU and short rules, and asks only what it needs before it starts.
 
 <div align="center">
-<img src="docs/media/ludo.webp" width="16%" alt="A Ludo match"> <img src="docs/media/profile.webp" width="16%" alt="Picking a player"> <img src="docs/media/doodle-pick.webp" width="16%" alt="Picking a word to draw"> <img src="docs/media/doodle-vote-2.webp" width="16%" alt="Voting on drawings"> <img src="docs/media/ttt.webp" width="16%" alt="Tic Tac Toe"> <img src="docs/media/guess.webp" width="16%" alt="Guess the Number">
+<img src="docs/media/ludo.webp" width="16%" alt="A Ludo match"> <img src="docs/media/profile.webp" width="16%" alt="Picking a player"> <img src="docs/media/doodle-pick.webp" width="16%" alt="Picking a word to draw"> <img src="docs/media/doodle-vote-2.webp" width="16%" alt="Voting on drawings"> <img src="docs/media/ttt.webp" width="16%" alt="Tic Tac Toe"> <img src="docs/media/sharbat.webp" width="16%" alt="Sharbat: glasses of colour being sorted">
 <br>
-<img src="docs/media/rewind.webp" width="16%" alt="Rewind: a friend's tape in reverse, and your own two tools under it"> <img src="docs/media/lobby.webp" width="16%" alt="A room with its code"> <img src="docs/media/chat.webp" width="16%" alt="Chat with stickers, a drawing and a file"> <img src="docs/media/setup.webp" width="16%" alt="Match settings"> <img src="docs/media/stats.webp" width="16%" alt="Stats and level"> <img src="docs/media/home.webp" width="16%" alt="Home">
+<img src="docs/media/snakes.webp" width="16%" alt="Snakes and Ladders with colourful snakes"> <img src="docs/media/lobby.webp" width="16%" alt="A room with its code"> <img src="docs/media/chat.webp" width="16%" alt="Chat with stickers, a drawing and a file"> <img src="docs/media/setup.webp" width="16%" alt="Match settings"> <img src="docs/media/stats.webp" width="16%" alt="Stats and level"> <img src="docs/media/home.webp" width="16%" alt="Home">
 </div>
 
 ## More than games
@@ -50,8 +47,9 @@ Every game except Rewind has a CPU at three strengths. All have a turn timer, sh
 - **Invites** by link, QR code or an 8 letter code
 - **19 characters** with their own eyes, mouths, colours and headwear
 - **Levels and stats** that grow with every match
-- **Reconnect** after a lost signal. A room closes about two minutes after its host leaves the app
-- **Your rooms** stay in a list. Open one again and its code, friends and chat are still there
+- **Reconnect** after a lost signal. A room stays open while its host uses other apps, for up to three hours
+- **Ping a friend**: every phone has a Toli tag. Send yours as a link: one tap, and both phones have each other. Then ring at their phone while they have Toli open, and they are in with one tap
+- **One room for each phone**, always with the same code and chat. The host can take anyone out with the cross on their picture
 - **Meme clips** for winners and losers after every round, none twice until all have played, and a board to send them mid-game
 - **Your own sounds**: record up to 3 seconds, name it, send it. It stays on your phone; a friend's phone fetches it once
 - **Updates** from GitHub inside the app. Android asks before it installs, and only accepts files signed with the same key
@@ -69,23 +67,25 @@ Download the latest [`toli.apk`](https://github.com/KumarDeepak16/toli/releases/
 flowchart LR
   A[Host phone<br>rules, timers, scores] <-->|same Wi-Fi or hotspot<br>WebSocket| B[Friend]
   A <-->|internet<br>WebRTC| C[Friend]
+  A <-.->|no direct line<br>sealed, through a public broker| D[Friend]
 ```
 
 Only one phone is the server: the one that opened the room. Everyone else just connects to it.
 
 The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card, or the secret number. The host also rolls the Ludo die.
 
-On the same Wi-Fi or hotspot, phones find each other directly. Over the internet, they first swap a sealed note through a public [ntfy](https://ntfy.sh) relay, then talk phone to phone. There is no relay for the game itself, so some mobile networks will not connect. A hotspot always helps.
+On the same Wi-Fi or hotspot, phones find each other directly. Over the internet, they first swap a sealed note through public [ntfy](https://ntfy.sh) relays and MQTT brokers, then talk phone to phone. Some mobile networks allow no direct line at all. Then the sealed game goes through one of the brokers (HiveMQ, EMQX, Mosquitto): a little slower, no files over 3 MB, and live voice may not connect. They are free public servers without any promise, so a hotspot is still the best line.
 
 ## Privacy
 
 - Names, chats, drawings and history stay on the phones in the room
-- The microphone is used only while you record or talk. Songs for Rewind live in temporary files, and friends' sounds are cleared when the next room opens
+- The microphone is used only while you record or talk. Friends' sounds are cleared when the next room opens
 - Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
 - No account, no ads
-- The app can report how it is used, only if you allow it: a random number for the phone, the player name, the country, Android and app version, and minutes and matches for each day. It asks first, and Settings turns it off. The script that receives it is in [tool/usage](tool/usage/Code.gs)
+- A new phone is counted once: a random number, the country, the phone model, Android and app version. No name. Only if you allow it, the app also reports the player name, and minutes and matches for each day. It asks first, and Settings turns it off. The script that receives it is in [tool/usage](tool/usage/Code.gs)
 - On start, the app asks GitHub whether there is a newer version. GitHub sees your IP address, nothing about you
-- The relays and the public STUN server see your IP address when you play over the internet, but not what you send
+- The relays, the brokers and the public STUN servers see your IP address when you play over the internet, but not what you send
+- Anyone who knows your Toli tag can add you, see your name and player, ping you, and could read which room a friend pings you into. Share it only with friends
 - The encryption uses standard parts but has not been audited
 
 ## Build it

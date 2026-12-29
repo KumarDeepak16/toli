@@ -24,11 +24,9 @@ abstract final class C {
     'ttt' => blue,
     'rps' => coral,
     'ludo' => violet,
-    'ulta' => teal,
     'tower' => coral,
-    '2048' => green,
-    'hexgl' => slate,
-    'maze' => sky,
+    'snakes' => green,
+    'sort' => teal,
     _ => green,
   };
 
@@ -37,7 +35,11 @@ abstract final class C {
       kind != 'bingo' ? game(kind) : const [pink, violet, blue, Color(0xFF0FA396), coral, green][(id.codeUnits.fold(0, (a, b) => a + b) + round) % 6];
 
   /// Doodle pens, in the order strokes refer to them.
-  static const pens = [ink, Color(0xFFE5342B), sun, Color(0xFF1FA45B), Color(0xFF2563EB), pink, violet, Color(0xFF8A5530), sky, paper];
+  static const pens = [
+    ink, Color(0xFFE5342B), sun, Color(0xFF1FA45B), Color(0xFF2563EB), pink, violet, Color(0xFF8A5530), sky, paper, //
+    Color(0xFFF2C39B), Color(0xFFFFE14A), Color(0xFF9BE15D), Color(0xFFFFB3CF), Color(0xFF9AA0AE), Color(0xFF1B2A6B),
+    Color(0xFFFF8F86), Color(0xFF9C1C1C), Color(0xFFE07A10), Color(0xFF0D6B3C), Color(0xFFCDBBFF), Color(0xFF4C2DA6), Color(0xFFB3205C), Color(0xFF4F2F1A),
+  ];
 
   static Color tint(Color c, [double t = .86]) => Color.lerp(c, paper, t)!;
   static Color deep(Color c, [double t = .28]) => Color.lerp(c, ink, t)!;

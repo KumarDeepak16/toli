@@ -69,6 +69,18 @@ def boing(d=.75):
     return soften(np.sin(2 * np.pi * np.cumsum(210 + 260 * x / d + 120 * wob) / SR) * np.exp(-x * 4.5), .004)
 
 
+def slide(a, b, d):
+    """A slide whistle on its way down, trembling a little."""
+    x = t(d); p = a * (b / a) ** (x / d) * (1 + .05 * np.sin(2 * np.pi * 9 * x))
+    return soften((np.sin(2 * np.pi * np.cumsum(p) / SR) + .18 * np.sin(4 * np.pi * np.cumsum(p) / SR)) * np.sin(np.clip(x / d, 0, 1) * np.pi) ** .5, .02)
+
+
+def drop(f, d=.075):
+    """One bubble: a short tone that jumps up."""
+    x = t(d)
+    return soften(np.sin(2 * np.pi * np.cumsum(f * (1 + 1.1 * x / d)) / SR) * np.exp(-x * 34), .003)
+
+
 def mix(*parts):
     z = np.zeros(max(int(SR * at) + len(y) for at, y in parts))
     for at, y in parts: i = int(SR * at); z[i:i + len(y)] += y
@@ -120,6 +132,12 @@ SFX = {  # sound, loudness, reverb, room size
     "cut": (mix((0, tock(170, .20, .55, .05)), (0, air(.10, 500, 4200, .1) * .5), (.10, air(.42, 500, 2600, .3) * .22), (.12, boing(.5) * .45)), .66, .16, .4),
     "star": (mix((0, bar(hz("A5"), .7, .2, .9) * .6), (.07, bar(hz("D6"), .8, .2, .9) * .6), (.14, bar(hz("F#6"), 1.0, .2, .9) * .5)), .40, .28, .7),
     "home": (mix((0, run(["A4", "D5", "F#5", "A5"], .07, .9, glass=.4)), (.30, bar(hz("D6"), 1.4, .3, .9) * .8), (.28, pad(["D4", "F#4", "A4"], 1.2) * .25)), .62, .28, .8),
+    # Snakes and ladders, in time with the pictures: a hiss, the bite at .30 s, the way down, and out at the tail.
+    "bite": (mix((0, air(.34, 3200, 9000, .7) * .5), (.30, tock(190, .16, .5, .045)), (.30, air(.07, 700, 5000, .1) * .5), (.42, slide(760, 190, 1.1) * .42),
+                 (1.52, tock(300, .16, 1.9, .04) * .8)), .62, .16, .35),
+    "climb": (run(["D4", "E4", "F#4", "A4", "B4", "D5", "F#5", "A5"], .115, .5, soft=.3, glass=.3), .46, .20, .4),
+    # Sharbat.
+    "pour": (mix(*[(i * .042 + (i % 3) * .009, drop(420 + 46 * i + 90 * (i % 2)) * (.55 + .05 * (i % 4))) for i in range(10)], (0, air(.42, 500, 2100, .4) * .14)), .34, .10, .2),
 }
 
 os.makedirs(out, exist_ok=True)

@@ -40,7 +40,7 @@ var SETTINGS = [
   ['Mail to', '', 'Empty: the owner of this Sheet'],
 ];
 // Nicer names for games. One that is not here gets a column too, under the name the app sends.
-var GAMES = { ludo: 'Ludo', ulta: 'Rewind', doodle: 'Doodle', tower: 'Tower', '2048': '2048', hexgl: 'HexGL', maze: 'Maze', bingo: 'Bingo', ttt: 'Tic Tac Toe', rps: 'Stone Paper Scissors', guess: 'Guess the Number' };
+var GAMES = { ludo: 'Ludo', snakes: 'Snakes & Ladders', sort: 'Sharbat', ulta: 'Rewind', doodle: 'Doodle', tower: 'Tower', '2048': '2048', hexgl: 'HexGL', maze: 'Maze', bingo: 'Bingo', ttt: 'Tic Tac Toe', rps: 'Stone Paper Scissors', guess: 'Guess the Number' };
 var MADE = '2', LIVE = 10, MOST_GAMES = 40; // LIVE: minutes since last seen that count as "now"
 
 var TABS = {
@@ -72,7 +72,7 @@ function doPost(e) {
   if (!lock.tryLock(20000)) return reply_({ ok: false });
   try {
     ready_();
-    var who = { id: b.id, name: text_(b.name, 24) || 'Someone', country: /^[A-Z]{2}$/.test(b.country) ? b.country : '', android: text_(b.android, 8), version: text_(b.version, 12) };
+    var who = { id: b.id, name: text_(b.name, 24) || 'Someone', country: /^[A-Z]{2}$/.test(b.country) ? b.country : '', android: text_(b.android, 32), version: text_(b.version, 12) };
     if (b.rate) rate_(who, b.rate);
     if (b.days) days_(who, b.days);
     if (b.feedback && !feedback_(who, b.feedback)) return reply_({ ok: false });

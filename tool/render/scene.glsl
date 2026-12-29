@@ -412,6 +412,41 @@ vec2 thing(vec3 p){
   for(int i=0;i<3;i++){float k=i==0?-.75:i==1?1.55:3.6; vec3 b=w; b.xz*=rot(k); put(r,box(b-vec3(0,0,i==1?.53:.83),vec3(.055,.15,.13),.03),3.);}
   vec3 c=w-vec3(.42,.16,.70); put(r,length(c)-.20,8.); vec3 f=p-vec3(0,-.10,0); vec3 e=w-vec3(.42,.16,.70); e.yz*=rot(.80); face(r,e-vec3(0,.02,.185),.62);
   vec3 z=w-vec3(0,.10,0); z.yz*=rot(.62); z.z*=1.6; float d=ell(z,vec3(.17)); for(int i=0;i<5;i++){float t=float(i)*2.*PI/5.+PI*.5; d=smin(d,cone(z,vec3(0),vec3(cos(t),sin(t),0)*.27,.16,.07),.04);} put(r,d*.6,7.);
+#elif THING==23 // a coiled snake with a ladder behind it
+  vec3 l=p-vec3(.46,.12,-.62); l.xy*=rot(-.30); l.yz*=rot(.10);
+  for(int i=0;i<2;i++){float x=i==0?-.27:.27; put(r,cap(l,vec3(x,-1.05,0),vec3(x,.98,0),.072),7.);}
+  for(int i=0;i<5;i++){float y=-.72+.36*float(i); put(r,cap(l,vec3(-.27,y,0),vec3(.27,y,0),.056),7.);}
+  vec3 w=p-vec3(-.12,-.46,.10); w.yz*=rot(-.20);
+  float d=tor(w-vec3(0,-.20,0),.56,.215); d=smin(d,tor(w-vec3(.02,.13,0),.41,.195),.03);
+  d=smin(d,cone(w,vec3(-.40,.20,.05),vec3(-.10,.52,.0),.19,.18),.10); d=smin(d,cone(w,vec3(-.10,.52,0),vec3(.0,.80,.10),.18,.20),.12);
+  vec3 h=w-vec3(.02,1.00,.16); h.xy*=rot(.06); d=smin(d,ell(h,vec3(.43,.34,.37)),.10);
+  float tail=cone(w,vec3(.50,-.20,.28),vec3(.92,-.10,.40),.17,.05); d=smin(d,tail,.10);
+  float A=atan(w.x,w.z); float m=3.; if(w.y<.34&&sin(A*9.+w.y*3.)>.55)m=8.; put(r,d,m);
+  face(r,h-vec3(0,.03,.345),1.02);
+  vec3 k=h-vec3(.0,-.20,.36); put(r,cap(k,vec3(0,0,0),vec3(.0,-.09,.10),.026),10.); put(r,cap(sx(k),vec3(0,-.09,.10),vec3(.055,-.155,.13),.022),10.);
+#elif THING==24 // two glasses of sorted colours, the front one with a face
+  for(int i=0;i<2;i++){vec3 w=i==0?p-vec3(-.24,-.10,.18):p-vec3(.46,.10,-.42); w.xy*=rot(i==0?.10:-.20); w.yz*=rot(-.12); if(i==1)w/=.86; float R=length(w.xz);
+    float body=max(w.y-.62,smax(cap(w,vec3(0,-.52,0),vec3(0,.9,0),.42),-9.,.01)); float m; float y=w.y+.012*sin(w.x*9.);
+    if(i==0)m=y>.22?3.:y>-.22?8.:4.; else m=y>.05?10.:3.; float g=body-.0; vec2 q=vec2(g,m); if(i==1)q.x*=.86; if(q.x<r.x)r=q;
+    float rim=tor(w-vec3(0,.64,0),.415,.062); float glass=max(abs(R-.425)-.02,abs(w.y-.66)-.16)-.012; float t=min(rim+0.,1e3); t=min(tor(w-vec3(0,.86,0),.425,.055),glass); if(i==1)t*=.86; put(r,t,5.);
+    if(i==0)face(r,w-vec3(0,.06,.405),.98);}
+  vec3 s=p-vec3(-.10,.62,.10); s.xy*=rot(-.34); put(r,cap(s,vec3(0,-.1,0),vec3(0,.66,0),.052),10.);
+#elif THING==25 // a tower of three floors, the top one just landing
+  for(int i=0;i<3;i++){
+    vec3 c=i==0?vec3(.04,-.66,0):i==1?vec3(-.05,-.06,0):vec3(.10,.60,0); vec3 w=p-c; if(i==2)w.xy*=rot(.17); w.yz*=rot(-.16); w.xz*=rot(-.46);
+    put(r,box(w,vec3(.56,.255,.50),.07),i==1?8.:3.); put(r,box(w-vec3(0,.265,0),vec3(.62,.052,.56),.045),5.);
+    if(i==1){face(r,w-vec3(0,.02,.485),1.12);}
+    else for(int k=0;k<2;k++){vec3 q=w-vec3(k==0?-.25:.25,-.02,.50); put(r,smin(box(q-vec3(0,-.03,0),vec3(.115,.10,.03),.02),max(length(q.xy-vec2(0,.06))-.115,abs(q.z)-.03),.01),5.); q.z-=.02; put(r,smin(box(q-vec3(0,-.03,0),vec3(.080,.075,.03),.02),max(length(q.xy-vec2(0,.055))-.080,abs(q.z)-.03),.01),4.);}
+    for(int k=0;k<2;k++){vec3 q=w-vec3(-.56,-.02,k==0?-.20:.22); q.xz=q.zx; if(i!=1){put(r,box(q,vec3(.10,.13,.028),.03),5.); put(r,box(q,vec3(.066,.096,.045),.03),4.);}}
+  }
+  put(r,box(p-vec3(0,-1.0,0),vec3(.86,.045,.62),.045),10.);
+  for(int i=0;i<2;i++){vec3 q=p-vec3(i==0?-.62:.68,-.90,.36); put(r,length(q)-(i==0?.13:.10),10.);}
+#elif THING==26 // the winner's crown: a soft gold ring with five points, pearls and jewels
+  vec3 w=p-vec3(0,-.05,0); w.yz*=rot(-.30); float d=box(vec3(length(w.xz)-.68,w.y+.34,0),vec3(.115,.15,1.),.11);
+  for(int i=0;i<5;i++){float a=float(i)*2.*PI/5.+PI*.5; vec3 o=vec3(cos(a),0,sin(a)); d=smin(d,cone(w,o*.66+vec3(0,-.26,0),o*.86+vec3(0,.44,0),.25,.075),.13); put(r,length(w-o*.88-vec3(0,.54,0))-.125,5.);
+    float b=a+PI/5.; vec3 g=w-vec3(cos(b),0,sin(b))*.80-vec3(0,-.33,0); put(r,length(g)-.082,8.); g=w-o*.80-vec3(0,-.33,0); put(r,length(g)-.105,3.);}
+  put(r,d*.8,7.);
+  put(r,ell(w-vec3(0,-.22,0),vec3(.60,.34,.60)),4.);
 #elif THING==8 // the logo: three friends in a hug
   vec3 a=p-vec3(0,-.46,.30); float d=ell(a,vec3(.66,.62,.52)); d=smin(d,ell(a-vec3(0,-.35,0),vec3(.74,.45,.52)),.2); put(r,d,3.);
   face(r,a-vec3(0,.07,.515),1.22);

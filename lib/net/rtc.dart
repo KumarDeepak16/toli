@@ -7,7 +7,7 @@ import 'code.dart';
 import 'link.dart';
 import 'relay.dart';
 
-// STUN only tells a phone its own public address. No TURN: data never takes a detour through a server.
+// STUN only tells a phone its own public address. Where that is not enough, see broker.dart.
 const _config = {
   'iceServers': [
     {
@@ -36,6 +36,9 @@ class RtcLink implements Link {
   bool _closed = false;
 
   @override
+  bool get relayed => false;
+
+  @override
   Stream<Uint8List> get incoming => _in.stream;
 
   @override
@@ -54,11 +57,15 @@ class RtcLink implements Link {
   }
 }
 
-/// Waits for the network paths, but not forever: some are slow to answer.
+/// Waits for the network paths, but not forever: some are slow to answer. Once the public
+/// address is known the rest rarely adds anything, so a short moment later it goes on.
 Future<RTCSessionDescription> _gathered(RTCPeerConnection pc, RTCSessionDescription local) async {
   final done = Completer<void>();
   pc.onIceGatheringState = (s) {
     if (s == RTCIceGatheringState.RTCIceGatheringStateComplete && !done.isCompleted) done.complete();
+  };
+  pc.onIceCandidate = (c) {
+    if (c.candidate?.contains(' srflx ') ?? false) Timer(const Duration(milliseconds: 250), () => done.isCompleted ? null : done.complete());
   };
   await pc.setLocalDescription(local);
   await done.future.timeout(const Duration(milliseconds: 2500), onTimeout: () {});
@@ -100,7 +107,7 @@ Future<Link?> rtcDial(RoomKeys keys) async {
     final offer = await _gathered(pc, await pc.createOffer({}));
     if (!await relay.post('host', {'sid': sid, 'sdp': offer.sdp})) throw TimeoutException('No relay');
     // Relays keep nothing, so a host that was just reconnecting misses a single knock.
-    again = Timer.periodic(const Duration(seconds: 4), (_) => answer.isCompleted ? null : relay.post('host', {'sid': sid, 'sdp': offer.sdp}));
+    again = Timer.periodic(const Duration(seconds: 4), (_) => answer.isCompleted ? null : relay.post('host', {'sid': sid, 'sdp': offer.sdp}, again: true));
     final a = await answer.future.timeout(const Duration(seconds: 12));
     await pc.setRemoteDescription(RTCSessionDescription(a['sdp'] as String, 'answer'));
     return await _opened(pc, ch);

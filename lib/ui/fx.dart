@@ -44,11 +44,6 @@ class Fx {
         if (called.length > a) {
           Sound.play('pop');
         }
-      case 'guess':
-        final a = (was?['tries'] as List?)?.length ?? 0, tries = g['tries'] as List;
-        if (tries.length > a) {
-          Sound.play('place');
-        }
       case 'rps':
         if (g['show'] == true && was?['show'] != true) {
           Sound.play('roll');
@@ -61,10 +56,7 @@ class Fx {
         }
       case 'doodle':
         final step = g['step'];
-        if (step == was?['step']) {
-          if (g['revote'] == true && was?['revote'] != true) Sound.play('boing');
-          return;
-        }
+        if (step == was?['step']) return;
         if (step == 'draw') {
           Sound.play('roll');
           if (!Device.inFront) Device.notify('Time to draw', '${g['word']}');
@@ -82,20 +74,22 @@ class Fx {
 
   void _end(MatchView m, bool playing, String me) {
     final last = m.phase == Phase.matchEnd;
-    // Rewind ends a round with the song itself.
-    final clip = m.kind != 'ulta' || last;
     final w = last ? m.champs : m.winners ?? const [];
-    if (w.isEmpty) {
+    if (m.all.length == 1) {
+      // Alone there is only your own best to beat.
+      Sound.play(newBest.value ? 'win' : 'draw');
+      if (newBest.value) Sound.own('win', after: 350);
+    } else if (w.isEmpty) {
       Sound.play('boing');
-      if (clip) Sound.own('any', after: 350);
+      Sound.own('any', after: 350);
     } else if (w.contains(me)) {
       Sound.play('win');
       Buzz.solid();
-      if (clip) Sound.own('win', after: 350);
+      Sound.own('win', after: 350);
     } else if (playing) {
       Sound.play(last ? 'trombone' : 'lose');
       Buzz.bad();
-      if (clip) Sound.own('lose', after: last ? 1500 : 350);
+      Sound.own('lose', after: last ? 1500 : 350);
     } else {
       Sound.play('win');
     }

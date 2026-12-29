@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../core/usage.dart';
 import '../main.dart';
 import '../net/room.dart';
 import 'buddy.dart';
@@ -245,6 +246,14 @@ class _ProfileEditState extends State<ProfileEdit> {
                                 SizedBox(width: 124, child: Pill(widget.first ? "Let's go" : 'Save', onTap: _spinning ? null : _save)),
                               ],
                             ),
+                            if (widget.first && Usage.url.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                'Toli counts each new phone once: country and model, no name.',
+                                textAlign: TextAlign.center,
+                                style: T.body(12.5, color: C.dim),
+                              ),
+                            ],
                           ],
                         ),
                       ),
