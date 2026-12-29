@@ -75,6 +75,10 @@ class _SortViewState extends State<SortView> with SingleTickerProviderStateMixin
   Map<String, Json> get _places => {for (final e in (_g['places'] as Map).entries) e.key as String: (e.value as Map).cast()};
   String get _me => widget.room.me.id;
   int get _tables => _g['tables'] as int;
+
+  /// Alone the tables never end, each with other drinks. This is how many are done.
+  int? get _up => _g['up'] as int?;
+  bool _new = false;
   bool get _playing => _places.containsKey(_me);
   int get _done => _places[_me]?['done'] as int? ?? 0;
   bool get _over => widget.m.phase != Phase.play || !_playing || _done == _tables || _places[_me]?['out'] == true;
@@ -111,6 +115,7 @@ class _SortViewState extends State<SortView> with SingleTickerProviderStateMixin
     for (final MapEntry(:key, :value) in _places.entries) {
       if (key != _me && value['done'] != was[key]) Sound.play('pop', .7);
     }
+    if (_up case final n? when n != old.m.g!['up']) store.beat('sharbat', n);
     if (_playing) _check();
   }
 
@@ -131,6 +136,10 @@ class _SortViewState extends State<SortView> with SingleTickerProviderStateMixin
     _sent = _g['n'] as int;
     final right = _glassesOf(_g);
     if ('$right' == '$_now') return;
+    if (_new) {
+      _new = false;
+      return setState(_lay);
+    }
     _now = right;
     _back.clear();
     _pours.clear();
@@ -286,6 +295,14 @@ class _SortViewState extends State<SortView> with SingleTickerProviderStateMixin
     _run();
   }
 
+  void _another() {
+    if (_over || _moving || Sort.sorted(_now)) return;
+    _new = true;
+    _sent++;
+    _still();
+    widget.room.act(const {'new': true});
+  }
+
   Future<void> _give() async {
     if (_over) return;
     if (!await confirm(context, 'Give up?', 'Tables you finished still count.', 'Give up')) return;
@@ -307,10 +324,17 @@ class _SortViewState extends State<SortView> with SingleTickerProviderStateMixin
         if (!solo) ...[_Race(widget.m, widget.room, places, _tables), const SizedBox(height: 8)],
         Row(
           children: [
-            Expanded(child: Text(_playing ? 'Table ${min(_table + 1, _tables)} of $_tables' : 'They are sorting', style: T.display(23))),
-            const Icon(SolarIconsOutline.clockCircle, size: 19),
-            const SizedBox(width: 6),
-            Text(clockText(finished ? me['ms'] as int : _ran), style: T.count(23)),
+            Expanded(
+              child: Text(
+                _up != null ? '${_now.length - Sort.spare} sharbats' : (_playing ? 'Table ${min(_table + 1, _tables)} of $_tables' : 'They are sorting'),
+                style: T.display(23),
+              ),
+            ),
+            if (_up == null) ...[
+              const Icon(SolarIconsOutline.clockCircle, size: 19),
+              const SizedBox(width: 6),
+              Text(clockText(finished ? me['ms'] as int : _ran), style: T.count(23)),
+            ],
           ],
         ),
         Expanded(
@@ -373,7 +397,10 @@ class _SortViewState extends State<SortView> with SingleTickerProviderStateMixin
                   children: [
                     Pill('Undo', icon: SolarIconsBold.undoLeft, small: true, wide: false, color: C.paper, onTap: _undo),
                     Pill('Start over', icon: SolarIconsBold.restart, small: true, wide: false, color: C.paper, onTap: _again),
-                    Pill('Give up', icon: SolarIconsBold.flag, small: true, wide: false, color: C.coral, onTap: _give),
+                    if (_up != null)
+                      Pill('New one', icon: SolarIconsBold.shuffle, small: true, wide: false, color: C.paper, onTap: _another)
+                    else
+                      Pill('Give up', icon: SolarIconsBold.flag, small: true, wide: false, color: C.coral, onTap: _give),
                   ],
                 ),
               ),

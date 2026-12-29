@@ -323,13 +323,16 @@ class _Row extends StatelessWidget {
         pad: const EdgeInsets.fromLTRB(10, 9, 14, 9),
         child: Row(
           children: [
-            GameArt(m.kind, size: 48),
+            if (isGame(m.kind))
+              GameArt(m.kind, size: 48)
+            else
+              const SizedBox.square(dimension: 48, child: Icon(SolarIconsBold.gamepad, size: 30, color: C.dim)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(infoOf(m.kind).name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(16, weight: 650)),
+                  Text(nameOfGame(m.kind), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(16, weight: 650)),
                   Text(
                     m.players.length > 3 ? '$scores and ${m.players.length - 3} more' : scores,
                     maxLines: 1,

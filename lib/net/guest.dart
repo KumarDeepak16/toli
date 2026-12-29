@@ -126,6 +126,7 @@ class GuestRoom extends Room {
       'look': me.look,
       'played': me.played,
       'won': me.won,
+      'tied': me.tied,
       'score': me.score,
       'no': me.no,
       'seq': chat.lastSeq,

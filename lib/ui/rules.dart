@@ -22,14 +22,14 @@ const _rules = {
     'Three misses and you are out. The last one builds on, then the most points win. Alone you play for your own best.',
   ],
   'snakes': [
-    'Tap the die and walk. A six rolls again, three sixes in a row lose the turn.',
+    'A 1 or a 6 lets you onto the board. A six rolls again, three sixes in a row lose the turn.',
     'A ladder takes you up. A snake swallows you and lets you out at its tail.',
-    'First on 100 wins, with the exact number. The snakes lie somewhere else every time.',
+    'First on 100 wins, with the exact number, and a long one waits on 99. The snakes lie somewhere else every time.',
   ],
   'sort': [
     'Tap a glass, then the one to pour into. A colour only goes on the same colour, or into an empty glass.',
-    'Fill every glass with one colour. There are three tables, each harder, and everybody gets the same ones.',
-    'Most tables wins, then the least time. Stuck? Undo, start over, or give up.',
+    'Fill every glass with one colour. Alone it goes on and on, with more sharbats each time.',
+    'With others there are three tables, the same for all. Most tables wins, then the least time.',
   ],
   'bingo': [
     'Shuffle your card of 1 to 25, or swap numbers, then lock it.',

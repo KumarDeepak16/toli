@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' show instantiateImageCodec;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +9,7 @@ import 'package:toli/core/app.dart';
 import 'package:toli/core/store.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/main.dart';
+import 'package:toli/net/bell.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/about.dart';
@@ -14,10 +18,13 @@ import 'package:toli/ui/home.dart';
 import 'package:toli/ui/invite.dart';
 import 'package:toli/ui/rules.dart';
 import 'package:toli/ui/kit.dart';
+import 'package:toli/ui/player_card.dart';
 import 'package:toli/ui/profile.dart';
 import 'package:toli/ui/room_screen.dart';
+import 'package:toli/ui/rooms.dart';
 import 'package:toli/ui/setup.dart';
 import 'package:toli/ui/splash.dart';
+import 'package:toli/ui/story.dart';
 
 import 'package:toli/net/talk.dart';
 
@@ -194,6 +201,23 @@ void main() {
       );
     }
     await shoot(t, '06-stats', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.chart)));
+    // Matches of games that have left the app are still in the past.
+    for (final (i, k) in ['ulta', '2048', 'something'].indexed) {
+      final m = play('rps', all.take(2).toList(), (m) => m.phase == Phase.matchEnd, seed: i);
+      store.addMatch(MatchView(m.view(h.me.id, 0)..['kind'] = k), [for (final id in m.all) h.player(id)!], 'x', h.me.id);
+    }
+    await shoot(
+      t,
+      '06-stats-gone',
+      () => const Home(),
+      then: (t) async {
+        await t.tap(find.byIcon(SolarIconsOutline.chart));
+        await t.pump(const Duration(seconds: 1));
+        await t.dragUntilVisible(find.text('Rewind'), find.byType(Scrollable).first, const Offset(0, -200));
+        expect(find.text('2048'), findsOneWidget);
+        expect(find.text('Old game'), findsOneWidget);
+      },
+    );
     await shoot(t, '07-settings', () => const Home(), then: (t) => t.tap(find.byIcon(SolarIconsOutline.settings)));
     await shoot(t, '08-about', () => const AboutScreen());
     await shoot(
@@ -271,6 +295,62 @@ void main() {
     toastKey.currentState!.drop(a);
     await t.pump();
     expect(up(), isFalse);
+  });
+  testWidgets('who somebody is, and a picture to share', (t) async {
+    host(1);
+    final person = Player('x' * 32, 'Asha', friends[0].look, played: 14, won: 8, tied: 1, score: 320),
+        bot = Player('y' * 32, rivals[1].name, rivals[1].look, level: 1);
+    Widget button(void Function(BuildContext) f) => Builder(
+      builder: (c) => Scaffold(
+        body: Center(child: Pill('open', onTap: () => f(c))),
+      ),
+    );
+    await shoot(
+      t,
+      '04-person',
+      () => button((c) => showPlayer(c, person)),
+      then: (t) async {
+        await t.tap(find.text('open'));
+        await t.pump(const Duration(seconds: 1));
+        for (final s in ['14', '57%', '36%']) {
+          expect(find.text(s), findsOneWidget);
+        }
+      },
+    );
+    await shoot(
+      t,
+      '04-bot',
+      () => button((c) => showPlayer(c, bot)),
+      then: (t) async {
+        await t.tap(find.text('open'));
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text('AI bot, medium'), findsOneWidget);
+      },
+    );
+    final me = store.profile!;
+    final Story story = (
+      look: me.look,
+      title: 'Wwwwwwwwwwwwww wants you in the gang',
+      code: prettyNumber(me.no!),
+      link: tagLink(me),
+      hint: 'x',
+      text: tagText(me),
+    );
+    final png = (await t.runAsync(() => storyPicture(story)))!;
+    File('build/shots/story.png').writeAsBytesSync(png);
+    final codec = (await t.runAsync(() => instantiateImageCodec(png)))!, img = (await t.runAsync(codec.getNextFrame))!.image;
+    expect((img.width, img.height), (1080, 1920));
+    await shoot(
+      t,
+      '05-story',
+      () => button((c) => showStory(c, story)),
+      then: (t) async {
+        await t.tap(find.text('open'));
+        await t.pump();
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+        await t.pump(const Duration(seconds: 1));
+      },
+    );
   });
   testWidgets('one room for each phone, and friends to ping', (t) async {
     final a = friends[0], b = friends[1];

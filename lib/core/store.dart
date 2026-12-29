@@ -26,7 +26,13 @@ class Store {
         // First run, or a write was cut short: the backup is tried next.
       }
     }
-    return Store(dir, j);
+    return Store(dir, j).._migrate();
+  }
+
+  /// Brings what an older version saved up to date. Each step only fills in what is missing.
+  void _migrate() {
+    // Ties have a count of their own since 1.3.1. Before that they were only in the matches.
+    _j['tied'] ??= history.where((m) => _tie(m.champs, m.players.length)).length;
   }
 
   final Directory dir;
@@ -55,6 +61,7 @@ class Store {
     return p
       ..played = _count('played')
       ..won = _count('won')
+      ..tied = _count('tied')
       ..score = _count('score')
       ..no = number;
   }
@@ -237,6 +244,8 @@ class Store {
 
   List<PastMatch> get history => [for (final h in _j['history'] as List? ?? const []) ?PastMatch.parse(h)];
 
+  static bool _tie(List<String> champs, int players) => champs.isEmpty && players > 1;
+
   /// Saves a match and adds its points. Returns the points earned.
   int addMatch(MatchView m, List<Player> players, String log, String me) {
     final won = m.champs.contains(me);
@@ -258,6 +267,7 @@ class Store {
     _j['score'] = _count('score') + points;
     _j['played'] = _count('played') + 1;
     if (won) _j['won'] = _count('won') + 1;
+    if (_tie(m.champs, players.length)) _j['tied'] = _count('tied') + 1;
     final list = [...?(_j['history'] as List?)];
     list.insert(0, {
       'kind': m.kind,
@@ -275,7 +285,7 @@ class Store {
   }
 
   void clearHistory() {
-    for (final k in ['history', 'score', 'played', 'won', 'rooms', 'best']) {
+    for (final k in ['history', 'score', 'played', 'won', 'tied', 'rooms', 'best']) {
       _j[k] = null;
     }
     _save();

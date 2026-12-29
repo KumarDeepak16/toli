@@ -16,7 +16,7 @@ part 'guest.dart';
 part 'host.dart';
 
 const maxPlayers = 8;
-const protocol = 7;
+const protocol = 8;
 
 const _tooBig = 'Too big without a direct line. Try the same Wi-Fi';
 
@@ -32,7 +32,7 @@ enum Net { off, opening, live, joining, reconnecting, lost, closed }
 enum Out { closed, denied, oldMe, oldHost }
 
 class Player {
-  Player(this.id, this.name, this.look, {this.level, this.online = true, this.played = 0, this.won = 0, this.score = 0, this.no});
+  Player(this.id, this.name, this.look, {this.level, this.online = true, this.played = 0, this.won = 0, this.tied = 0, this.score = 0, this.no});
   final String id;
   String name;
 
@@ -44,13 +44,13 @@ class Player {
   bool online;
 
   /// Their record, as their own phone tells it. Just for show.
-  int played, won, score;
+  int played, won, tied, score;
 
   /// Their Toli number, to ping them later. See [cleanNumber].
   String? no;
   bool get isBot => level != null;
 
-  Json toJson() => {'id': id, 'name': name, 'look': look, 'level': ?level, 'on': online, 'played': played, 'won': won, 'score': score, 'no': ?no};
+  Json toJson() => {'id': id, 'name': name, 'look': look, 'level': ?level, 'on': online, 'played': played, 'won': won, 'tied': tied, 'score': score, 'no': ?no};
 
   static Player? parse(Object? j) {
     if (j is! Map || j['id'] is! String) return null;
@@ -65,6 +65,7 @@ class Player {
       online: j['on'] != false,
       played: count(j['played']),
       won: count(j['won']),
+      tied: count(j['tied']),
       score: count(j['score']),
       no: cleanNumber(j['no']),
     );

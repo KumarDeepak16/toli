@@ -222,6 +222,7 @@ void main() {
   testWidgets('snakes and ladders: the board, a bite and a climb play without a hitch', (t) async {
     Snakes g(Match m) => m.game as Snakes;
     await show(t, '19-snakes', 'snakes', 3, (m) => playing(m) && g(m).step == 'roll' && g(m).moves > 14);
+    await show(t, '19-snakes-start', 'snakes', 5, (m) => playing(m) && g(m).step == 'roll' && g(m).moves > 1, on: ['small', 'phone']);
     await t.runAsync(loadArt);
     final h = StageHost(store.profile!, stageFiles())..put(people: friends.take(2).toList());
     currentRoom.value = h;
@@ -274,6 +275,8 @@ void main() {
   testWidgets('sharbat: pour, take back, finish a table, give up', (t) async {
     Sort g(Match m) => m.game as Sort;
     await show(t, '20-sort', 'sort', 3, (m) => playing(m));
+    await show(t, '20-sort-alone', 'sort', 0, (m) => playing(m), opts: {'up': 1}, on: ['small', 'phone']);
+    expect(find.textContaining('Table'), findsNothing);
     await show(t, '20-sort-hard', 'sort', 7, (m) => playing(m), opts: {'level': 2}, on: ['small', 'phone']);
     await t.runAsync(loadArt);
     final h = _Live(store.profile!, stageFiles())..put(people: friends.take(1).toList());
@@ -340,6 +343,97 @@ void main() {
     expect(find.text('One is still sorting'), findsOneWidget);
     sem.dispose();
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 8));
+  });
+  testWidgets('sharbat alone: table after table, each with more, and it is remembered', (t) async {
+    await t.runAsync(loadArt);
+    final h = _Live(store.profile!, stageFiles())..put(people: []);
+    currentRoom.value = h;
+    final m = Match(id: 'live', kind: 'sort', bestOf: 1, opts: const {'up': 0}, seats: [h.me.id], bots: {}, rng: Random(4))..begin(0);
+    m.wake(m.wakeAt!);
+    h
+      ..m = m
+      ..put(m: m);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: theme(),
+        home: const Toaster(child: RoomScreen()),
+      ),
+    );
+    Future<void> wait(int ms) async {
+      for (var i = 0; i < ms; i += 50) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await wait(1200);
+    final sem = t.ensureSemantics(), g = m.game as Sort;
+    for (var table = 0; table < 3; table++) {
+      expect(find.text('${3 + table} sharbats'), findsOneWidget);
+      if (table == 1) {
+        final was = '${g.tables.last}';
+        await t.tap(find.text('New one'));
+        await wait(900);
+        expect('${g.tables.last}', isNot(was));
+      }
+      for (final (a, b) in Sort.solve(g.tables.last)!) {
+        for (final i in [a, b]) {
+          final n = find.semantics.byLabel(RegExp('^Glass ${i + 1},')).evaluate().single;
+          t.binding.performSemanticsAction(SemanticsActionEvent(type: SemanticsAction.tap, nodeId: n.id, viewId: t.view.viewId));
+          await t.pump();
+        }
+        await wait(620);
+      }
+      await wait(1700);
+      expect(store.best('sharbat'), table + 1);
+    }
+    expect(find.textContaining('Table'), findsNothing);
+    expect(m.phase, Phase.play);
+    sem.dispose();
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 8));
+  });
+  testWidgets('the ball of words turns under the finger, never ends, and a tap picks', (t) async {
+    await t.runAsync(loadArt);
+    final h = _Live(store.profile!, stageFiles())..put(people: friends.take(1).toList());
+    currentRoom.value = h;
+    final m = Match(id: 'live', kind: 'doodle', bestOf: 1, opts: {}, seats: [for (final p in h.players.value) p.id], bots: {}, rng: Random(4))..begin(0);
+    m.wake(m.wakeAt!);
+    h
+      ..m = m
+      ..put(m: m);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: theme(),
+        home: const Toaster(child: RoomScreen()),
+      ),
+    );
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    final ball = find.byType(Flow), size = t.getSize(ball), mid = t.getCenter(ball);
+    expect(size.height, greaterThan(200));
+    for (final by in const [Offset(-300, 40), Offset(120, -260), Offset(-400, -300)]) {
+      for (var i = 0; i < 6; i++) {
+        await t.dragFrom(mid, by);
+        await t.pump(const Duration(milliseconds: 60));
+      }
+    }
+    expect(t.takeException(), isNull);
+    // Hold it still, then tap whatever is in the middle.
+    await t.pump(const Duration(milliseconds: 50));
+    String? word;
+    for (var dy = 0.0; dy < 60 && word == null; dy += 12) {
+      for (var dx = 0.0; dx < 120 && word == null; dx += 20) {
+        await t.tapAt(mid + Offset(dx, dy));
+        await t.pump();
+        word = h.sent.lastOrNull?['word'] as String?;
+      }
+    }
+    expect(words, contains(word));
+    expect((m.game as Doodle).word, word);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 8));
   });

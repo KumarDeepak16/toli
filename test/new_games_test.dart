@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/games/doodle.dart';
+import 'package:toli/games/game.dart';
 import 'package:toli/games/sketches.dart';
 import 'package:toli/ui/theme.dart';
 import 'package:toli/games/snakes.dart';
@@ -14,7 +15,8 @@ void main() {
     for (var seed = 0; seed < 300; seed++) {
       final (snakes, ladders) = Snakes.lay(Random(seed));
       boards.add('$snakes$ladders');
-      expect(snakes.length, greaterThanOrEqualTo(6));
+      expect(snakes.length, greaterThanOrEqualTo(7));
+      expect(Snakes.spot(99).$2 - Snakes.spot(snakes[99]!).$2, greaterThan(3), reason: 'a long one right before the end');
       expect(ladders.length, greaterThanOrEqualTo(7));
       final ends = [...snakes.keys, ...snakes.values, ...ladders.keys, ...ladders.values];
       expect(ends.toSet(), hasLength(ends.length), reason: 'nothing leads into something else');
@@ -31,7 +33,7 @@ void main() {
   });
 
   test('snakes: bites, climbs, the exact end, three sixes, and how long it takes', () {
-    var turns = 0, bites = 0, climbs = 0;
+    var turns = 0, bites = 0, climbs = 0, outs = 0;
     for (var seed = 0; seed < 200; seed++) {
       final g = Snakes(['a', 'b', 'c'], Random(seed))..start(0);
       expect(g.act('b', {'roll': true}, 0), isNotNull);
@@ -44,8 +46,14 @@ void main() {
         } else {
           g.timeout(0);
         }
+        if (g.stuck == 'out') {
+          outs++;
+          expect((from, g.at[p]), (0, 0));
+          expect(g.die, isNot(anyOf(1, 6)));
+        }
         if (g.moves == was) continue;
-        final to = from + g.die!, end = g.at[p]!;
+        if (from == 0) expect(g.die, anyOf(1, 6));
+        final to = from == 0 ? 1 : from + g.die!, end = g.at[p]!;
         expect(end, g.snakes[to] ?? g.ladders[to] ?? to);
         if (end < to) bites++;
         if (end > to) climbs++;
@@ -54,8 +62,9 @@ void main() {
     }
     expect(bites, greaterThan(200));
     expect(climbs, greaterThan(200));
+    expect(outs, greaterThan(200));
     // Three players, about two and a half seconds a turn.
-    expect(turns / 200, inInclusiveRange(35, 110));
+    expect(turns / 200, inInclusiveRange(35, 150));
   });
 
   test('snakes: someone leaves on their turn', () {
@@ -150,6 +159,27 @@ void main() {
     }
   });
 
+  test('sharbat alone: it never ends, brings more colours, and another table when asked', () {
+    final m = Match(id: 'x', kind: 'sort', bestOf: 1, opts: const {'up': 6}, seats: ['a'], bots: const {}, rng: Random(2))..begin(0);
+    m.wake(m.wakeAt!);
+    final g = m.game as Sort;
+    expect(m.wakeAt, isNull, reason: 'no clock');
+    for (var i = 0; i < 6; i++) {
+      final v = g.view('a');
+      expect(v['up'], 6 + i);
+      final n = (v['glasses'] as List).length - Sort.spare;
+      expect(n, i < 2 ? 9 + i : inInclusiveRange(6, 11));
+      if (i == 0) {
+        g.act('a', {'new': true}, 1);
+        expect((g.view('a')['glasses'] as List), hasLength(n + Sort.spare));
+        expect('${g.view('a')['glasses']}', isNot('${v['glasses']}'));
+      }
+      table(g, 'a', 100 + i);
+      expect(g.winners, isNull);
+    }
+    expect(Sort(['a'], Random(1), up: 0).tables.single, hasLength(3 + Sort.spare));
+  });
+
   test('sharbat: every CPU gets there, stronger ones sooner', () {
     double run(int level) {
       var steps = 0;
@@ -175,9 +205,9 @@ void main() {
       final g = Doodle(['a', 'b'], Random(1), secs: 30, humans: 2)..start(0);
       expect(g.act('a', {'word': w}, 0), isNull, reason: w);
     }
-    expect(Doodle(['a', 'b'], Random(1), secs: 30, humans: 2).ideas, hasLength(24));
+    expect(Doodle(['a', 'b'], Random(1), secs: 30, humans: 2).ideas, unorderedEquals(words));
     final cpu = Doodle(['a', 'b'], Random(1), secs: 30, humans: 1).ideas;
-    expect(cpu.length, greaterThan(15));
+    expect(cpu.length, greaterThan(50));
     expect(cpu.where((w) => sketchFor(w) == null), isEmpty);
     expect((sketchFor('Flower pot'), sketchFor('hot chai'), sketchFor('Scatter')), ('Flower', 'Cutting chai', null));
     expect(C.pens, hasLength(Doodle.eraser), reason: 'a colour for every pen');

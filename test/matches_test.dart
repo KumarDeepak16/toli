@@ -22,7 +22,8 @@ void main() {
   test('every game finishes: CPUs, idle people, mixes, all lengths', () {
     for (final g in games) {
       for (final n in [
-        if (g.solo) 1,
+        // Sharbat alone goes on for as long as the player likes.
+        if (g.solo && g.kind != 'sort') 1,
         2,
         if (g.max > 2) ...[3, g.max],
       ]) {

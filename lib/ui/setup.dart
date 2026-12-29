@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
+import '../core/app.dart';
 import '../games/game.dart';
 import '../net/room.dart';
 import 'art.dart';
@@ -71,11 +72,20 @@ class _SetupSheetState extends State<SetupSheet> {
     });
   }
 
+  /// Sharbat alone goes on where it was left, so there is no level to pick.
+  bool get _endless => g.kind == 'sort' && (widget.solo ? _cpus == 0 : _seats.length == 1);
+
   void _go() {
-    final s = Setup(_bestOf, _opts, _cpus, _level, [
-      for (final p in _here)
-        if (_seats.contains(p.id)) p.id,
-    ]);
+    final s = Setup(
+      _bestOf,
+      {..._opts, if (_endless) 'up': store.best('sharbat') ?? 0},
+      _cpus,
+      _level,
+      [
+        for (final p in _here)
+          if (_seats.contains(p.id)) p.id,
+      ],
+    );
     _last[g.kind] = s;
     Navigator.pop(context, s);
   }
@@ -174,7 +184,7 @@ class _SetupSheetState extends State<SetupSheet> {
           label('Best of'),
           Choice([for (final b in g.rounds) '$b'], g.rounds.indexOf(_bestOf), (i) => setState(() => _bestOf = g.rounds[i])),
         ],
-        for (final e in g.options.entries) ...[
+        for (final e in _endless ? const <MapEntry<String, (String, List<int>, List<String>)>>[] : g.options.entries) ...[
           label(e.value.$1),
           Choice(e.value.$3, e.value.$2.indexOf(_opts[e.key] as int), (i) => setState(() => _opts[e.key] = e.value.$2[i])),
         ],

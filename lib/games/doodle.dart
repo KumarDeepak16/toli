@@ -9,23 +9,24 @@ import 'sketches.dart';
 class Doodle extends Game {
   Doodle(super.seats, super.rng, {required this.secs, required this.humans}) {
     // With a CPU at the table only what it can draw.
-    final pool = [
+    ideas = [
       for (final w in humans < seats.length ? {...sketches.keys, ...words} : words)
         if (humans == seats.length || sketchFor(w) != null) w,
     ]..shuffle(rng);
-    ideas = pool.take(24).toList();
     for (final s in seats) {
       art[s] = [];
     }
   }
 
-  static const pickMs = 25000, readyMs = 3000, collectMs = 900, voteMs = 45000;
+  static const pickMs = 45000, readyMs = 3000, collectMs = 900, voteMs = 45000;
   static const even = 200, area = 400;
 
   /// The last colour is the eraser.
   static const colours = 25, eraser = 24, maxStrokes = 400, maxPoints = 30000;
 
   final int secs, humans;
+
+  /// All of them, in another order every round. The one who picks wanders through them.
   late final List<String> ideas;
   final Map<String, List<List<int>>> art = {};
   final Map<String, String> votes = {};

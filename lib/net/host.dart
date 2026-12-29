@@ -216,6 +216,7 @@ class HostRoom extends Room {
       p
         ..played = r.played
         ..won = r.won
+        ..tied = r.tied
         ..score = r.score
         ..no = r.no;
     }

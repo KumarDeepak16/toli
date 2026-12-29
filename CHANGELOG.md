@@ -2,6 +2,17 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.3.1
+
+- Fixed: Stats showed a grey box when you had played a game that is no longer in the app. Those matches are back, with their names
+- What earlier versions saved is now tested with every new one, so nothing gets lost or breaks after an update
+- Snakes & Ladders: a 1 or a 6 lets you onto the board, and a long snake waits on 99
+- Sharbat alone never ends: 3 sharbats, then 4, up to 11, always other colours. It goes on where you left it, and New one deals another table
+- Doodle: all the words on a ball you turn with your finger, in every direction. CPUs can draw three times as many
+- Tap anyone to see how many games they played, and how many they won and lost. Bots say that they are bots
+- Share your tag or your room as a picture with a QR code, made for stories and status
+- Everyone in a room needs this version
+
 ## 1.3.0
 
 - Snakes & Ladders for 2 to 6: a new board every time, snakes that bite, swallow you and let you out at the tail

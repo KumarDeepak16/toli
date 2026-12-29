@@ -6,6 +6,6 @@ An open-source web game that runs inside Toli, offline. `bridge.js` gives all ph
 |---|---|---|---|
 | `tower` | [Tower Game](https://github.com/iamkun/tower_game) | BMQB, iamkun | MIT, with cooljs (ISC) |
 
-`toli.js`, `path.js`, `index.html`, `base.css` and `bridge.js` are ours. Changes to other files are noted at their top.
+`index.html`, `base.css` and `bridge.js` are ours. Changes to other files are noted at their top.
 
 The pictures of Tower are the original ones, redrawn sharper; its floors come from [tool/render/tower](../../tool/render/tower/block.py).

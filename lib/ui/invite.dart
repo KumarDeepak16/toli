@@ -12,6 +12,7 @@ import '../net/room.dart';
 import 'buddy.dart';
 import 'kit.dart';
 import 'settings.dart';
+import 'story.dart';
 import 'theme.dart';
 
 String inviteText(Room r) => '${r.me.name} wants to play on Toli.\nTap to join the room:\n${inviteLink(r.code)}\n\nCode: ${prettyCode(r.code)}';
@@ -57,9 +58,16 @@ Future<void> showInvite(BuildContext context, Room r) => sheet<void>(
             child: _Way('Copy code', C.violet, const Icon(SolarIconsBold.copy, color: C.paper, size: 26), () => copyText(prettyCode(r.code), 'Code copied')),
           ),
           Expanded(
-            child: _Way('More', C.ink, const Icon(SolarIconsBold.share, color: C.paper, size: 26), () {
+            child: _Way('Story', C.pink, const Icon(SolarIconsBold.gallery, color: C.paper, size: 26), () {
               Navigator.pop(c);
-              SharePlus.instance.share(ShareParams(text: inviteText(r)));
+              showStory(context, (
+                look: r.me.look,
+                title: '${r.isHost ? r.me.name : 'The gang'} wants you in',
+                code: prettyCode(r.code),
+                link: inviteLink(r.code),
+                hint: 'Whoever scans it can come into the room.',
+                text: inviteText(r),
+              ));
             }),
           ),
         ],

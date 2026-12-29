@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
@@ -66,10 +67,12 @@ class _DoodleViewState extends State<DoodleView> {
     }
     return Column(
       children: [
-        const Status('You pick the word', sub: 'Everybody draws it'),
+        const Status('You pick the word', sub: 'Swipe around. Everybody draws it'),
         Expanded(
-          child: Center(
-            child: SingleChildScrollView(padding: const EdgeInsets.symmetric(vertical: 14), child: _Cloud(ideas, _choose)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            // From edge to edge, whatever the rest of the page leaves free.
+            child: OverflowBox(maxWidth: MediaQuery.sizeOf(context).width, child: _Cloud(ideas, _choose)),
           ),
         ),
         TextField(
@@ -98,7 +101,8 @@ class _DoodleViewState extends State<DoodleView> {
   }
 }
 
-/// Ideas as pills of different sizes that drift a little.
+/// All the words, on a ball that turns under the finger: large in the middle, small and tilted
+/// towards the edge. It goes round in every direction and never ends.
 class _Cloud extends StatefulWidget {
   const _Cloud(this.ideas, this.onPick);
   final List<String> ideas;
@@ -108,54 +112,171 @@ class _Cloud extends StatefulWidget {
 }
 
 class _CloudState extends State<_Cloud> with SingleTickerProviderStateMixin {
-  static const _sizes = [17.0, 13.5, 15.0, 13.0, 16.0, 14.0], _tilts = [-.03, .02, 0.0, .035, -.02];
   static const _tints = [Color(0xFFFFD66B), Color(0xFFFFB8D2), Color(0xFFBFD6FF), Color(0xFFB9EDCF), C.paper, Color(0xFFFFC9A8), Color(0xFFD8CBFF)];
-  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 7));
+  static const _row = 50.0, _pad = 15.0, _gap = 8.0;
+
+  /// It turns slowly by itself until someone touches it.
+  static const _drift = Offset(-16, -7);
+
+  late final Ticker _ticker = createTicker(_move);
+  final _at = ValueNotifier(Offset.zero);
+  Offset _speed = _drift;
+  Duration _last = Duration.zero;
+  bool _held = false;
+
+  Size? _for;
+  Size _world = Size.zero;
+  List<Offset> _spots = const [];
+  List<Widget> _pills = const [];
 
   @override
   void initState() {
     super.initState();
-    if (!Calm.on.value) _c.repeat();
+    _go();
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _ticker.dispose();
+    _at.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.center,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 6,
-    runSpacing: 8,
-    children: [
-      for (final (i, w) in widget.ideas.indexed)
-        Rise(
-          index: i,
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (_, child) {
-              final a = _c.value * 2 * pi + i * 1.7;
-              return Transform.translate(offset: Offset(sin(a) * 2.5, cos(a) * 3.5), child: child);
-            },
-            child: Transform.rotate(
-              angle: _tilts[i % _tilts.length],
-              child: Tap(
-                onTap: () => widget.onPick(w),
-                label: w,
-                child: Container(
-                  padding: EdgeInsets.symmetric(horizontal: _sizes[i % _sizes.length] * .8, vertical: _sizes[i % _sizes.length] * .56),
-                  decoration: lit(_tints[i % _tints.length], radius: 40),
-                  child: Text(w, style: T.body(_sizes[i % _sizes.length], weight: 680, height: 1.1)),
-                ),
-              ),
+  void _go() {
+    if (_ticker.isActive) return;
+    _last = Duration.zero;
+    _ticker.start();
+  }
+
+  void _move(Duration t) {
+    final s = min(.05, (t - _last).inMicroseconds / 1e6), rest = Calm.on.value ? Offset.zero : _drift;
+    _last = t;
+    if (_held) return;
+    _at.value += _speed * s;
+    _speed = Offset.lerp(_speed, rest, 1 - exp(-s * 2.6))!;
+    if (rest == Offset.zero && _speed.distance < 2) _ticker.stop();
+  }
+
+  /// Rows of words that close into a ring both ways. A short list repeats until it is full.
+  void _lay(Size view) {
+    final style = T.body(16, weight: 680, height: 1.1), scaler = MediaQuery.textScalerOf(context);
+    final wide = [
+      for (final w in widget.ideas)
+        (TextPainter(
+              text: TextSpan(text: w, style: style),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+            )..layout()).width.ceilToDouble() +
+            _pad * 2 +
+            _gap,
+    ];
+    final once = wide.fold(0.0, (a, b) => a + b), least = (view.height * 1.4 / _row).ceil() + 1, across = view.width * 1.4 + 180;
+    final times = max(1, (least * across / once).ceil()), total = once * times;
+    final rows = max(least, min((total / across).floor(), sqrt(total / _row).round()));
+    final lines = List.generate(rows, (_) => <int>[]), long = List.filled(rows, 0.0);
+    var sum = 0.0;
+    for (var i = 0; i < wide.length * times; i++) {
+      final r = min(rows - 1, sum * rows ~/ total);
+      lines[r].add(i % wide.length);
+      long[r] += wide[i % wide.length];
+      sum += wide[i % wide.length];
+    }
+    _world = Size(long.reduce(max), rows * _row);
+    _spots = [];
+    _pills = [];
+    for (final (r, line) in lines.indexed) {
+      if (line.isEmpty) continue;
+      final more = (_world.width - long[r]) / line.length;
+      var x = r * _world.width * .37;
+      for (final i in line) {
+        _spots.add(Offset(x + (wide[i] + more) / 2, r * _row));
+        x += wide[i] + more;
+        final w = widget.ideas[i];
+        _pills.add(
+          Tap(
+            onTap: () => widget.onPick(w),
+            label: w,
+            child: Container(
+              width: wide[i] - _gap,
+              height: _row - _gap - 4,
+              alignment: Alignment.center,
+              decoration: lit(_tints[(i + r) % _tints.length], radius: 22),
+              child: Text(w, maxLines: 1, softWrap: false, style: style),
             ),
           ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, b) {
+      if (_for != b.biggest) {
+        _for = b.biggest;
+        _lay(b.biggest);
+      }
+      return Listener(
+        onPointerDown: (_) => _held = true,
+        onPointerUp: (_) => _held = false,
+        onPointerCancel: (_) => _held = false,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (_) => _speed = Offset.zero,
+          onPanUpdate: (d) => _at.value += d.delta,
+          onPanEnd: (d) {
+            _speed = d.velocity.pixelsPerSecond;
+            _go();
+          },
+          child: Flow(delegate: _Ball(_at, _world, _spots), children: _pills),
         ),
-    ],
+      );
+    },
   );
+}
+
+class _Ball extends FlowDelegate {
+  _Ball(this.at, this.world, this.spots) : super(repaint: at);
+  final ValueNotifier<Offset> at;
+  final Size world;
+  final List<Offset> spots;
+
+  static double _wrap(double v, double full) => v - full * (v / full).roundToDouble();
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints c) => const BoxConstraints();
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final half = context.size.center(Offset.zero);
+    for (var i = 0; i < context.childCount; i++) {
+      final d = Offset(_wrap(spots[i].dx + at.value.dx, world.width), _wrap(spots[i].dy + at.value.dy, world.height));
+      final nx = d.dx / half.dx, ny = d.dy / half.dy, far = nx * nx + ny * ny;
+      if (far > 5) continue;
+      final k = 1.2 / (1 + .14 * far), size = context.getChildSize(i)!, x = d.dx * k, y = d.dy * k;
+      if (x.abs() - size.width * k / 2 > half.dx || y.abs() - size.height * k / 2 > half.dy) continue;
+      // Fades where the page above and below begins.
+      final edge = ((half.dy - y.abs()) / 34).clamp(0.0, 1.0);
+      if (edge == 0) continue;
+      context.paintChild(
+        i,
+        opacity: edge,
+        transform: Matrix4.identity()
+          ..translateByDouble(half.dx + x, half.dy + y, 0, 1)
+          ..multiply(
+            Matrix4.identity()
+              ..setEntry(3, 2, .0014)
+              ..rotateY(nx * .5)
+              ..rotateX(-ny * .5),
+          )
+          ..scaleByDouble(k, k, 1, 1)
+          ..translateByDouble(-size.width / 2, -size.height / 2, 0, 1),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Ball old) => old.spots != spots || old.world != world;
 }
 
 /// The whole screen is paper. Tools float on top.

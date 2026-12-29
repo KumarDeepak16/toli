@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
@@ -12,6 +11,7 @@ import 'buddy.dart';
 import 'invite.dart';
 import 'kit.dart';
 import 'settings.dart';
+import 'story.dart';
 import 'theme.dart';
 
 /// The friend to ping, or nobody: a room just to talk.
@@ -136,7 +136,17 @@ class _GangState extends State<_Gang> {
                 icon: SolarIconsBold.share,
                 small: true,
                 wide: false,
-                onTap: () => SharePlus.instance.share(ShareParams(text: tagText(store.profile!))),
+                onTap: () {
+                  final me = store.profile!;
+                  showStory(context, (
+                    look: me.look,
+                    title: '${me.name} wants you in the gang',
+                    code: mine,
+                    link: tagLink(me),
+                    hint: 'Whoever scans it becomes your friend and can ping you.',
+                    text: tagText(me),
+                  ));
+                },
               ),
             ],
           ),

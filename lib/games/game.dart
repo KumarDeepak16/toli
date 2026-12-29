@@ -122,6 +122,13 @@ const games = [
 
 GameInfo infoOf(String kind) => games.firstWhere((g) => g.kind == kind);
 
+bool isGame(String kind) => games.any((g) => g.kind == kind);
+
+/// The name of a game in saved matches, which can be older than the list of games.
+String nameOfGame(String kind) => isGame(kind)
+    ? infoOf(kind).name
+    : const {'ulta': 'Rewind', '2048': '2048', 'hexgl': 'HexGL', 'maze': 'Maze', 'guess': 'Guess the Number'}[kind] ?? 'Old game';
+
 enum Phase { intro, play, roundEnd, matchEnd }
 
 /// Best-of-N around a [Game]: rounds, scores, CPU moves and timers.
@@ -187,7 +194,7 @@ class Match {
       'bingo' => Bingo(order, rng, fast: opt('fast') == 1),
       'ttt' => TicTacToe(order, rng),
       'snakes' => Snakes(order, rng),
-      'sort' => Sort(order, rng, level: opt('level')),
+      'sort' => Sort(order, rng, level: opt('level'), up: order.length > 1 ? null : max(0, intOf(opts['up']) ?? 0)),
       'ludo' => Ludo(order, rng, pieces: opt('pieces')),
       'tower' => Arcade(order, rng, kind, secs: opt('secs'), humans: {...order.where((s) => !bots.containsKey(s))}),
       _ => Rps(order, rng),

@@ -24,7 +24,7 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 | **Ludo** | 2 to 4 | Roll, race, send rivals back, bring everyone home. Classic with 4 pieces or quick with 2 |
 | **Snakes & Ladders** | 2 to 6 | The snakes and ladders lie somewhere else every time. A snake swallows you and lets you out at its tail |
 | **Doodle** | 2 to 8 | One player picks a word, everybody draws it with brush, fill and shapes, the room votes |
-| **Sharbat** | 1 to 8 | Pour until every glass holds one colour. Three tables, the same for everyone, and the least time wins |
+| **Sharbat** | 1 to 8 | Pour until every glass holds one colour. Alone it never ends, with more colours each time. With friends the least time wins |
 | **Tower** | 1 to 8 | Drop floor on floor, all at once. Three misses and you are out, and the last one builds on. Alone you play for your own best |
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
 | **Tic Tac Toe** | 2 | Three in a row |
@@ -48,7 +48,7 @@ Every game has a CPU and short rules, and asks only what it needs before it star
 - **19 characters** with their own eyes, mouths, colours and headwear
 - **Levels and stats** that grow with every match
 - **Reconnect** after a lost signal. A room stays open while its host uses other apps, for up to three hours
-- **Ping a friend**: every phone has a Toli tag. Send yours as a link: one tap, and both phones have each other. Then ring at their phone while they have Toli open, and they are in with one tap
+- **Ping a friend**: every phone has a Toli tag. Send yours as a link, or as a picture with a QR code for your story: one tap, and both phones have each other. Then ring at their phone while they have Toli open, and they are in with one tap
 - **One room for each phone**, always with the same code and chat. The host can take anyone out with the cross on their picture
 - **Meme clips** for winners and losers after every round, none twice until all have played, and a board to send them mid-game
 - **Your own sounds**: record up to 3 seconds, name it, send it. It stays on your phone; a friend's phone fetches it once

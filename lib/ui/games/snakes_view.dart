@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 import '../../core/app.dart';
 import '../../games/game.dart';
@@ -15,8 +16,9 @@ import '../more.dart';
 import '../player_card.dart';
 import '../theme.dart';
 
-/// Middle of a square, on a board of 10 by 10.
+/// Middle of a square, on a board of 10 by 10. 0 is right below the first one.
 Offset _spot(int n) {
+  if (n == 0) return const Offset(.6, 10.8);
   final (x, y) = Snakes.spot(n);
   return Offset(x + .5, 9.5 - y);
 }
@@ -30,6 +32,7 @@ const _skins = [
   (Color(0xFF1C9BF0), Color(0xFFC4F1FF)),
   (Color(0xFFFFA51F), Color(0xFF8A3FFC)),
   (Color(0xFF12B5A6), Color(0xFFFF8FBC)),
+  (Color(0xFF3F4EDB), Color(0xFFFFC02E)),
 ];
 
 /// A colour for each player that nobody else at the table has.
@@ -62,7 +65,7 @@ class SnakeSeats extends StatelessWidget {
           for (final id in m.all)
             Flexible(
               child: Tap(
-                label: '${nameOf(room, id)} on ${at[id] ?? 1}${turn == id ? ', playing now' : ''}',
+                label: '${nameOf(room, id)} on ${at[id] ?? 0}${turn == id ? ', playing now' : ''}',
                 onTap: () {
                   final p = id == room.me.id ? room.me : room.player(id);
                   if (p != null) showPlayer(context, p);
@@ -90,7 +93,9 @@ class SnakeSeats extends StatelessWidget {
                             alignment: Alignment.center,
                             padding: const EdgeInsets.symmetric(horizontal: 6),
                             decoration: BoxDecoration(color: colors[id], borderRadius: BorderRadius.circular(11)),
-                            child: Text('${at[id] ?? 1}', style: T.count(16, color: C.paper)),
+                            child: at[id] == 0
+                                ? const Icon(SolarIconsBold.lock, size: 13, color: C.paper)
+                                : Text('${at[id] ?? 0}', style: T.count(16, color: C.paper)),
                           ),
                         ],
                       ),
@@ -265,6 +270,7 @@ class _SnakesViewState extends State<SnakesView> with TickerProviderStateMixin {
     if (!_shown) return _mine ? 'Rolling' : '$who rolls';
     if (_g['step'] == 'busy') {
       if (_g['stuck'] == 'six') return 'Three sixes, turn gone';
+      if (_g['stuck'] == 'out') return '$who got $_die, still out';
       if (_g['stuck'] == 'far') return 'Needs ${Snakes.top - ((_g['at'] as Map)[_g['turn']] as int)}, got $_die';
       if (_turned && _walk.isAnimating && w != null && w.end < w.to) return 'Bitten! Down to ${w.end}';
       if (_turned && _walk.isAnimating && w != null && w.end > w.to) return 'Up to ${w.end}!';
@@ -317,6 +323,7 @@ class _SnakesViewState extends State<SnakesView> with TickerProviderStateMixin {
     if (_g['step'] == 'busy' && _shown && _g['stuck'] == null) {
       return w == null || !_walk.isAnimating ? '' : '${w.from} to ${w.to}${w.end == w.to ? '' : ', then ${w.end}'}';
     }
+    if (at == 0) return '1 or 6 to start';
     return at >= 94 ? 'On $at, needs ${Snakes.top - at}' : 'On $at';
   }
 
@@ -346,6 +353,8 @@ class _SnakesViewState extends State<SnakesView> with TickerProviderStateMixin {
                         for (final e in at.entries)
                           if (e.value == at[id] && e.key != walker) e.key,
                       ];
+                      // Not in yet: side by side below the board.
+                      if (at[id] == 0) return (Offset(all.indexOf(id) * .85, 0), cell * .76);
                       if (all.length < 2) return (Offset.zero, big);
                       return (Offset.fromDirection(all.indexOf(id) * 2 * pi / all.length - pi, .27), cell * .68);
                     }
@@ -377,7 +386,7 @@ class _SnakesViewState extends State<SnakesView> with TickerProviderStateMixin {
                                       children: [
                                         Positioned.fill(child: _token(id, size, up: id == turn && m.phase == Phase.play)),
                                         // One number is enough for all on the same square.
-                                        if (by == Offset.zero) Positioned(left: -cell, right: -cell, bottom: -cell * .16, child: _tag(id, n, cell)),
+                                        if (by == Offset.zero && n > 0) Positioned(left: -cell, right: -cell, bottom: -cell * .16, child: _tag(id, n, cell)),
                                       ],
                                     ),
                                   ),
@@ -425,7 +434,7 @@ class _SnakesViewState extends State<SnakesView> with TickerProviderStateMixin {
             ),
           ),
         ),
-        SizedBox(height: Dock.fits(context) ? 18 : 10),
+        AnimatedContainer(duration: Ease.base, curve: Ease.out, height: (Dock.fits(context) ? 18 : 10) + (at.values.contains(0) ? 34 : 0)),
         DicePad(
           _throw,
           _beat,

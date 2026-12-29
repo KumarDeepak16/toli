@@ -13,7 +13,7 @@ import 'store.dart';
 import 'usage.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.3.0';
+const appVersion = '1.3.1';
 
 late Store store;
 

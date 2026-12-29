@@ -314,6 +314,7 @@ Future<R?> sheet<R>(BuildContext context, Widget Function(BuildContext) build, {
   builder: (c) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
     child: Container(
+      width: double.infinity,
       constraints: const BoxConstraints(maxWidth: 560),
       decoration: BoxDecoration(
         color: color,

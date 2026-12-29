@@ -5,12 +5,15 @@ import 'game.dart';
 typedef Glasses = List<List<int>>;
 
 /// Sharbat: sort the colours until every glass holds one. Everybody gets the same three
-/// tables and plays at the own pace. Most tables wins, then the least time.
+/// tables and plays at the own pace. Most tables wins, then the least time. Alone there is no end:
+/// the next table has one colour more, and from ten on they come as they like.
 ///
 /// The host plays every pour along, so nobody can be done before they are.
 class Sort extends Game {
-  Sort(super.seats, super.rng, {int level = 0}) {
-    tables = [for (final n in colours[level]) deal(n, rng)];
+  Sort(super.seats, super.rng, {int level = 0, this.up}) {
+    tables = [
+      for (final n in up == null ? colours[level] : [_many()]) deal(n, rng),
+    ];
     for (final s in seats) {
       _all[s] = _Place(tables.first);
     }
@@ -19,12 +22,19 @@ class Sort extends Game {
   /// How many a glass holds, and how many start empty.
   static const full = 4, spare = 2;
 
+  /// How many different drinks there are.
+  static const kinds = 11;
+
   /// Colours on each of the three tables, for easy, medium and hard.
   static const colours = [
     [4, 5, 7],
     [5, 7, 9],
     [7, 9, 11],
   ];
+
+  /// Alone: how many tables this player has behind them. Null with others.
+  int? up;
+  int _many() => up! < 8 ? 3 + up! : 6 + rng.nextInt(6);
 
   /// Nobody waits longer than this for the last one.
   static const capMs = 10 * 60 * 1000;
@@ -59,10 +69,12 @@ class Sort extends Game {
 
   /// A table that can be solved, checked by solving it.
   static Glasses deal(int n, Random rng) {
+    // Not always the same drinks.
+    final drinks = [for (var i = 0; i < kinds; i++) i]..shuffle(rng);
     while (true) {
       final all = [
         for (var c = 0; c < n; c++)
-          for (var i = 0; i < full; i++) c,
+          for (var i = 0; i < full; i++) drinks[c],
       ]..shuffle(rng);
       final g = [for (var i = 0; i < n; i++) all.sublist(i * full, (i + 1) * full), for (var i = 0; i < spare; i++) <int>[]];
       if (!g.any((x) => x.isNotEmpty && pure(x)) && solve(g) != null) return g;
@@ -110,12 +122,13 @@ class Sort extends Game {
   @override
   void start(int now) {
     _from = now;
-    timer(now, capMs);
+    if (up == null) timer(now, capMs);
   }
 
   @override
   Json view(String pid) => {
     'tables': tables.length,
+    'up': ?up,
     'places': {
       for (final s in seats) s: {'done': _all[s]!.times.length, 'ms': _all[s]!.times.lastOrNull ?? 0, 'out': _all[s]!.out, 'part': _part(_all[s]!)},
     },
@@ -138,6 +151,16 @@ class Sort extends Game {
       return null;
     }
     if (a['wait'] == true) return null;
+    if (a['new'] == true && up != null) {
+      // Another one with as many colours.
+      tables.last = deal(tables.last.length - spare, rng);
+      p
+        ..now = copy(tables.last)
+        ..back.clear()
+        ..n += 1;
+      news = true;
+      return null;
+    }
     if (a['undo'] == true) {
       if (p.back.isEmpty) return null;
       p
@@ -169,6 +192,10 @@ class Sort extends Game {
     news = p.now.where(pure).length != before;
     if (!sorted(p.now)) return null;
     p.times.add(now - _from);
+    if (up != null) {
+      up = up! + 1;
+      tables.add(deal(_many(), rng));
+    }
     if (p.times.length < tables.length) {
       p
         ..now = copy(tables[p.times.length])
