@@ -147,7 +147,15 @@ class _ProfileEditState extends State<ProfileEdit> {
   /// Colour, eyes, mouth and topper picked last. Ready-made ones wear them, except the portraits, which come with their own.
   late List<int> _plain = _look.sublist(1, 5);
 
-  List<int> _at(int i) => i >= boss && i < _whole ? [i, i == boss ? 4 : 2, 0, 1, 0] : (i < _whole ? [i, ..._plain] : _mine[i - _whole]);
+  List<int> _at(int i) => i >= boss && i < _whole
+      ? [
+          i,
+          const [4, 2, 6][i - boss],
+          0,
+          1,
+          0,
+        ]
+      : (i < _whole ? [i, ..._plain] : _mine[i - _whole]);
 
   void _turnTo(int i) => setState(() {
     _look = _at(i);

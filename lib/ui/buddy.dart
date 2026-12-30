@@ -15,14 +15,14 @@ enum Mood { idle, happy, sad, shock, think, sleep, love, angry, wink, cheer }
 /// A look is [body, colour, eyes, mouth, topper].
 /// Bodies 0..8 are soft shapes, the rest are people. People bring their own hair,
 /// so toppers only apply to shapes.
-const shapeCount = 9, peopleCount = 12, bodyCount = shapeCount + peopleCount;
+const shapeCount = 9, peopleCount = 13, bodyCount = shapeCount + peopleCount;
 
 /// The elephant this app is dedicated to, and the first of the portraits. Those come
 /// last, have a picture for each mood, and the picker shows them only to those who know how.
 const dumbo = 8, boss = shapeCount + 10;
 const colourCount = 8, eyeCount = 7, mouthCount = 7, topperCount = 10;
 const shapeNames = ['Puff', 'Cloud', 'Bloom', 'Flame', 'Star', 'Ghost', 'Cub', 'Pillow', 'Dumbo'];
-const peopleNames = ['Headphones', 'Curls', 'Bob', 'Cap', 'Buns', 'Beanie', 'Waves', 'Shades', 'Braids', 'Bowl cut', 'Boss', 'Queen'];
+const peopleNames = ['Headphones', 'Curls', 'Bob', 'Cap', 'Buns', 'Beanie', 'Waves', 'Shades', 'Braids', 'Bowl cut', 'Boss', 'Queen', 'Vivu'];
 
 /// A person put together by hand has eight more numbers, each a place in one of these lists.
 /// The first five stay, so the face, the colour behind and the person it began as are all still there.
@@ -50,7 +50,7 @@ enum Parts {
   static const _ready = [
     [3, 0, 0, 0, 0, 0, 1, 3], [5, 1, 1, 0, 0, 2, 0, 1], [1, 2, 1, 0, 2, 9, 1, 4], [6, 5, 2, 0, 4, 1, 11, 0], [1, 6, 7, 0, 0, 6, 5, 0], //
     [3, 7, 0, 0, 2, 12, 3, 0], [5, 8, 1, 0, 1, 10, 1, 0], [2, 9, 8, 0, 2, 0, 1, 2], [3, 12, 0, 0, 1, 5, 3, 0], [4, 11, 2, 0, 5, 8, 1, 0], //
-    [3, 13, 2, 4, 6, 14, 1, 6], [1, 2, 1, 0, 1, 9, 1, 0], //
+    [3, 13, 2, 4, 6, 14, 1, 6], [1, 2, 1, 0, 1, 9, 1, 0], [3, 1, 1, 0, 4, 3, 8, 0], //
   ];
 
   static const skins = [
