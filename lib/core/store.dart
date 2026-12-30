@@ -192,6 +192,18 @@ class Store {
     _save();
   }
 
+  static const maxLooks = 12;
+
+  /// Players put together on this phone, oldest first.
+  List<List<int>> get looks => [
+    for (final l in _j['looks'] as List? ?? const [])
+      if (cleanLook(l) case final look? when look.length > 5) look,
+  ];
+  set looks(List<List<int>> all) {
+    _j['looks'] = all;
+    _save();
+  }
+
   // --- sounds recorded on this phone ---
 
   static const maxSounds = 12;

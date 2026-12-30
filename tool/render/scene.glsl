@@ -27,7 +27,9 @@ float scalp(vec3 p,float grow){
   return smax(d,-ell(p-vec3(0,-.06,.62),vec3(.56,.60,.62)),.07);
 }
 float hair(vec3 p){
-#if HAIR==0 // messy textured fringe
+#if HAIR==99 // none
+  return 1e3;
+#elif HAIR==0 // messy textured fringe
   float d=scalp(p,.0); d=smax(d,-(p.y+.02),.08);
   for(int i=0;i<7;i++){float f=float(i)/6.*2.-1.;
     d=smin(d,cone(p,vec3(f*.34-.05,.86,-.02),vec3(f*.52+.09,.46+.12*abs(f)+.05*sin(f*9.),.50-.12*abs(f)),.18,.035),.07);
@@ -82,6 +84,12 @@ float hair(vec3 p){
   float d=scalp(p,.0); d=smax(d,-(p.y+.05),.07);
   for(int i=0;i<5;i++){float f=float(i)/4.;d=smin(d,cone(p,vec3(-.36,.70+.05*f,.36-.24*f),vec3(.50,.62+.10*sin(f*3.),.34-.30*f),.13,.09),.06);}
   return d;
+#elif HAIR==13 // swept back, short at the ears
+  float d=scalp(p,-.02); d=smax(d,-(p.y-.02),.05);
+  for(int i=0;i<8;i++){float f=float(i)/7.*2.-1.,g=f*f; vec3 b=vec3(f*.36+.15,.90-.13*g+.05*f+.02*sin(f*9.),.14);
+    d=smin(d,cone(p,vec3(f*.42-.02,.60-.07*g,.47-.20*g),b,.085,.12),.035);
+    d=smin(d,cone(p,b,vec3(f*.36+.08,.76-.05*g,-.36),.115,.16),.05);}
+  return d;
 #elif HAIR==11 // bowl cut
   float d=ell(p-vec3(0,.31,-.04),vec3(.685,.655,.665)); d=smax(d,-(p.y-.33+.10*smoothstep(.1,-.4,p.z)*2.),.05);
   return d+.007*sin(atan(p.x,p.z)*34.);
@@ -113,7 +121,17 @@ vec2 person(vec3 p){
   put(r,j,3.);
   vec3 c=q-vec3(.27,-.78,.25); c.xy*=rot(-.62); c.yz*=rot(.5); put(r,box(c,vec3(.15,.20,.035),.035),3.);
   put(r,tor((p-vec3(0,-.74,-.08))*vec3(1,.8,1.05),.27,.035),5.);
-#else // kurta
+#elif TOP==4 // suit: peaked lapels over a shirt with an open collar
+  put(r,t,5.); put(r,length(p-vec3(0,-1.13,.395))-.020,11.);
+  float v=.085+.42*max(p.y+1.27,0.),o=torso(p),in_=(v-q.x)*.9;
+  put(r,smax(o-.045,max(in_,-p.z),.025),3.);
+  float wide=p.y>-.945?.085:.245*smoothstep(-1.42,-.95,p.y);
+  put(r,smax(smax(o-.085,max(in_,-p.z),.02),max((q.x-v-wide)*.9,p.y+.74),.02),3.);
+  put(r,tor((p-vec3(0,-.72,-.08))*vec3(1,.55,1.05),.245,.05),5.);
+  vec3 k=q-vec3(.150,-.775,.245); k.xy*=rot(-.52); k.yz*=rot(.42); k.xz*=rot(.25); put(r,box(k,vec3(.085+.12*k.y,.135,.022),.02),5.);
+#elif TOP==98 // only what hides
+  put(r,t,12.);
+#elif TOP==3 // kurta
   float c=max(abs(length(p.xz-vec2(0,-.08))-.265)-.028,abs(p.y+.69)-.085)-.012; c=smax(c,-box(p-vec3(0,-.67,.25),vec3(.035,.2,.2),.02),.02);
   put(r,smin(t,c,.05),3.);
   put(r,box(p-vec3(0,-1.02,.34),vec3(.062,.26,.09),.03),4.);
@@ -151,10 +169,22 @@ vec2 person(vec3 p){
    put(r,cap(q,vec3(0,.165,.685),vec3(.06,.165,.68),.017),6.); put(r,cap(q,vec3(.385,.17,.60),vec3(.63,.15,.02),.017),6.);}
 #endif
 #ifdef SHADES
-  {vec3 g=q-vec3(.215,.150,.605); g.xz*=rot(.26); g.y+=g.x*.10; put(r,box(g,vec3(.205,.135,.04),.085),9.); put(r,cap(q,vec3(0,.19,.665),vec3(.07,.19,.655),.024),6.); put(r,cap(q,vec3(.37,.18,.58),vec3(.63,.15,.02),.022),6.);}
+  {vec3 g=q-vec3(.215,.150,.605); g.xz*=rot(.26); g.y+=g.x*.10; 
+#if SHADES==2 // big ones
+   put(r,box(g+vec3(.0,.01,-.012),vec3(.190,.140,.035),.07),9.); put(r,box(g+vec3(.0,.01,0),vec3(.228,.176,.03),.09),6.);
+#else
+   put(r,box(g,vec3(.205,.135,.04),.085),9.);
 #endif
-#ifdef BEARD
-  {float d=ell(p-vec3(0,-.09,.045),vec3(.545,.47,.535)); d=smax(d,(p.y-.02-.55*abs(p.x)*abs(p.x)*1.6),.07); d=smax(d,-ell(p-vec3(0,-.165,.62),vec3(.155,.085,.3)),.05); d=smax(d,-(p.z+.05),.08); put(r,d+.004*sin(p.x*60.)*sin(p.y*50.),2.);}
+    put(r,cap(q,vec3(0,.19,.665),vec3(.07,.19,.655),.024),6.); put(r,cap(q,vec3(.37,.18,.58),vec3(.63,.15,.02),.022),6.);}
+#endif
+#if defined(BEARD)&&BEARD==2 // trimmed: along the jaw up to the ears, joined with the moustache
+  {float x=abs(p.x),line=-.27+.13*smoothstep(.30,.46,x)+.42*smoothstep(.44,.60,x);
+   float g=(p.y-line)*.8; vec2 m=vec2(x,p.y+.205); g=smin(g,(length(m/vec2(.275,.150))-1.)*.15,.05);
+   g=smax(g,-(length(m/vec2(.195,.088))-1.)*.09,.02); g=max(g,-(p.y+.50)); g=max(g,-(p.z-.0)); g=smax(g,x-.555,.03);
+   put(r,smax(head(p)-.026,g,.022),2.);}
+#elif defined(BEARD)
+  {float d=ell(p-vec3(0,-.09,.045),vec3(.545,.47,.535)); d=smax(d,(p.y-.02-.55*abs(p.x)*abs(p.x)*1.6),.07); d=smax(d,-ell(p-vec3(0,-.165,.62),vec3(.155,.085,.3)),.05); d=smax(d,-(p.z+.05),.08);
+   put(r,d+.004*sin(p.x*60.)*sin(p.y*50.),2.);}
 #endif
 #ifdef TACHE
   {float d=cone(q,vec3(.02,-.075,.585),vec3(.20,-.105,.535),.052,.042); d=smin(d,cone(q,vec3(.20,-.105,.535),vec3(.31,-.02,.47),.040,.012),.03); put(r,d,2.);}

@@ -51,6 +51,10 @@ Map<String, dynamic> _saved({required bool v130}) {
     'room': {'code': 'K7M29QXA', 'token': 't', 'at': now},
     'seats': {'K7M29QXA': 't'},
     'pins': ['my-win-gone'], 'sounds': [1, 'x'], 'usage': {'ok': true, 'id': 'u'}, //
+    'looks': [
+      [1, 2, 3, 4, 5],
+      'x',
+    ],
     if (v130) ...{
       'best': {'tower': 90, 'sort0': 61000},
       'number': '7077417589',
@@ -79,6 +83,8 @@ void main() {
       expect((store.history.length, store.rooms.single.code), (12, 'K7M29QXA'));
       expect(store.friends.length, v130 ? 1 : 0);
       expect(store.best('tower'), v130 ? 90 : null);
+      expect(store.looks, isEmpty);
+      expect(me.look, [10, 3, 0, 1, 0]);
       final names = [for (final m in store.history) nameOfGame(m.kind)];
       expect(names.take(5), ['Rewind', '2048', 'HexGL', 'Maze', 'Guess the Number']);
       expect(names.last, 'Old game');

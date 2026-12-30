@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.4.0
+
+- Put your own player together: start from anyone and change skin, hair, beard, clothes and extras, each in any colour
+- New to wear: pagri, bun, side part and swept back hair, beards and moustaches, kurta, suit, big shades, earrings, and a smile with teeth
+- The ready-made players stay as they are. Every one you change is kept next to them, up to 12
+- Everyone in a room needs this version
+
 ## 1.3.2
 
 - Sounds open over half the screen, and pull up for more. Winning, Losing and Fun each have a page: swipe to the side to change it

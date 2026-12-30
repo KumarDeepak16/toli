@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
+import '../core/store.dart';
 import '../core/usage.dart';
 import '../main.dart';
 import '../net/room.dart';
@@ -19,7 +21,35 @@ const _nicknames = [
   'BossNoodle', 'LoudPenguin', 'MangoNinja', 'WifiWizard', 'TinyThunder', 'LateAgain', 'LuckyMuffin',
 ];
 
-enum _Part { who, colour, eyes, mouth, top }
+enum _Part {
+  who('Who'),
+  skin('Skin'),
+  hair('Hair'),
+  beard('Beard'),
+  clothes('Clothes'),
+  extra('Extras'),
+  colour('Colour'),
+  eyes('Eyes'),
+  mouth('Mouth'),
+  top('On top');
+
+  const _Part(this.title);
+  final String title;
+
+  /// Its place in a look, and how many there are to pick from.
+  (int, int) get slot => switch (this) {
+    who => (0, bodyCount),
+    colour => (1, colourCount),
+    eyes => (2, eyeCount),
+    mouth => (3, mouthCount),
+    top => (4, topperCount),
+    skin => (Parts.skin.slot, Parts.skin.count),
+    hair => (Parts.hair.slot, Parts.hair.count),
+    beard => (Parts.beard.slot, Parts.beard.count),
+    clothes => (Parts.clothes.slot, Parts.clothes.count),
+    extra => (Parts.extra.slot, Parts.extra.count),
+  };
+}
 
 /// Swipe the character, tap its parts, or let the dice decide.
 class ProfileEdit extends StatefulWidget {
@@ -34,7 +64,29 @@ class _ProfileEditState extends State<ProfileEdit> {
   late List<int> _look = [
     ...(store.profile?.look ?? const [dumbo, 3, 0, 1, 0]),
   ];
-  late final _pages = PageController(viewportFraction: .58, initialPage: _look[0]);
+
+  /// Ready-made players come first, then the ones put together here. Changing a ready-made person makes a new one.
+  late final List<List<int>> _mine = [...store.looks, if (Parts.has(_look) && !store.looks.any((l) => listEquals(l, _look))) _look];
+
+  /// How many ready-made ones there are here. The portraits are the last of them.
+  late bool _bossHere = _look[0] >= boss || store.flag('boss', or: false);
+  int get _whole => _bossHere ? bodyCount : boss;
+
+  void _showBoss() {
+    if (_spinning) return;
+    if (!_bossHere) {
+      store.setFlag('boss', true);
+      setState(() {
+        if (_page >= _whole) _page += bodyCount - boss;
+        _bossHere = true;
+      });
+    }
+    Buzz.solid();
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _goTo(boss) : null);
+  }
+
+  late int _page = Parts.has(_look) ? _whole + _mine.indexWhere((l) => listEquals(l, _look)) : _look[0];
+  late final _pages = PageController(viewportFraction: .58, initialPage: _page);
   final _rail = ScrollController();
   _Part _part = _Part.who;
   Mood _mood = Mood.idle;
@@ -55,7 +107,15 @@ class _ProfileEditState extends State<ProfileEdit> {
   }
 
   /// Only parts that really change this character are offered.
-  List<_Part> get _parts => [_Part.who, _Part.colour, if (_look[0] != shapeCount + 7) _Part.eyes, _Part.mouth, if (isShape(_look)) _Part.top];
+  bool get _boss => _page >= boss && _page < _whole;
+  List<_Part> get _parts => [
+    _Part.who,
+    if (!isShape(_look) && !_boss) ...[_Part.skin, _Part.hair, _Part.beard, _Part.clothes, _Part.extra],
+    _Part.colour,
+    if (!hidesEyes(_look)) _Part.eyes,
+    if (!_boss) _Part.mouth,
+    if (isShape(_look)) _Part.top,
+  ];
 
   void _react(Mood m) {
     _calm?.cancel();
@@ -64,16 +124,42 @@ class _ProfileEditState extends State<ProfileEdit> {
   }
 
   void _set(int i, int v) => setState(() {
+    if (i > 4 && _page < _whole) {
+      if (Parts.open(_look)[i] == v) return;
+      // The ready-made one stays as it is. When there are too many, the oldest goes.
+      if (_mine.length == Store.maxLooks) _mine.removeAt(0);
+      _mine.add(_look = Parts.open(_look));
+      _page = _whole + _mine.length - 1;
+      _driving = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pages.jumpToPage(_page);
+        _driving = false;
+      });
+    }
     _look = [..._look]..[i] = v;
+    if (_page >= _whole) _mine[_page - _whole] = _look;
+    if (!_boss) _plain = _look.sublist(1, 5);
     if (!_parts.contains(_part)) _part = _Part.who;
     // Eyes and mouth must be seen as chosen, so no mood hides them.
-    if (i == 0 || i == 1 || i == 4) _react(Mood.happy);
+    if (i != 2 && i != 3) _react(Mood.happy);
   });
 
-  Future<void> _goTo(int body) async {
-    _set(0, body);
+  /// Colour, eyes, mouth and topper picked last. Ready-made ones wear them, except the portraits, which come with their own.
+  late List<int> _plain = _look.sublist(1, 5);
+
+  List<int> _at(int i) => i >= boss && i < _whole ? [i, i == boss ? 4 : 2, 0, 1, 0] : (i < _whole ? [i, ..._plain] : _mine[i - _whole]);
+
+  void _turnTo(int i) => setState(() {
+    _look = _at(i);
+    _page = i;
+    if (!_parts.contains(_part)) _part = _Part.who;
+    _react(Mood.happy);
+  });
+
+  Future<void> _goTo(int page) async {
+    _turnTo(page);
     _driving = true;
-    await _pages.animateToPage(body, duration: Calm.on.value ? const Duration(milliseconds: 1) : const Duration(milliseconds: 420), curve: Ease.out);
+    await _pages.animateToPage(page, duration: Calm.on.value ? const Duration(milliseconds: 1) : const Duration(milliseconds: 420), curve: Ease.out);
     _driving = false;
   }
 
@@ -86,9 +172,11 @@ class _ProfileEditState extends State<ProfileEdit> {
     final steps = Calm.on.value ? 1 : 9;
     for (var i = 1; i <= steps && mounted; i++) {
       final next = randomLook(rng);
-      if (next[0] == _look[0]) next[0] = (next[0] + 1) % bodyCount;
+      if (next[0] == _look[0]) next[0] = (next[0] + 1) % boss;
       setState(() {
         _look = next;
+        _page = next[0];
+        _plain = next.sublist(1);
         _mood = i == steps ? Mood.cheer : Mood.shock;
       });
       if (_pages.hasClients) _pages.jumpToPage(next[0]);
@@ -115,7 +203,9 @@ class _ProfileEditState extends State<ProfileEdit> {
       setState(() => _react(Mood.shock));
       return toast('Give it a name first, or tap the dice', icon: SolarIconsOutline.dangerCircle, color: C.coral);
     }
-    store.saveProfile(name, _look);
+    store
+      ..looks = _mine
+      ..saveProfile(name, _look);
     if (!widget.first) return Navigator.pop(context);
     Sound.play('join');
     Navigator.of(context).pushReplacement(screen<void>(const Home()));
@@ -125,7 +215,8 @@ class _ProfileEditState extends State<ProfileEdit> {
   @override
   Widget build(BuildContext context) {
     final color = lookColor(_look), typing = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final who = isShape(_look) ? shapeNames[_look[0]] : peopleNames[_look[0] - shapeCount];
+    final own = _page >= _whole;
+    final who = own ? 'Your own' : (isShape(_look) ? shapeNames[_look[0]] : peopleNames[_look[0] - shapeCount]);
     return Scaffold(
       body: Backdrop(
         color,
@@ -143,7 +234,10 @@ class _ProfileEditState extends State<ProfileEdit> {
                         Expanded(
                           child: Text(widget.first ? 'Pick your player' : 'Your player', textAlign: TextAlign.center, style: T.display(24)),
                         ),
-                        Dot(SolarIconsBold.magicStick, 'Surprise me', bg: C.ink, fg: C.paper, onTap: _surprise),
+                        GestureDetector(
+                          onLongPress: _showBoss,
+                          child: Dot(SolarIconsBold.magicStick, 'Surprise me', bg: C.ink, fg: C.paper, onTap: _surprise),
+                        ),
                       ],
                     ),
                   ),
@@ -153,18 +247,18 @@ class _ProfileEditState extends State<ProfileEdit> {
                         final side = min(box.maxHeight * .98, box.maxWidth * .74);
                         return PageView.builder(
                           controller: _pages,
-                          itemCount: bodyCount,
+                          itemCount: _whole + _mine.length,
                           clipBehavior: Clip.none,
                           onPageChanged: (i) {
                             if (_driving) return;
                             Buzz.light();
                             Sound.play('pop', .4);
-                            _set(0, i);
+                            _turnTo(i);
                           },
                           itemBuilder: (_, i) => AnimatedBuilder(
                             animation: _pages,
                             builder: (_, child) {
-                              final page = _pages.hasClients && _pages.position.haveDimensions ? _pages.page! : _look[0].toDouble();
+                              final page = _pages.hasClients && _pages.position.haveDimensions ? _pages.page! : _page.toDouble();
                               final far = (page - i).abs().clamp(0.0, 1.0);
                               return Opacity(
                                 opacity: 1 - far * .55,
@@ -179,9 +273,9 @@ class _ProfileEditState extends State<ProfileEdit> {
                               child: Tap(
                                 sound: null,
                                 scale: .97,
-                                label: i < shapeCount ? shapeNames[i] : peopleNames[i - shapeCount],
-                                onTap: () => i == _look[0] ? setState(() => _react(Mood.values[1 + Random().nextInt(Mood.values.length - 1)])) : _goTo(i),
-                                child: Buddy([i, ..._look.skip(1)], size: side, disc: false, mood: i == _look[0] ? _mood : Mood.idle, alive: i == _look[0]),
+                                label: i < shapeCount ? shapeNames[i] : (i < _whole ? peopleNames[i - shapeCount] : 'Your own ${i - _whole + 1}'),
+                                onTap: () => i == _page ? setState(() => _react(Mood.values[1 + Random().nextInt(Mood.values.length - 1)])) : _goTo(i),
+                                child: Buddy(i == _page ? _look : _at(i), size: side, disc: false, mood: i == _page ? _mood : Mood.idle, alive: i == _page),
                               ),
                             ),
                           ),
@@ -192,7 +286,7 @@ class _ProfileEditState extends State<ProfileEdit> {
                   if (!typing)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Text('$who, ${_look[0] + 1} of $bodyCount', style: T.body(15, weight: 600, color: C.deep(color, .6))),
+                      child: Text('$who, ${_page + 1} of ${_whole + _mine.length}', style: T.body(15, weight: 600, color: C.deep(color, .6))),
                     ),
                   // Keys, because rows above vanish while typing. Without them this box
                   // is rebuilt, loses focus, and the keyboard shuts at once.
@@ -207,7 +301,13 @@ class _ProfileEditState extends State<ProfileEdit> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (!typing) ...[_tabs(), const SizedBox(height: 12), SizedBox(height: 74, child: _options()), const SizedBox(height: 14)],
+                            if (!typing) ...[
+                              _tabs(),
+                              const SizedBox(height: 12),
+                              SizedBox(height: 74, child: _options()),
+                              ?_paints(),
+                              const SizedBox(height: 14),
+                            ],
                             Row(
                               key: const ValueKey('name'),
                               children: [
@@ -269,49 +369,57 @@ class _ProfileEditState extends State<ProfileEdit> {
     );
   }
 
-  Widget _tabs() => Row(
-    children: [
-      for (final p in _parts)
-        Expanded(
-          child: Semantics(
-            selected: p == _part,
-            child: Tap(
-              onTap: () => setState(() => _part = p),
-              child: AnimatedContainer(
-                duration: Ease.fast,
-                height: 38,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: p == _part ? C.ink : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(19)),
-                child: FittedBox(
-                  child: Text(
-                    const {_Part.who: 'Who', _Part.colour: 'Colour', _Part.eyes: 'Eyes', _Part.mouth: 'Mouth', _Part.top: 'On top'}[p]!,
-                    style: T.body(15, weight: 620, color: p == _part ? C.paper : C.ink, height: 1),
+  Widget _tabs() => SizedBox(
+    height: 38,
+    child: LayoutBuilder(
+      builder: (_, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (final p in _parts)
+                Semantics(
+                  selected: p == _part,
+                  child: Tap(
+                    onTap: () => setState(() => _part = p),
+                    child: AnimatedContainer(
+                      duration: Ease.fast,
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 13),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: p == _part ? C.ink : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(19)),
+                      child: Text(p.title, style: T.body(15, weight: 620, color: p == _part ? C.paper : C.ink, height: 1)),
+                    ),
                   ),
                 ),
-              ),
-            ),
+            ],
           ),
         ),
-    ],
+      ),
+    ),
   );
 
   Widget _options() {
-    final slot = _part.index, count = const [bodyCount, colourCount, eyeCount, mouthCount, topperCount][slot];
+    final (slot, many) = _part.slot;
+    final whole = _part == _Part.who, count = whole ? _whole + _mine.length : many;
+    // A ready-made person is seen in parts here, but stays whole until something is picked.
+    final from = slot > 4 ? Parts.open(_look) : _look, picked = whole ? _page : from[slot];
     return ListView.separated(
       key: ValueKey(_part),
-      controller: ScrollController(initialScrollOffset: max(0, _look[slot] * 82.0 - 120)),
+      controller: ScrollController(initialScrollOffset: max(0, picked * 82.0 - 120)),
       scrollDirection: Axis.horizontal,
       itemCount: count,
       separatorBuilder: (_, _) => const SizedBox(width: 8),
       itemBuilder: (_, i) {
-        final on = _look[slot] == i, look = [..._look]..[slot] = i;
+        final on = picked == i, look = whole ? _at(i) : ([...from]..[slot] = i);
         return Semantics(
           selected: on,
           child: Tap(
             sound: 'pop',
             label: '${_part.name} ${i + 1}',
-            onTap: () => slot == 0 ? _goTo(i) : _set(slot, i),
+            onTap: () => whole ? _goTo(i) : _set(slot, i),
             child: AnimatedContainer(
               duration: Ease.fast,
               width: 74,
@@ -326,6 +434,58 @@ class _ProfileEditState extends State<ProfileEdit> {
           ),
         );
       },
+    );
+  }
+
+  /// Colours for the part above, where it has one of its own.
+  Widget? _paints() {
+    if (isShape(_look)) return null;
+    final from = Parts.open(_look);
+    final part = switch (_part) {
+      _Part.hair => Parts.hat(from) ? Parts.second : Parts.hairColour,
+      _Part.beard => Parts.hairColour,
+      _Part.clothes => Parts.clothesColour,
+      _Part.extra => Parts.second,
+      _ => null,
+    };
+    if (part == null) return null;
+    final colours = part == Parts.hairColour ? [for (final (root, tips) in Parts.hairs) Color.lerp(root, tips, .5)!] : Parts.cloths;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+        height: 40,
+        child: ListView(
+          key: ValueKey(part),
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final (i, c) in colours.indexed)
+              Semantics(
+                selected: part.of(from) == i,
+                child: Tap(
+                  sound: 'pop',
+                  label: '${part.name} ${i + 1}',
+                  onTap: () => _set(part.slot, i),
+                  child: Container(
+                    width: 40,
+                    padding: const EdgeInsets.all(3),
+                    margin: const EdgeInsets.only(right: 6),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: part.of(from) == i ? C.ink : const Color(0x00000000), width: 2.4),
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0x1F15141B)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

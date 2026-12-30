@@ -65,12 +65,66 @@ void main() {
   testWidgets('colour, eyes, mouth and topper all apply', (t) async {
     await open(t);
     for (final (tab, part, n) in [('Colour', 'colour', 3), ('Eyes', 'eyes', 2), ('Mouth', 'mouth', 4), ('On top', 'top', 3)]) {
+      await t.ensureVisible(find.text(tab));
       await t.tap(find.text(tab));
       await settle(t);
       await t.tap(find.bySemanticsLabel('$part $n'));
       await settle(t);
     }
     expect(await saved(t), [1, 2, 1, 3, 2]);
+  });
+
+  testWidgets('changing a ready-made person makes your own, and every one is kept', (t) async {
+    store.saveProfile('Deepak', [shapeCount + 1, 3, 0, 1, 0]);
+    await open(t);
+    Future<void> pick(String tab, String label) async {
+      final title = find.text(tab);
+      await t.ensureVisible(title);
+      await t.tap(title);
+      await settle(t);
+      await t.tap(find.bySemanticsLabel(label));
+      await settle(t);
+    }
+
+    // What it already has changes nothing.
+    await pick('Beard', 'beard 1');
+    expect(find.textContaining('Curls'), findsOneWidget);
+    await pick('Beard', 'beard 2');
+    expect(find.textContaining('Your own'), findsOneWidget);
+    await pick('Skin', 'skin 5');
+    await pick('Clothes', 'clothes 4');
+    await t.tap(find.bySemanticsLabel('clothesColour 5'));
+    await settle(t);
+    final first = await saved(t);
+    expect(first, [shapeCount + 1, 3, 0, 1, 0, 4, 1, 1, 1, 3, 4, 0, 1]);
+    expect(store.looks, [first]);
+
+    // It opens on that one again, and another ready-made person makes a second.
+    await open(t);
+    expect(find.textContaining('Your own, ${boss + 1} of ${boss + 1}'), findsOneWidget);
+    await t.fling(find.byType(PageView), const Offset(160, 0), 700);
+    await settle(t);
+    expect(find.textContaining('Bowl cut'), findsOneWidget);
+    await pick('Hair', 'hair 11');
+    final second = await saved(t);
+    expect(store.looks, [first, second]);
+    expect(second.sublist(5, 7), [4, 10]);
+  });
+
+  testWidgets('the boss hides until the wand is held, and then stays', (t) async {
+    await open(t);
+    expect(find.text('Cloud, 2 of $boss'), findsOneWidget);
+    await t.longPress(find.bySemanticsLabel('Surprise me'));
+    await settle(t);
+    expect(find.text('Boss, ${boss + 1} of $bodyCount'), findsOneWidget);
+    expect(find.text('Skin'), findsNothing);
+    expect(await saved(t), [boss, 4, 0, 1, 0]);
+    // The next ones keep what was picked before him.
+    await open(t);
+    await t.fling(find.byType(PageView), const Offset(160, 0), 700);
+    await settle(t);
+    expect(find.textContaining('Bowl cut'), findsOneWidget);
+    expect(await saved(t), hasLength(5));
   });
 
   testWidgets('people have no topper tab, and the dice always lands on what it shows', (t) async {

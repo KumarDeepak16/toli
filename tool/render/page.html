@@ -30,10 +30,21 @@ vec3 albedo(float m,vec3 p){int i=int(m+.5);vec3 c=col[i];
   c=mix(c,vec3(1.,.42,.40),.42*smoothstep(.15,.02,length(vec2(abs(p.x)-.36,(p.y+.16)*1.3)))*step(.2,p.z));
 #endif
 #ifdef HAIR
+#ifndef HAT
   if(i==2)c=mix(c,tip,smoothstep(.62,1.05,p.y+.12*p.z));
+#endif
+#ifdef LAYER
+  if(i==1){float k=1.-(1.-.55*smoothstep(.20,.0,length(vec2(abs(p.x)-.33,(p.y+.035)*1.25)))*step(0.,p.z))*(1.-.5*smoothstep(.56,.68,abs(p.x))*step(-.15,p.y))*(1.-.5*smoothstep(.09,.03,length(p-vec3(0,.045,.60)))); c=mix(c,vec3(0,.6,0),k);}
+#else
   if(i==1){c=mix(c,c*vec3(1.05,.72,.66),.55*smoothstep(.20,.0,length(vec2(abs(p.x)-.33,(p.y+.035)*1.25)))*step(0.,p.z)); c=mix(c,c*vec3(1.04,.80,.74),.5*smoothstep(.56,.68,abs(p.x))*step(-.15,p.y)); c=mix(c,c*vec3(1.03,.82,.77),.5*smoothstep(.09,.03,length(p-vec3(0,.045,.60))));}
+#endif
  #ifdef STRIPES
   if(i==3&&sin(p.y*30.)>.1)c=col[4];
+ #endif
+ #if TOP==4
+  if(i==5&&p.y<-.80&&abs(fract(p.x*17.)-.5)<.09)c*=vec3(.72,.76,.86);
+  if(i==5&&abs(p.x)<.006&&p.y<-.9)c*=.6;
+  if(i==3&&abs(fract(p.x*10.)-.5)<.045)c=mix(c,col[4],.45);
  #endif
  #ifdef VARSITY
   if(i==3&&abs(p.x)>.56)c=col[4];
@@ -51,6 +62,10 @@ void main(){
   for(int b=0;b<4;b++){float t,m; if(!march(a,rd,14.,t,m)){ if(b>0)L+=T*min(sky(rd),vec3(b==1?6.:3.)); break;}
     #ifdef TOPPER
         if(b==0&&m>11.5){alpha=0.;L=vec3(0);break;}
+#endif
+#ifdef LAYER
+    // A part of a person on its own. Skin and shoulders only hide what is behind them, and take its shadow.
+    if(b==0&&LAYER>1&&(m<1.5||m>11.5)){vec3 h=a+rd*t,g=nor(h);float s,k;if(march(h+g*.006,cosdir(g),.55,s,k)&&k>1.5&&k<11.5){alpha=.5;L=vec3(0);}break;}
 #endif
         if(b==0)alpha=1.;
     vec3 p=a+rd*t,n=nor(p); vec3 c=albedo(m,p);
@@ -70,10 +85,14 @@ void main(){
 const SHOW=`#version 300 es
 precision highp float; uniform sampler2D prev; uniform vec2 res; out vec4 o;
 vec3 aces(vec3 x){x*=.80;return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-void main(){vec4 v=texelFetch(prev,ivec2(gl_FragCoord.xy),0); vec3 c=v.a>0.?v.rgb/v.a:vec3(0); c=mix(c/(1.+c*.16),aces(c),.35); c=pow(clamp(c,0.,1.),vec3(1./2.2)); float g=dot(c,vec3(.3,.59,.11)); c=clamp(mix(vec3(g),c,1.14),0.,1.); o=vec4(c*v.a,v.a);}`;
+uniform int layer;
+float tone(float x){x=max(x,0.);float a=x*.80;a=clamp((a*(2.51*a+.03))/(a*(2.43*a+.59)+.14),0.,1.);return pow(clamp(mix(x/(1.+x*.16),a,.35),0.,1.),1./2.2);}
+void main(){vec4 v=texelFetch(prev,ivec2(gl_FragCoord.xy),0);
+  // Three greys instead of colours: first colour, second colour, white. Mixed so that a photo codec keeps them sharp.
+  if(layer>0){vec3 l=v.a>0.?v.rgb/v.a:vec3(0);float m=max(l.r-l.b,0.)/.6,s=max(l.g-l.b,0.)/.6,k=m+s,q=tone(k),M=q*m/max(k,1e-4),S=q-M,W=tone(k*.15+l.b)-tone(k*.15),t=min(1.,M+S+W);o=vec4(vec3(max(t-S,0.),t,max(t-W,0.))*v.a,v.a);return;} vec3 c=v.a>0.?v.rgb/v.a:vec3(0); c=mix(c/(1.+c*.16),aces(c),.35); c=pow(clamp(c,0.,1.),vec3(1./2.2)); float g=dot(c,vec3(.3,.59,.11)); c=clamp(mix(vec3(g),c,1.14),0.,1.); o=vec4(c*v.a,v.a);}`;
 const VS=`#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
-const lin=h=>[0,2,4].map(i=>Math.pow(parseInt(h.slice(i+1,i+3),16)/255,2.2));
+const lin=h=>h[0]!='#'?h.split(' ').map(Number):[0,2,4].map(i=>Math.pow(parseInt(h.slice(i+1,i+3),16)/255,2.2));
 let gl;
 function prog(fs){const P=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){const S=gl.createShader(t);gl.shaderSource(S,s);gl.compileShader(S);if(!gl.getShaderParameter(S,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(S));gl.attachShader(P,S);}gl.bindAttribLocation(P,0,'p');gl.linkProgram(P);if(!gl.getProgramParameter(P,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(P));return P;}
 window.render=async(scene,j,size,spp)=>{
@@ -90,6 +109,6 @@ window.render=async(scene,j,size,spp)=>{
   gl.useProgram(P);gl.uniform2f(u(P,'res'),size,size);gl.uniform3fv(u(P,'col'),base.flatMap(lin));gl.uniform3fv(u(P,'tip'),lin(j.tip||base[2]));gl.uniform3fv(u(P,'rim'),lin(j.rim||'#ffffff'));gl.uniform4fv(u(P,'view'),j.view||[0,.03,2.6,7.5]);
   const px=new Uint8Array(4);
   for(let i=0;i<spp;i++){gl.bindFramebuffer(gl.FRAMEBUFFER,tex[i%2].f);gl.bindTexture(gl.TEXTURE_2D,tex[1-i%2].t);gl.uniform1i(u(P,'frame'),i);gl.drawArrays(gl.TRIANGLES,0,3);if(i%4==3){gl.finish();await new Promise(r=>setTimeout(r));}}
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(Q);gl.bindTexture(gl.TEXTURE_2D,tex[(spp-1)%2].t);gl.uniform2f(u(Q,'res'),size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(Q);gl.bindTexture(gl.TEXTURE_2D,tex[(spp-1)%2].t);gl.uniform2f(u(Q,'res'),size,size);gl.uniform1i(u(Q,'layer'),(j.def||{}).LAYER||0);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
   const url=c.toDataURL('image/png');tex.forEach(x=>{gl.deleteTexture(x.t);gl.deleteFramebuffer(x.f)});gl.deleteProgram(P);gl.deleteProgram(Q);return url;};
 </script>

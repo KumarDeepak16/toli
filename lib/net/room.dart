@@ -16,7 +16,7 @@ part 'guest.dart';
 part 'host.dart';
 
 const maxPlayers = 8;
-const protocol = 8;
+const protocol = 9;
 
 const _tooBig = 'Too big without a direct line. Try the same Wi-Fi';
 
@@ -83,8 +83,9 @@ String? cleanName(Object? v) {
   return s.isEmpty || s.runes.length > 14 ? null : s;
 }
 
+/// Five numbers, or thirteen for a person someone put together, see `Parts`.
 List<int>? cleanLook(Object? v) {
-  if (v is! List || v.length != 5 || v.any((x) => x is! int || x < 0 || x > 31)) return null;
+  if (v is! List || v.length != 5 && v.length != 13 || v.any((x) => x is! int || x < 0 || x > 31)) return null;
   return v.cast<int>();
 }
 

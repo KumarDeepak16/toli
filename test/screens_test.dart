@@ -22,6 +22,7 @@ import 'package:toli/ui/player_card.dart';
 import 'package:toli/ui/profile.dart';
 import 'package:toli/ui/room_screen.dart';
 import 'package:toli/ui/rooms.dart';
+import 'package:toli/ui/buddy.dart';
 import 'package:toli/ui/setup.dart';
 import 'package:toli/ui/splash.dart';
 import 'package:toli/ui/story.dart';
@@ -65,6 +66,27 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
   testWidgets('profile', (t) => shoot(t, '02-profile', () => const ProfileEdit(first: true)));
+  testWidgets('profile: the boss', (t) async {
+    final was = store.profile!;
+    store.saveProfile(was.name, [boss, 4, 0, 6, 0]);
+    addTearDown(() => store.saveProfile(was.name, was.look));
+    await shoot(t, '02-profile-boss', () => const ProfileEdit(), on: ['phone']);
+    await shoot(t, '03-home-boss', () => const Home(), on: ['phone']);
+  });
+  testWidgets('profile: someone of your own', (t) async {
+    final was = store.profile!;
+    store.saveProfile(was.name, [9, 2, 0, 1, 0, 5, 3, 0, 3, 3, 1, 2, 0]);
+    addTearDown(() => store.saveProfile(was.name, was.look));
+    await shoot(
+      t,
+      '02-profile-own',
+      () => const ProfileEdit(),
+      then: (t) async {
+        await t.pump(const Duration(milliseconds: 300));
+        await t.tap(find.text('Hair'));
+      },
+    );
+  });
   testWidgets('settings: share the app', (t) async {
     final sent = <Object?>[];
     const channel = MethodChannel('dev.fluttercommunity.plus/share');
