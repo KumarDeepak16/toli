@@ -11,6 +11,7 @@ import 'core/usage.dart';
 import 'net/bell.dart';
 import 'net/code.dart';
 import 'net/room.dart';
+import 'ui/call.dart';
 import 'ui/home.dart';
 import 'ui/buddy.dart';
 import 'ui/invite.dart';
@@ -101,9 +102,8 @@ class _ToliAppState extends State<ToliApp> {
   /// In a room now: a knock or a call from before is answered or out of date.
   void _onRoom() {
     if (currentRoom.value == null) return;
-    toastKey.currentState
-      ?..drop(_open)
-      ..drop(_join);
+    _hangUp();
+    toastKey.currentState?.drop(_open);
   }
 
   DateTime _knocked = DateTime(0);
@@ -115,23 +115,54 @@ class _ToliAppState extends State<ToliApp> {
     toast('added you. You can ping each other now', title: p.name, look: p.look);
   }
 
-  void _onPing() {
+  Future<void> _onPing() async {
     final p = Reach.ping.value;
     if (p == null || currentRoom.value?.code == p.code) return;
+    _hangUp();
+    final call = ++_calls;
+    // Called while Toli opens: the start page comes first.
+    while (!splashDone) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (!mounted || call != _calls) return;
+    }
     Sound.play('receive');
     Buzz.solid();
     if (!Device.inFront) Device.notify('${p.from.name} wants you in', 'Tap to join the room', facePicture(p.from.look));
-    toast(
-      p.from.no == null ? 'from Online wants to play. Join?' : 'wants you in. Join?',
-      title: p.from.name,
-      look: p.from.look,
-      yes: 'Join',
-      no: 'No',
-      onAnswer: _join,
-    );
+    _rings = Timer(callLasts, () => _missed(p));
+    // In the middle of a game it stays small.
+    final context = navigator.currentContext;
+    if (currentRoom.value != null || context == null || !context.mounted) {
+      return toast('wants you in. Join?', title: p.from.name, look: p.from.look, yes: 'Join', no: 'No', onAnswer: _join);
+    }
+    final yes = await showCall(context, p.from, (r) => _sheet = r);
+    if (call == _calls) _join(yes ?? false);
   }
 
-  void _join(bool yes) => yes ? _answer(Reach.ping.value!) : Reach.refuse(Reach.ping.value!);
+  /// The call that is open, its sheet, and when the caller stops waiting.
+  int _calls = 0;
+  Route<Object?>? _sheet;
+  Timer? _rings;
+
+  /// Takes the question off the screen, without an answer.
+  void _hangUp() {
+    _calls++;
+    _rings?.cancel();
+    toastKey.currentState?.drop(_join);
+    if (_sheet case final r? when r.isActive) r.navigator?.removeRoute(r);
+    _sheet = null;
+  }
+
+  void _missed(Ping p) {
+    _hangUp();
+    toast(p.from.no == null ? 'wanted to play. Ask them back under Online' : 'wanted you in. Ping them back', title: p.from.name, look: p.from.look);
+  }
+
+  void _join(bool yes) {
+    _calls++;
+    _rings?.cancel();
+    _sheet = null;
+    yes ? _answer(Reach.ping.value!) : Reach.refuse(Reach.ping.value!);
+  }
 
   Future<void> _answer(Ping p) async {
     final nav = navigator.currentState;
@@ -146,6 +177,7 @@ class _ToliAppState extends State<ToliApp> {
     Reach.ping.removeListener(_onPing);
     Reach.met.removeListener(_onMet);
     currentRoom.removeListener(_onRoom);
+    _rings?.cancel();
     _links?.cancel();
     super.dispose();
   }

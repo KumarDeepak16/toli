@@ -15,6 +15,9 @@ import 'room.dart';
 /// [half] seals what is meant for them alone.
 typedef Near = ({Player who, bool busy, String half});
 
+/// Tells two people with the same name apart.
+String markOf(String no) => '#${no.substring(no.length - 2)}';
+
 /// Everyone who has Toli open right now. Each phone says so itself, over the brokers, and nothing
 /// is stored anywhere: who stops saying it is gone within a minute.
 /// shortcut: every phone hears every other one, fine for some hundred at once, then it needs parts.

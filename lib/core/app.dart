@@ -14,7 +14,7 @@ import 'store.dart';
 import 'usage.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.5.0';
+const appVersion = '1.5.1';
 
 late Store store;
 
@@ -226,6 +226,7 @@ final newBest = ValueNotifier(false);
 /// Saves history and chat for a room, and tells Android it is open.
 /// A [passing] room is for people met online: neither it nor they are kept.
 T enter<T extends Room>(T room, {bool shared = true, bool passing = false, SavedRoom? saved}) {
+  room.passing = passing;
   room.log = saved?.log ?? '${DateTime.now().millisecondsSinceEpoch}';
 
   /// Rooms made here stay in the list, with who came and what was said last.

@@ -68,24 +68,7 @@ class _ProfileEditState extends State<ProfileEdit> {
   /// Ready-made players come first, then the ones put together here. Changing a ready-made person makes a new one.
   late final List<List<int>> _mine = [...store.looks, if (Parts.has(_look) && !store.looks.any((l) => listEquals(l, _look))) _look];
 
-  /// How many ready-made ones there are here. The portraits are the last of them.
-  late bool _bossHere = _look[0] >= boss || store.flag('boss', or: false);
-  int get _whole => _bossHere ? bodyCount : boss;
-
-  void _showBoss() {
-    if (_spinning) return;
-    if (!_bossHere) {
-      store.setFlag('boss', true);
-      setState(() {
-        if (_page >= _whole) _page += bodyCount - boss;
-        _bossHere = true;
-      });
-    }
-    Buzz.solid();
-    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _goTo(boss) : null);
-  }
-
-  late int _page = Parts.has(_look) ? _whole + _mine.indexWhere((l) => listEquals(l, _look)) : _look[0];
+  late int _page = Parts.has(_look) ? bodyCount + _mine.indexWhere((l) => listEquals(l, _look)) : _look[0];
   late final _pages = PageController(viewportFraction: .58, initialPage: _page);
   final _rail = ScrollController();
   _Part _part = _Part.who;
@@ -107,7 +90,7 @@ class _ProfileEditState extends State<ProfileEdit> {
   }
 
   /// Only parts that really change this character are offered.
-  bool get _boss => _page >= boss && _page < _whole;
+  bool get _boss => _page >= boss && _page < bodyCount;
   List<_Part> get _parts => [
     _Part.who,
     if (!isShape(_look) && !_boss) ...[_Part.skin, _Part.hair, _Part.beard, _Part.clothes, _Part.extra],
@@ -124,12 +107,12 @@ class _ProfileEditState extends State<ProfileEdit> {
   }
 
   void _set(int i, int v) => setState(() {
-    if (i > 4 && _page < _whole) {
+    if (i > 4 && _page < bodyCount) {
       if (Parts.open(_look)[i] == v) return;
       // The ready-made one stays as it is. When there are too many, the oldest goes.
       if (_mine.length == Store.maxLooks) _mine.removeAt(0);
       _mine.add(_look = Parts.open(_look));
-      _page = _whole + _mine.length - 1;
+      _page = bodyCount + _mine.length - 1;
       _driving = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _pages.jumpToPage(_page);
@@ -137,7 +120,7 @@ class _ProfileEditState extends State<ProfileEdit> {
       });
     }
     _look = [..._look]..[i] = v;
-    if (_page >= _whole) _mine[_page - _whole] = _look;
+    if (_page >= bodyCount) _mine[_page - bodyCount] = _look;
     if (!_boss) _plain = _look.sublist(1, 5);
     if (!_parts.contains(_part)) _part = _Part.who;
     // Eyes and mouth must be seen as chosen, so no mood hides them.
@@ -147,7 +130,7 @@ class _ProfileEditState extends State<ProfileEdit> {
   /// Colour, eyes, mouth and topper picked last. Ready-made ones wear them, except the portraits, which come with their own.
   late List<int> _plain = _look.sublist(1, 5);
 
-  List<int> _at(int i) => i >= boss && i < _whole
+  List<int> _at(int i) => i >= boss && i < bodyCount
       ? [
           i,
           const [4, 2, 6][i - boss],
@@ -155,7 +138,7 @@ class _ProfileEditState extends State<ProfileEdit> {
           1,
           0,
         ]
-      : (i < _whole ? [i, ..._plain] : _mine[i - _whole]);
+      : (i < bodyCount ? [i, ..._plain] : _mine[i - bodyCount]);
 
   void _turnTo(int i) => setState(() {
     _look = _at(i);
@@ -223,7 +206,7 @@ class _ProfileEditState extends State<ProfileEdit> {
   @override
   Widget build(BuildContext context) {
     final color = lookColor(_look), typing = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final own = _page >= _whole;
+    final own = _page >= bodyCount;
     final who = own ? 'Your own' : (isShape(_look) ? shapeNames[_look[0]] : peopleNames[_look[0] - shapeCount]);
     return Scaffold(
       body: Backdrop(
@@ -242,10 +225,7 @@ class _ProfileEditState extends State<ProfileEdit> {
                         Expanded(
                           child: Text(widget.first ? 'Pick your player' : 'Your player', textAlign: TextAlign.center, style: T.display(24)),
                         ),
-                        GestureDetector(
-                          onLongPress: _showBoss,
-                          child: Dot(SolarIconsBold.magicStick, 'Surprise me', bg: C.ink, fg: C.paper, onTap: _surprise),
-                        ),
+                        Dot(SolarIconsBold.magicStick, 'Surprise me', bg: C.ink, fg: C.paper, onTap: _surprise),
                       ],
                     ),
                   ),
@@ -255,7 +235,7 @@ class _ProfileEditState extends State<ProfileEdit> {
                         final side = min(box.maxHeight * .98, box.maxWidth * .74);
                         return PageView.builder(
                           controller: _pages,
-                          itemCount: _whole + _mine.length,
+                          itemCount: bodyCount + _mine.length,
                           clipBehavior: Clip.none,
                           onPageChanged: (i) {
                             if (_driving) return;
@@ -281,7 +261,7 @@ class _ProfileEditState extends State<ProfileEdit> {
                               child: Tap(
                                 sound: null,
                                 scale: .97,
-                                label: i < shapeCount ? shapeNames[i] : (i < _whole ? peopleNames[i - shapeCount] : 'Your own ${i - _whole + 1}'),
+                                label: i < shapeCount ? shapeNames[i] : (i < bodyCount ? peopleNames[i - shapeCount] : 'Your own ${i - bodyCount + 1}'),
                                 onTap: () => i == _page ? setState(() => _react(Mood.values[1 + Random().nextInt(Mood.values.length - 1)])) : _goTo(i),
                                 child: Buddy(i == _page ? _look : _at(i), size: side, disc: false, mood: i == _page ? _mood : Mood.idle, alive: i == _page),
                               ),
@@ -294,7 +274,7 @@ class _ProfileEditState extends State<ProfileEdit> {
                   if (!typing)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Text('$who, ${_page + 1} of ${_whole + _mine.length}', style: T.body(15, weight: 600, color: C.deep(color, .6))),
+                      child: Text('$who, ${_page + 1} of ${bodyCount + _mine.length}', style: T.body(15, weight: 600, color: C.deep(color, .6))),
                     ),
                   // Keys, because rows above vanish while typing. Without them this box
                   // is rebuilt, loses focus, and the keyboard shuts at once.
@@ -411,7 +391,7 @@ class _ProfileEditState extends State<ProfileEdit> {
 
   Widget _options() {
     final (slot, many) = _part.slot;
-    final whole = _part == _Part.who, count = whole ? _whole + _mine.length : many;
+    final whole = _part == _Part.who, count = whole ? bodyCount + _mine.length : many;
     // A ready-made person is seen in parts here, but stays whole until something is picked.
     final from = slot > 4 ? Parts.open(_look) : _look, picked = whole ? _page : from[slot];
     return ListView.separated(

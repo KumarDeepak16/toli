@@ -179,7 +179,7 @@ class _Nav extends StatelessWidget {
 
   static const _items = [
     (SolarIconsBold.gamepad, SolarIconsOutline.gamepad, 'Play'),
-    (SolarIconsBold.global, SolarIconsOutline.global, 'Online'),
+    (SolarIconsBold.usersGroupRounded, SolarIconsOutline.usersGroupRounded, 'Online'),
     (SolarIconsBold.chart, SolarIconsOutline.chart, 'Stats'),
     (SolarIconsBold.settings, SolarIconsOutline.settings, 'Settings'),
   ];

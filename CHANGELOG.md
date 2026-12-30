@@ -2,6 +2,13 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.5.1
+
+- Three new players with a face for every mood: Boss, Queen and Vivu. They are at the end of the list under Your player
+- Ask more people from Online while you are in your room, several at once, any time. Each shows how it goes
+- Online: everyone has a small number behind the name, so two Deepaks can be told apart, and you see your own
+- When someone asks you to play, it opens as a sheet from below with their face, so you cannot miss it. A call nobody answered goes away with a note
+
 ## 1.5.0
 
 - Online: swipe left from the start page to see everyone who has Toli open right now, and tap one to play

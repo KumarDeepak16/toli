@@ -101,9 +101,12 @@ void main() {
 
     // It opens on that one again, and another ready-made person makes a second.
     await open(t);
-    expect(find.textContaining('Your own, ${boss + 1} of ${boss + 1}'), findsOneWidget);
-    await t.fling(find.byType(PageView), const Offset(160, 0), 700);
-    await settle(t);
+    expect(find.textContaining('Your own, ${bodyCount + 1} of ${bodyCount + 1}'), findsOneWidget);
+    // Past the portraits, back to the people.
+    for (var i = 0; i <= bodyCount - boss; i++) {
+      await t.fling(find.byType(PageView), const Offset(160, 0), 700);
+      await settle(t);
+    }
     expect(find.textContaining('Bowl cut'), findsOneWidget);
     await pick('Hair', 'hair 11');
     final second = await saved(t);
@@ -111,10 +114,12 @@ void main() {
     expect(second.sublist(5, 7), [4, 10]);
   });
 
-  testWidgets('the boss hides until the wand is held, and then stays', (t) async {
+  testWidgets('the portraits are there for everyone', (t) async {
     await open(t);
-    expect(find.text('Cloud, 2 of $boss'), findsOneWidget);
-    await t.longPress(find.bySemanticsLabel('Surprise me'));
+    expect(find.text('Cloud, 2 of $bodyCount'), findsOneWidget);
+    await t.drag(find.byType(ListView), const Offset(-3000, 0));
+    await settle(t);
+    await t.tap(find.bySemanticsLabel('who ${boss + 1}'));
     await settle(t);
     expect(find.text('Boss, ${boss + 1} of $bodyCount'), findsOneWidget);
     // A portrait is as it is: only the colour behind can change, for each of them.

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
@@ -25,15 +26,19 @@ Future<GangPick?> showGang(BuildContext context, {Room? room}) => sheet<GangPick
 /// What a shared tag says. One tap on the link and both phones know each other.
 String tagText(Player me) => '${me.name} wants you in the gang on Toli.\nTap to connect:\n${tagLink(me)}\n\nTag: ${prettyNumber(me.no!)}';
 
-/// The phone that rings right now, how that goes, and whether there is still something to wait for.
-final ValueNotifier<({Player who, String text, bool on})?> ringing = ValueNotifier(null);
-int _calls = 0;
+/// The phones that ring right now, by number: how each goes, and whether there is still something to wait for.
+typedef Ringing = ({Player who, String text, bool on});
+final ValueNotifier<Map<String, Ringing>> ringing = ValueNotifier(const {});
+final _calls = <String, Object>{};
 
-/// Rings at someone's phone and shows what comes of it. [half] is there for someone met online.
+void stopRinging(String no) => ringing.value = {...ringing.value}..remove(no);
+
+/// Rings at someone's phone and shows what comes of it. Several can ring at once. [half] is there
+/// for someone met online.
 Future<void> callFriend(Room room, Player p, {String? half}) async {
-  final call = ++_calls;
-  bool mine() => currentRoom.value == room && call == _calls;
-  void say(String text, {bool on = true}) => mine() ? ringing.value = (who: p, text: text, on: on) : null;
+  final no = p.no!, call = _calls[no] = Object();
+  bool mine() => currentRoom.value == room && _calls[no] == call;
+  void say(String text, {bool on = true}) => mine() ? ringing.value = {...ringing.value, no: (who: p, text: text, on: on)} : null;
   say('Opening your room');
   // A room that has just been switched on needs a moment.
   for (var i = 0; i < 40 && room.net.value == Net.opening; i++) {
@@ -41,32 +46,35 @@ Future<void> callFriend(Room room, Player p, {String? half}) async {
   }
   if (!mine()) return;
   say('Ringing at their phone');
-  final before = {for (final x in room.players.value) x.id}, no = Completer<String>(), came = Completer<String>();
+  final before = {for (final x in room.players.value) x.id}, refused = Completer<String>(), came = Completer<String>();
+  // The tag is for friends.
+  final me = half == null ? room.me : Player.parse(room.me.toJson()..remove('no'))!;
   final ok =
       room.net.value == Net.live &&
-      await Bell.ring(p.no!, room.me, room.code, half: half, onNo: () => no.isCompleted ? null : no.complete('Cannot play right now'));
+      await Bell.ring(no, me, room.code, half: half, onNo: () => refused.isCompleted ? null : refused.complete('Cannot play right now'));
   if (!mine()) return;
   if (ok) {
     say('It rings. Waiting for a yes');
-    void look() => !came.isCompleted && room.players.value.any((x) => !x.isBot && x.online && !before.contains(x.id)) ? came.complete('') : null;
+    // Others may come in meanwhile. Someone from Online has another id here, so the face tells.
+    bool them(Player x) => x.online && (x.id == p.id || !before.contains(x.id) && !x.isBot && listEquals(x.look, p.look));
+    void look() => !came.isCompleted && room.players.value.any(them) ? came.complete('') : null;
     room.players.addListener(look);
     look();
-    final end = await Future.any([came.future, no.future, Future.delayed(const Duration(seconds: 50), () => 'No answer')]);
+    final end = await Future.any([came.future, refused.future, Future.delayed(callLasts, () => 'No answer')]);
     room.players.removeListener(look);
     if (!mine()) return;
-    return end.isEmpty ? ringing.value = null : say(end, on: false);
+    return end.isEmpty ? stopRinging(no) : say(end, on: false);
   }
   say(room.net.value == Net.live ? 'Did not answer' : 'No way to the internet', on: false);
-  half != null
-      ? null
-      : toast(
-          'Does not have Toli open. Send the link instead?',
-          title: p.name,
-          look: p.look,
-          yes: 'Send',
-          no: 'No',
-          onAnswer: (yes) => yes ? shareWhatsApp(room) : null,
-        );
+  if (half != null) return;
+  toast(
+    'Does not have Toli open. Send the link instead?',
+    title: p.name,
+    look: p.look,
+    yes: 'Send',
+    no: 'No',
+    onAnswer: (yes) => yes ? shareWhatsApp(room) : null,
+  );
 }
 
 class _Gang extends StatefulWidget {

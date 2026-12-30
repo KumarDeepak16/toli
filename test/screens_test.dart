@@ -23,6 +23,7 @@ import 'package:toli/ui/profile.dart';
 import 'package:toli/ui/room_screen.dart';
 import 'package:toli/ui/rooms.dart';
 import 'package:toli/ui/buddy.dart';
+import 'package:toli/ui/call.dart';
 import 'package:toli/ui/setup.dart';
 import 'package:toli/ui/splash.dart';
 import 'package:toli/ui/story.dart';
@@ -72,7 +73,7 @@ void main() {
       store.setFlag('seen', true);
     });
     Future<void> open(WidgetTester t) async {
-      await t.tap(find.byIcon(SolarIconsOutline.global));
+      await t.tap(find.byIcon(SolarIconsOutline.usersGroupRounded));
       await t.pump(const Duration(milliseconds: 400));
     }
 
@@ -99,6 +100,7 @@ void main() {
         await t.fling(find.byType(Home), const Offset(-250, 0), 1200);
         await t.pump(const Duration(milliseconds: 400));
         expect(find.text('7 other phones have Toli open'), findsOneWidget);
+        expect(find.text('Asha #90'), findsOneWidget);
       },
     );
     store.setFlag('seen', false);
@@ -108,8 +110,56 @@ void main() {
       p.no = null;
     }
   });
+  testWidgets('being asked to play opens from below, with a yes, a no, and a swipe away', (t) async {
+    final got = <bool?>[];
+    for (var i = 0; i < 1; i++) {
+      await shoot(
+        t,
+        '09-call-$i',
+        () => Builder(
+          builder: (c) => Scaffold(
+            body: Center(child: Pill('ring', onTap: () async => got.add(await showCall(c, friends[i == 0 ? 3 : 0], (_) {})))),
+          ),
+        ),
+        on: i == 0 ? ['small', 'phone'] : ['phone'],
+        then: (t) async {
+          await t.tap(find.text('ring'));
+          for (var k = 0; k < 6; k++) {
+            await t.pump(const Duration(milliseconds: 100));
+          }
+          expect(find.textContaining('from Online'), findsOneWidget);
+        },
+      );
+    }
+    for (final (end, says) in [('Join', true), ('No', false), (null, null)]) {
+      got.clear();
+      Route<Object?>? open;
+      await t.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: theme(),
+          home: Builder(
+            builder: (c) => Scaffold(
+              body: Center(child: Pill('ring', onTap: () async => got.add(await showCall(c, friends[0], (r) => open = r)))),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('ring'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      // The caller gave up: the sheet goes by itself.
+      end == null ? open!.navigator!.removeRoute(open!) : await t.tap(find.text(end));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(got, [says]);
+      expect(find.textContaining('from Online'), findsNothing);
+    }
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 2));
+  });
   testWidgets('a call shows how it goes', (t) async {
-    addTearDown(() => ringing.value = null);
+    addTearDown(() => ringing.value = const {});
     host(0).put(people: []);
     for (final (i, (text, on)) in [('It rings. Waiting for a yes', true), ('Cannot play right now', false)].indexed) {
       await shoot(
@@ -118,12 +168,46 @@ void main() {
         () => const RoomScreen(),
         on: ['phone', 'small'],
         then: (t) async {
-          ringing.value = (who: friends[0], text: text, on: on);
+          ringing.value = {'1': (who: friends[0], text: text, on: on), '2': (who: friends[2], text: 'Ringing at their phone', on: true)};
           await t.pump();
           await t.pump(const Duration(milliseconds: 400));
           expect(find.text(text), findsOneWidget);
         },
       );
+    }
+  });
+  testWidgets('more people from Online can be asked from inside the room', (t) async {
+    final h = host(1);
+    addTearDown(() {
+      ringing.value = const {};
+      Reach.online.value = (const [], false);
+      h.passing = false;
+    });
+    Reach.online.value = ([for (final (i, p) in friends.take(4).indexed) (who: Player(p.id, p.name, p.look, no: '123456789$i'), busy: i > 2, half: '')], true);
+    for (final passing in [true, false]) {
+      h.passing = passing;
+      await shoot(
+        t,
+        '09-ask-${passing ? 'open' : 'friends'}',
+        () => const RoomScreen(),
+        on: ['phone', 'small'],
+        then: (t) async {
+          final tile = find.byIcon(SolarIconsOutline.usersGroupRounded);
+          await t.ensureVisible(tile);
+          await t.tap(tile);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 500));
+          // A room for friends asks first.
+          expect(find.text('Let people from Online in?'), passing ? findsNothing : findsOneWidget);
+          expect(find.text('Ask from Online'), passing ? findsOneWidget : findsNothing);
+          if (!passing) return;
+          expect(find.text('Play'), findsNWidgets(3));
+          ringing.value = {'1234567890': (who: friends[0], text: 'It rings. Waiting for a yes', on: true)};
+          await t.pump();
+          expect(find.text('Play'), findsNWidgets(2), reason: 'the others can still be asked');
+        },
+      );
+      ringing.value = const {};
     }
   });
   testWidgets('profile: the boss', (t) async {

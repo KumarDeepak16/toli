@@ -18,7 +18,7 @@ enum Mood { idle, happy, sad, shock, think, sleep, love, angry, wink, cheer }
 const shapeCount = 9, peopleCount = 13, bodyCount = shapeCount + peopleCount;
 
 /// The elephant this app is dedicated to, and the first of the portraits. Those come
-/// last, have a picture for each mood, and the picker shows them only to those who know how.
+/// last and have a picture for each mood.
 const dumbo = 8, boss = shapeCount + 10;
 const colourCount = 8, eyeCount = 7, mouthCount = 7, topperCount = 10;
 const shapeNames = ['Puff', 'Cloud', 'Bloom', 'Flame', 'Star', 'Ghost', 'Cub', 'Pillow', 'Dumbo'];

@@ -3,8 +3,10 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
 import '../net/lobby.dart';
+import '../net/room.dart';
 import 'buddy.dart';
 import 'kit.dart';
+import 'rooms.dart';
 import 'settings.dart';
 import 'theme.dart';
 
@@ -47,7 +49,7 @@ class OnlineTab extends StatelessWidget {
                   icon: SolarIconsBold.global,
                   color: C.green,
                   title: 'Show me here',
-                  text: 'Anyone with Toli sees your name and player',
+                  text: shown ? 'Anyone with Toli sees you as ${store.profile!.name} ${markOf(store.guise.no)}' : 'Nobody sees you, and you see nobody',
                   end: Toggle(shown, label: 'Show me here', (v) {
                     store.setFlag('seen', v);
                     Reach.tune();
@@ -77,35 +79,97 @@ class OnlineTab extends StatelessWidget {
                     ],
                   ),
                 ),
-              for (final near in all)
-                Padding(
-                  key: ValueKey(near.who.no),
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Glass(
-                    radius: 26,
-                    pad: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                    child: Row(
-                      children: [
-                        Buddy(near.who.look, size: 48, alive: false),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(near.who.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(16.5, weight: 680, height: 1.2)),
-                              Text(near.busy ? 'In a room' : 'Free to play', style: T.body(14.5, color: near.busy ? C.dim : C.green, height: 1.2)),
-                            ],
-                          ),
-                        ),
-                        if (!near.busy) Pill('Play', small: true, wide: false, onTap: () => onPlay(near)),
-                      ],
-                    ),
-                  ),
-                ),
+              for (final near in all) _Row(near, () => onPlay(near)),
             ],
           );
         },
       ),
     );
   }
+}
+
+/// One of them. While their phone rings it says how that goes, instead of a button.
+class _Row extends StatelessWidget {
+  const _Row(this.near, this.onAsk);
+  final Near near;
+  final VoidCallback onAsk;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: ringing,
+    builder: (_, calls, _) {
+      final (:who, :busy, half: _) = near;
+      final call = calls[who.no];
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Glass(
+          radius: 26,
+          pad: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(
+            children: [
+              Buddy(who.look, size: 48, alive: false),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${who.name} ${markOf(who.no!)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(16.5, weight: 680, height: 1.2)),
+                    Text(call?.text ?? (busy ? 'In a room' : 'Free to play'), style: T.body(14.5, color: busy || call != null ? C.dim : C.green, height: 1.2)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (call?.on ?? false)
+                const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3, color: C.ink))
+              else if (!busy)
+                Pill(call == null ? 'Play' : 'Again', small: true, wide: false, onTap: onAsk),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The same people, from inside a room: ask one after the other, at any time.
+Future<void> showOnline(BuildContext context, Room room) async {
+  // A room for friends, so a stranger coming in is a decision.
+  if (!room.passing &&
+      !await confirm(
+        context,
+        'Let people from Online in?',
+        'Whoever you ask gets the code of this room, its chat and your tag. For a fresh room, start from the Online page.',
+        'Go on',
+        color: C.green,
+      )) {
+    return;
+  }
+  if (!context.mounted) return;
+  await sheet<void>(
+    context,
+    (_) => ValueListenableBuilder(
+      valueListenable: Reach.online,
+      builder: (_, state, _) {
+        final (all, up) = state;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Ask from Online', style: T.display(28)),
+            Text(
+              !store.flag('seen')
+                  ? 'You are hidden. Turn on Show me here on the Online page first.'
+                  : !up
+                  ? 'Connecting'
+                  : all.isEmpty
+                  ? 'Nobody else has Toli open right now'
+                  : 'Ask as many as you like. Each says yes or no.',
+              style: T.body(16, color: C.dim),
+            ),
+            const SizedBox(height: 14),
+            for (final near in all) _Row(near, () => callFriend(room, near.who, half: near.half)),
+          ],
+        );
+      },
+    ),
+  );
 }

@@ -40,6 +40,9 @@ Player? parseTag(String text) {
   );
 }
 
+/// How long a caller waits for a yes.
+const callLasts = Duration(seconds: 50);
+
 /// Lets friends reach this phone while Toli runs: by its number, and by a knock on its closed
 /// room. Nothing is stored anywhere, so a phone that is off hears nothing.
 class Bell {

@@ -215,6 +215,9 @@ class Notice {
 abstract class Room {
   Room(this.me, this.files);
 
+  /// Opened for people from Online: a code of its own, and nothing is kept.
+  bool passing = false;
+
   /// This phone's own player.
   final Player me;
   final FileHub files;

@@ -22,6 +22,7 @@ import 'kit.dart';
 import 'people.dart';
 import 'more.dart';
 import 'player_card.dart';
+import 'online.dart';
 import 'rooms.dart';
 import 'setup.dart';
 import 'theme.dart';
@@ -135,7 +136,7 @@ class _RoomScreenState extends State<RoomScreen> {
     room.match.removeListener(_onMatch);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       soundsOpen.value = false;
-      ringing.value = null;
+      ringing.value = const {};
       toastKey.currentState?.drop(_talk.answer);
     });
     Device.awake(false);
@@ -355,13 +356,15 @@ class _Calling extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: ringing,
-    builder: (_, call, _) => AnimatedSize(
+    builder: (_, calls, _) => AnimatedSize(
       duration: Ease.base,
       curve: Ease.out,
       alignment: Alignment.topCenter,
-      child: call == null
-          ? const SizedBox(width: double.infinity)
-          : Padding(
+      child: Column(
+        children: [
+          const SizedBox(width: double.infinity),
+          for (final MapEntry(key: no, value: call) in calls.entries)
+            Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Glass(
                 radius: 28,
@@ -386,11 +389,13 @@ class _Calling extends StatelessWidget {
                     if (call.on)
                       const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3, color: C.ink))
                     else
-                      Dot(SolarIconsOutline.closeCircle, 'Close', size: 40, bg: bare, onTap: () => ringing.value = null),
+                      Dot(SolarIconsOutline.closeCircle, 'Close', size: 40, bg: bare, onTap: () => stopRinging(no)),
                   ],
                 ),
               ),
             ),
+        ],
+      ),
     ),
   );
 }
@@ -718,6 +723,29 @@ class _Gang extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           Text('Ping', style: T.body(15, weight: 700)),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (room.isHost && room.net.value == Net.live && players.length < maxPlayers)
+                  SizedBox(
+                    width: w,
+                    child: Tap(
+                      onTap: () async {
+                        await showOnline(context, room);
+                      },
+                      label: 'Ask someone from Online',
+                      child: Column(
+                        children: [
+                          Container(
+                            margin: const EdgeInsets.all(4),
+                            width: 54,
+                            height: 54,
+                            decoration: const BoxDecoration(shape: BoxShape.circle, color: C.paper),
+                            child: const Icon(SolarIconsOutline.usersGroupRounded, size: 24),
+                          ),
+                          const SizedBox(height: 6),
+                          Text('Online', style: T.body(15, weight: 700)),
                         ],
                       ),
                     ),
