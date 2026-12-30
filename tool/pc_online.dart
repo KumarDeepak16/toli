@@ -1,7 +1,7 @@
 // A stranger under Online, on the real public brokers.
 //   flutter test tool/pc_online.dart --dart-define=DO=yes    waits to be asked, then joins
 //   flutter test tool/pc_online.dart --dart-define=DO=no     waits to be asked, then says no
-//   flutter test tool/pc_online.dart --dart-define=DO=call   asks the first one it sees
+//   flutter test tool/pc_online.dart --dart-define=DO=call --dart-define=TO=#49   asks that one, never anyone else
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +18,7 @@ void log(Object o) => stdout.writeln('[online ${(_clock.elapsedMilliseconds / 10
 void main() {
   test('stranger', () async {
     const act = String.fromEnvironment('DO', defaultValue: 'yes'), name = String.fromEnvironment('NAME', defaultValue: 'Ravi');
+    const to = String.fromEnvironment('TO');
     const secs = int.fromEnvironment('SECS', defaultValue: 60);
     final me = Player(randomId(), name, [10, 1, 0, 1, 0]);
     final files = FileHub(Directory.systemTemp.createTempSync('toli_online_'));
@@ -44,7 +45,7 @@ void main() {
     var called = false;
     lobby.people.addListener(() async {
       log('sees ${[for (final n in lobby.people.value) '${n.who.name}${n.busy ? ' (busy)' : ''}']}');
-      final free = lobby.people.value.where((n) => !n.busy).firstOrNull;
+      final free = lobby.people.value.where((n) => !n.busy && markOf(n.who.no!) == to).firstOrNull;
       if (act != 'call' || called || free == null) return;
       called = true;
       final h = HostRoom(me, files, door: (k, on) => BrokerDoor(k, on).open());
