@@ -181,6 +181,17 @@ class Store {
     _save();
   }
 
+  /// Sounds sent from this phone, newest first.
+  List<String> get recent => [
+    for (final p in _j['recent'] as List? ?? const [])
+      if (p is String) p,
+  ];
+
+  void use(String key) {
+    _j['recent'] = [key, ...recent.where((k) => k != key)].take(24).toList();
+    _save();
+  }
+
   // --- sounds recorded on this phone ---
 
   static const maxSounds = 12;

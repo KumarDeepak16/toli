@@ -18,9 +18,9 @@ import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.SoundPool
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.os.SystemClock
 import android.telephony.TelephonyManager
 import android.view.WindowManager
@@ -78,7 +78,7 @@ class MainActivity : FlutterActivity() {
         set(v) { RoomService.host = v }
     private val powerWatch = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            channel?.invokeMethod("power", saving())
+            channel?.invokeMethod("power", low(i) || weak())
         }
     }
 
@@ -116,7 +116,7 @@ class MainActivity : FlutterActivity() {
             NotificationChannel(ALERTS, "Game alerts", NotificationManager.IMPORTANCE_HIGH)
         )
         ContextCompat.registerReceiver(
-            this, powerWatch, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED
+            this, powerWatch, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED
         )
         channel = MethodChannel(engine.dartExecutor.binaryMessenger, "toli/device").apply {
             setMethodCallHandler { call, result ->
@@ -145,7 +145,7 @@ class MainActivity : FlutterActivity() {
                     "record" -> record(call.argument("path")!!, call.argument("ms")!!, result)
                     "recorded" -> result.success(recorded())
                     "level" -> result.success(loud)
-                    "power" -> result.success(saving() || weak())
+                    "power" -> result.success(low(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))) || weak())
                     // The network's country needs no permission, and says no more than "India".
                     "about" -> result.success(
                         mapOf(
@@ -183,7 +183,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun notifications() = getSystemService(NotificationManager::class.java)
-    private fun saving() = getSystemService(PowerManager::class.java).isPowerSaveMode
+
+    /** 20% or less, and not charging. */
+    private fun low(battery: Intent?): Boolean {
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        return level >= 0 && level * 100 <= scale * 20 && battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) == 0
+    }
     private fun weak() = getSystemService(ActivityManager::class.java).isLowRamDevice
 
     private var speaker: MediaPlayer? = null

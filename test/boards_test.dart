@@ -17,6 +17,7 @@ import 'package:toli/games/snakes.dart';
 import 'package:toli/games/sort.dart';
 import 'package:toli/games/tictactoe.dart';
 import 'package:toli/net/room.dart';
+import 'package:toli/ui/buddy.dart';
 import 'package:toli/ui/ink.dart';
 import 'package:toli/ui/game_screen.dart';
 import 'package:toli/ui/kit.dart';
@@ -148,13 +149,48 @@ void main() {
         for (var i = 0; i < 6; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }
-        // It drifts by, so it is held where it is.
-        final before = t.getCenter(find.text('Jhukega nahi').first);
-        await t.pump(const Duration(milliseconds: 400));
-        expect(t.getCenter(find.text('Jhukega nahi').first).dx, isNot(before.dx), reason: 'the rows move');
-        await t.longPress(find.text('Jhukega nahi').first);
+        Future<void> settle() async {
+          for (var i = 0; i < 6; i++) {
+            await t.pump(const Duration(milliseconds: 100));
+          }
+        }
+
+        int tab() => t.widget<Choice>(find.byType(Choice)).picked;
+        final pages = find.byType(PageView);
+        final half = t.getSize(pages).height;
+        expect(tab(), 1, reason: 'nothing sent yet, so it opens on the winning side');
+        await t.longPress(find.text('Jhukega nahi'));
         await t.pump();
         expect(store.pins, ['my-win-Jhukega_nahi']);
+
+        // A swipe to the left is the next page, and what is sent there turns up under Recent.
+        await t.fling(pages, const Offset(-200, 0), 1000);
+        await settle();
+        expect(tab(), 2);
+        await t.drag(pages, const Offset(0, -400));
+        await settle();
+        await t.tap(find.text('Sad trombone').hitTestable());
+        await t.pump();
+        expect(store.recent, ['trombone']);
+        await t.tap(find.text('Recent'));
+        await settle();
+        expect(tab(), 0);
+        expect(find.text('Sad trombone').hitTestable(), findsOneWidget);
+        expect(find.text('Jhukega nahi').hitTestable(), findsOneWidget);
+
+        // Pulled up it is taller, pulled down it is half again, and once more puts it away.
+        final top = find.bySemanticsLabel(RegExp('^(Bigger|Smaller)'));
+        await t.fling(top, const Offset(0, -200), 1500);
+        await settle();
+        expect(t.getSize(pages).height, greaterThan(half * 1.5));
+        await t.fling(top, const Offset(0, 100), 1500);
+        await settle();
+        expect(t.getSize(pages).height, half);
+        await t.fling(top, const Offset(0, 60), 1500);
+        await settle();
+        expect(pages, findsNothing);
+        await t.tap(find.byIcon(SolarIconsBold.musicNote));
+        await settle();
       },
     );
     store.pin('my-win-Jhukega_nahi');
@@ -436,6 +472,31 @@ void main() {
     expect((m.game as Doodle).word, word);
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 8));
+  });
+  testWidgets('alone there is no start screen and no lone face on top', (t) async {
+    for (final kind in ['sort', 'tower']) {
+      final h = StageHost(store.profile!, stageFiles())..put(people: []);
+      currentRoom.value = h;
+      final m = Match(id: 'solo', kind: kind, bestOf: 1, opts: {}, seats: [h.me.id], bots: {}, rng: Random(1))..begin(0);
+      expect(m.wakeAt, 0, reason: 'nothing to wait for');
+      h.put(m: m);
+      await shoot(
+        t,
+        '16-start-$kind',
+        () => const RoomScreen(),
+        on: ['phone'],
+        then: (t) async {
+          expect(find.byType(Seats), findsNothing);
+          expect(find.text(infoOf(kind).tagline), findsNothing);
+          m.wake(0);
+          h.put(m: m);
+          await t.pump(const Duration(milliseconds: 300));
+          expect(m.phase, Phase.play);
+          expect(find.byType(Buddy), findsNothing);
+          expect(find.text('Everyone starts together'), findsNothing);
+        },
+      );
+    }
   });
   testWidgets('alone at Tower: no rivals, your own best', (t) async {
     final h = StageHost(store.profile!, stageFiles())..put(people: []);

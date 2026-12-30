@@ -82,7 +82,7 @@ class GameScreen extends StatelessWidget {
                           _Header(m, room, talk, onLeave: onLeave),
                           const SizedBox(height: 8),
                           // Sharbat shows everyone with how far they are.
-                          if (m.kind != 'sort' || m.phase == Phase.intro) ...[
+                          if (m.all.length > 1 && (m.kind != 'sort' || m.phase == Phase.intro)) ...[
                             m.kind == 'snakes' ? SnakeSeats(m, room) : Seats(m, room, talk),
                             const SizedBox(height: 8),
                           ],
@@ -91,7 +91,7 @@ class GameScreen extends StatelessWidget {
                               duration: Ease.base,
                               switchInCurve: Ease.out,
                               child: m.phase == Phase.intro || g == null
-                                  ? (m.round == 1 ? _Intro(m, key: ValueKey('intro${m.id}')) : const SizedBox.expand())
+                                  ? (m.round == 1 && m.all.length > 1 ? _Intro(m, key: ValueKey('intro${m.id}')) : const SizedBox.expand())
                                   : KeyedSubtree(
                                       key: ValueKey('${m.id}/${m.round}'),
                                       child: switch (m.kind) {

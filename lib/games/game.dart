@@ -200,7 +200,8 @@ class Match {
       _ => Rps(order, rng),
     };
     phase = Phase.intro;
-    _phaseEnds = now + (round == 1 ? introMs : nextIntroMs);
+    // Alone there is nobody to wait for.
+    _phaseEnds = now + (order.length == 1 ? 0 : (round == 1 ? introMs : nextIntroMs));
     _botAt.clear();
     ready.clear();
   }

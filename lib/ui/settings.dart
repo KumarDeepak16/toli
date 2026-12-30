@@ -81,7 +81,15 @@ class _SettingsTabState extends State<SettingsTab> {
                 _switch(SolarIconsBold.volumeLoud, C.blue, 'sound', 'Sounds', 'Taps, wins and warnings'),
                 _switch(SolarIconsBold.musicNote, C.pink, 'voice', 'Meme clips', 'After rounds and big moments', after: () => Sound.own('any')),
                 _switch(SolarIconsBold.smartphoneVibration, C.coral, 'haptics', 'Vibration', 'A small buzz on moves'),
-                _switch(SolarIconsBold.batteryHalf, C.green, 'calm', 'Less motion', 'Turns on by itself in battery saver', or: false, after: Calm.refresh),
+                _switch(
+                  SolarIconsBold.batteryHalf,
+                  C.green,
+                  'calm',
+                  'Less motion',
+                  'Turns on by itself when the battery is low',
+                  or: false,
+                  after: Calm.refresh,
+                ),
                 if (Usage.url.isNotEmpty)
                   SettingRow(
                     icon: SolarIconsBold.chart,

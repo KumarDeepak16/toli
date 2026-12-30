@@ -13,7 +13,7 @@ import 'store.dart';
 import 'usage.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.3.1';
+const appVersion = '1.3.2';
 
 late Store store;
 
@@ -45,7 +45,7 @@ abstract final class Device {
   };
 }
 
-/// True when motion should be light: battery saver, a weak phone, the system
+/// True when motion should be light: a low battery, a weak phone, the system
 /// setting, or the player's own choice.
 abstract final class Calm {
   static final ValueNotifier<bool> on = ValueNotifier(false);

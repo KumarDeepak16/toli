@@ -256,7 +256,7 @@ class _ArcadeViewState extends State<ArcadeView> {
           else if (!playing)
             const _Over('You are watching', 'The places are above')
           else if (step == 'load')
-            const _Over('Loading', 'Everyone starts together')
+            _Over('Loading', m.seats.length > 1 ? 'Everyone starts together' : null)
           else if (_count case final n? when step == 'go')
             _Number(n)
           else if (out)
@@ -397,16 +397,19 @@ class Places extends StatelessWidget {
                       decoration: BoxDecoration(color: id == me ? C.ink : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(20)),
                       child: Row(
                         children: [
-                          Opacity(
-                            opacity: done.contains(id) ? .5 : 1,
-                            child: Buddy(
-                              room.player(id)?.look ?? const [0, 0, 0, 0, 0],
-                              size: 28,
-                              alive: false,
-                              mood: order.first == id ? Mood.happy : Mood.idle,
+                          // Alone, only the score matters.
+                          if (order.length > 1) ...[
+                            Opacity(
+                              opacity: done.contains(id) ? .5 : 1,
+                              child: Buddy(
+                                room.player(id)?.look ?? const [0, 0, 0, 0, 0],
+                                size: 28,
+                                alive: false,
+                                mood: order.first == id ? Mood.happy : Mood.idle,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 3),
+                            const SizedBox(width: 3),
+                          ],
                           Expanded(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,

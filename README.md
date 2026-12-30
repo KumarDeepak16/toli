@@ -53,7 +53,7 @@ Every game has a CPU and short rules, and asks only what it needs before it star
 - **Meme clips** for winners and losers after every round, none twice until all have played, and a board to send them mid-game
 - **Your own sounds**: record up to 3 seconds, name it, send it. It stays on your phone; a friend's phone fetches it once
 - **Updates** from GitHub inside the app. Android asks before it installs, and only accepts files signed with the same key
-- **Lighter motion** in battery saver and on phones with little memory
+- **Lighter motion** when the battery is low and on phones with little memory
 
 <div align="center"><img src="docs/media/crew.png" alt="Seven of the characters" width="80%"></div>
 

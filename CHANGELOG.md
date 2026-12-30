@@ -2,6 +2,14 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.3.2
+
+- Sounds open over half the screen, and pull up for more. Winning, Losing and Fun each have a page: swipe to the side to change it
+- Recent: the sounds you sent last, together with the ones you keep in front
+- Playing alone starts at once, with no start screen and no lone face on top
+- Less motion now follows the battery: on at 20% or less, off again while charging. Battery saver alone no longer turns it on
+- Back closes the sounds first, and a new game folds them away
+
 ## 1.3.1
 
 - Fixed: Stats showed a grey box when you had played a game that is no longer in the app. Those matches are back, with their names

@@ -60,6 +60,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _post;
     room.net.addListener(_toChat);
     soundsOpen.addListener(_oneAtATime);
+    _playing = room.match.value?.id;
     room.match.addListener(_onMatch);
     _toChat();
   }
@@ -69,12 +70,12 @@ class _RoomScreenState extends State<RoomScreen> {
 
   String? _playing;
 
-  /// A new game needs the whole screen: the panel folds, the call goes on.
+  /// A new game needs the whole screen: the panels fold, the call goes on.
   void _onMatch() {
     final id = room.match.value?.id;
     if (id == _playing) return;
     _playing = id;
-    if (id != null) _talk.open.value = false;
+    if (id != null) _talk.open.value = soundsOpen.value = false;
   }
 
   bool _chatShown = false;
@@ -163,7 +164,10 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
-    onPopInvokedWithResult: (did, _) => did ? null : _leave(),
+    onPopInvokedWithResult: (did, _) {
+      if (did) return;
+      soundsOpen.value ? soundsOpen.value = false : _leave();
+    },
     child: ListenableBuilder(
       listenable: Listenable.merge([room.net, room.match]),
       builder: (context, _) {
@@ -185,8 +189,10 @@ class _RoomScreenState extends State<RoomScreen> {
             Positioned(
               left: 14,
               right: 14,
+              top: MediaQuery.paddingOf(context).top + 8,
               bottom: MediaQuery.paddingOf(context).bottom + 20 + (m == null || Dock.fits(context) ? Dock.height : 0),
-              child: Center(
+              child: Align(
+                alignment: Alignment.bottomCenter,
                 child: Stack(alignment: Alignment.bottomCenter, children: [VoicePanel(room, _talk), SoundPanel(room)]),
               ),
             ),
