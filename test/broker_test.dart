@@ -4,12 +4,14 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:toli/core/app.dart';
 import 'package:toli/net/bell.dart';
 import 'package:toli/net/broker.dart';
 import 'package:toli/net/code.dart';
 import 'package:toli/net/lobby.dart';
 import 'package:toli/net/relay.dart';
 import 'package:toli/net/room.dart';
+import 'package:toli/ui/rooms.dart';
 
 import 'net_util.dart';
 
@@ -266,6 +268,61 @@ void main() {
     b.stop();
     expect(b.up.value, isFalse);
     expect(b.people.value, isEmpty);
+  });
+
+  test('two who look alike are asked at once: one comes, one says no, and each shows on its own', () async {
+    final real = [...Broker.all];
+    Broker.all
+      ..clear()
+      ..add(tiny.client);
+    addTearDown(
+      () => Broker.all
+        ..clear()
+        ..addAll(real),
+    );
+    final h = HostRoom(person('Host'), hub(), port: 48293, door: (k, on) => BrokerDoor(k, on, brokers: [Broker.all.single]).open())..code = 'M7K29QXA';
+    currentRoom.value = h;
+    await h.open();
+    final guests = <GuestRoom>[];
+    Lobby near(String name, void Function(Ping) on) => Lobby(() => person(name), onPing: on, brokers: [tiny.client]);
+    final ravi = near('Ravi', (p) async {
+      final g = GuestRoom(
+        person('Ravi'),
+        hub(),
+        p.code,
+        dials: [
+          (k) => brokerDial(k, brokers: [tiny.client]),
+        ],
+        patience: const Duration(seconds: 20),
+      );
+      guests.add(g);
+      await g.join();
+    });
+    void Function()? no;
+    final meena = near('Meena', (p) => no = p.no), me = near('Host', (_) {});
+    for (final l in [ravi, meena, me]) {
+      await l.start();
+    }
+    await until(() => me.people.value.length == 2, 'both are there');
+    for (final n in me.people.value) {
+      unawaited(callFriend(h, n.who, half: n.half));
+    }
+    expect(ringing.value.keys, {ravi.number, meena.number}, reason: 'both ring');
+    await until(() => h.players.value.length == 2 && !ringing.value.containsKey(ravi.number), 'Ravi is in, and his card is gone');
+    await until(() => no != null && ringing.value[meena.number]?.text == 'It rings. Waiting for a yes', 'Meena is still waited for');
+    no!();
+    await until(() => ringing.value[meena.number]?.on == false, 'her no shows');
+    expect(ringing.value[meena.number]!.text, 'Cannot play right now');
+    stopRinging(meena.number);
+    expect(ringing.value, isEmpty);
+    currentRoom.value = null;
+    for (final l in [ravi, meena, me]) {
+      l.stop();
+    }
+    for (final g in guests) {
+      await g.leave();
+    }
+    await h.leave();
   });
 
   test('a tag link names a friend, and only checked things come out of it', () {

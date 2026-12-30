@@ -55,8 +55,10 @@ Future<void> callFriend(Room room, Player p, {String? half}) async {
   if (!mine()) return;
   if (ok) {
     say('It rings. Waiting for a yes');
-    // Others may come in meanwhile. Someone from Online has another id here, so the face tells.
-    bool them(Player x) => x.online && (x.id == p.id || !before.contains(x.id) && !x.isBot && listEquals(x.look, p.look));
+    // Others may come in meanwhile. Someone from Online has another id here, so face and name tell. The
+    // host puts a number at the end of a name that is taken.
+    final name = String.fromCharCodes(p.name.runes.take(12));
+    bool them(Player x) => x.online && (x.id == p.id || !before.contains(x.id) && !x.isBot && x.name.startsWith(name) && listEquals(x.look, p.look));
     void look() => !came.isCompleted && room.players.value.any(them) ? came.complete('') : null;
     room.players.addListener(look);
     look();
