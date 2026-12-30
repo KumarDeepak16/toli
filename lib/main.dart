@@ -121,16 +121,23 @@ class _ToliAppState extends State<ToliApp> {
     Sound.play('receive');
     Buzz.solid();
     if (!Device.inFront) Device.notify('${p.from.name} wants you in', 'Tap to join the room', facePicture(p.from.look));
-    toast('wants you in. Join?', title: p.from.name, look: p.from.look, yes: 'Join', no: 'No', onAnswer: _join);
+    toast(
+      p.from.no == null ? 'from Online wants to play. Join?' : 'wants you in. Join?',
+      title: p.from.name,
+      look: p.from.look,
+      yes: 'Join',
+      no: 'No',
+      onAnswer: _join,
+    );
   }
 
-  void _join(bool yes) => yes ? _answer(Reach.ping.value!.code) : null;
+  void _join(bool yes) => yes ? _answer(Reach.ping.value!) : Reach.refuse(Reach.ping.value!);
 
-  Future<void> _answer(String code) async {
+  Future<void> _answer(Ping p) async {
     final nav = navigator.currentState;
     if (nav == null || !await _leaveFor(nav)) return;
     nav.popUntil((r) => r.isFirst);
-    joinRoom(nav, code);
+    joinRoom(nav, p.code, passing: p.from.no == null);
   }
 
   @override

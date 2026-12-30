@@ -117,7 +117,18 @@ void main() {
     await t.longPress(find.bySemanticsLabel('Surprise me'));
     await settle(t);
     expect(find.text('Boss, ${boss + 1} of $bodyCount'), findsOneWidget);
-    expect(find.text('Skin'), findsNothing);
+    // A portrait is as it is: only the colour behind can change, for each of them.
+    for (final name in ['Queen', 'Vivu', null]) {
+      for (final part in ['Skin', 'Eyes', 'Mouth']) {
+        expect(find.text(part), findsNothing);
+      }
+      await t.fling(find.byType(PageView), Offset(name == null ? 160 : -160, 0), 700);
+      await settle(t);
+      if (name != null) expect(find.textContaining(name), findsOneWidget);
+    }
+    await t.fling(find.byType(PageView), const Offset(160, 0), 700);
+    await settle(t);
+    expect(find.textContaining('Boss'), findsOneWidget);
     expect(await saved(t), [boss, 4, 0, 1, 0]);
     // The next ones keep what was picked before him.
     await open(t);

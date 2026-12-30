@@ -86,6 +86,7 @@ On the same Wi-Fi or hotspot, phones find each other directly. Over the internet
 - On start, the app asks GitHub whether there is a newer version. GitHub sees your IP address, nothing about you
 - The relays, the brokers and the public STUN servers see your IP address when you play over the internet, but not what you send
 - Anyone who knows your Toli tag can add you, see your name and player, ping you, and could read which room a friend pings you into. Share it only with friends
+- While Toli is open, your player name and face show under Online to everyone who has Toli open, over the public brokers, and anyone who reads the source could read that list. They can ask you to play, and you say yes or no. A room made that way gets a new code, keeps no chat and shares no tag. The call is sealed for the phone it goes to, so nobody else reads the code. The list itself is not checked, so a name in it proves nothing. One switch on that page hides you
 - The encryption uses standard parts but has not been audited
 
 ## Build it

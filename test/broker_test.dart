@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/net/bell.dart';
 import 'package:toli/net/broker.dart';
 import 'package:toli/net/code.dart';
+import 'package:toli/net/lobby.dart';
 import 'package:toli/net/relay.dart';
 import 'package:toli/net/room.dart';
 
@@ -179,6 +180,92 @@ void main() {
     bell.stop();
     expect(await Bell.ring(n, me, 'K7M29QXA', brokers: [tiny.client]), isFalse);
     expect(got, hasLength(1));
+  });
+
+  test('everyone with Toli open sees each other, who is busy, and who has gone', () async {
+    final rung = <Ping>[];
+    final asha = person('Asha')..no = newNumber(), kabir = person('Kabir')..no = newNumber();
+    Lobby lobby(Player p, void Function(Ping) onPing) => Lobby(() => p, onPing: onPing, brokers: [tiny.client], every: const Duration(milliseconds: 700));
+    final a = lobby(asha, rung.add), b = lobby(kabir, (_) {});
+    await a.start();
+    await until(() => a.up.value, 'the line stands');
+    expect(a.people.value, isEmpty, reason: 'not oneself');
+    await b.start();
+    await until(() => a.people.value.length == 1 && b.people.value.length == 1, 'both see each other');
+    final seen = b.people.value.single;
+    expect((seen.who.name, seen.who.no, seen.busy), ('Asha', a.number, false));
+    expect([seen.who.no, seen.who.id], isNot(anyOf(contains(asha.no), contains(asha.id))), reason: 'neither the tag nor the id gets out');
+    a.busy = true;
+    await until(() => b.people.value.single.busy, 'busy shows');
+
+    // Rung by the number of this visit, and a no comes back.
+    var no = 0;
+    expect(await Bell.ring(seen.who.no!, kabir, 'B4C5D6E7', brokers: [tiny.client]), isFalse, reason: 'a call that is not sealed for them does not count');
+    // Everyone can work out the key of that number. The code stays shut all the same.
+    final read = <Map<String, dynamic>>[], spy = Relay(await RoomKeys.derive('number ${seen.who.no}'), web: false, brokers: [tiny.client]);
+    await spy.listen('bell', read.add);
+    expect(await Bell.ring(seen.who.no!, kabir, 'K7M29QXA', brokers: [tiny.client], half: seen.half, onNo: () => no++), isTrue);
+    await until(() => read.isNotEmpty, 'the spy reads along');
+    expect('$read', isNot(anyOf(contains('K7M29QXA'), contains('Kabir'))));
+    spy.close();
+    expect((rung.single.from.name, rung.single.code), ('Kabir', 'K7M29QXA'));
+    rung.single.no();
+    await until(() => no > 0, 'the no arrives');
+
+    // One says goodbye, one just vanishes.
+    a.stop();
+    await until(() => b.people.value.isEmpty, 'gone at once');
+    final keys = await RoomKeys.derive('everyone with toli open'), wild = Relay(keys, web: false, brokers: [tiny.client]);
+    await wild.listen('x', (_) {});
+    for (final bad in <Map<String, dynamic>>[
+      {
+        'no': '12',
+        'id': randomId(),
+        'name': 'X',
+        'look': [1, 1, 1, 1, 0],
+      },
+      {
+        'no': newNumber(),
+        'id': '../x',
+        'name': 'X',
+        'look': [1, 1, 1, 1, 0],
+      },
+      {
+        'no': newNumber(),
+        'id': randomId(),
+        'name': '',
+        'look': [1, 1, 1, 1, 0],
+      },
+      {
+        'no': newNumber(),
+        'id': randomId(),
+        'name': 'X',
+        'look': [1, 1],
+      },
+      {
+        'no': newNumber(),
+        'id': randomId(),
+        'name': 'X',
+        'look': [1, 1, 1, 1, 0],
+        'half': 'short',
+      },
+      {
+        'no': newNumber(),
+        'id': randomId(),
+        'name': 'Ghost',
+        'look': [1, 1, 1, 1, 0],
+        'half': seen.half,
+      },
+    ]) {
+      await wild.post('here', bad);
+    }
+    await until(() => b.people.value.length == 1, 'only the good one');
+    expect(b.people.value.single.who.name, 'Ghost');
+    await until(() => b.people.value.isEmpty, 'who falls silent is gone');
+    wild.close();
+    b.stop();
+    expect(b.up.value, isFalse);
+    expect(b.people.value, isEmpty);
   });
 
   test('a tag link names a friend, and only checked things come out of it', () {

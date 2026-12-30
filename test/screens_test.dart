@@ -66,6 +66,66 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
   testWidgets('profile', (t) => shoot(t, '02-profile', () => const ProfileEdit(first: true)));
+  testWidgets('online: connecting, nobody, people, hidden, and a swipe away', (t) async {
+    addTearDown(() {
+      Reach.online.value = (const [], false);
+      store.setFlag('seen', true);
+    });
+    Future<void> open(WidgetTester t) async {
+      await t.tap(find.byIcon(SolarIconsOutline.global));
+      await t.pump(const Duration(milliseconds: 400));
+    }
+
+    await shoot(
+      t,
+      '08-online-wait',
+      () => const Home(),
+      on: ['phone'],
+      then: (t) async {
+        await open(t);
+        expect(find.text('Connecting'), findsOneWidget);
+      },
+    );
+    Reach.online.value = (const [], true);
+    await shoot(t, '08-online-none', () => const Home(), on: ['phone', 'small'], then: open);
+    Reach.online.value = ([for (final (i, p) in friends.indexed) (who: p..no = '123456789$i', busy: i > 4, half: '')], true);
+    await shoot(
+      t,
+      '08-online',
+      () => const Home(),
+      then: (t) async {
+        // The first swipe to the left leads here.
+        expect(find.text('7'), findsOneWidget);
+        await t.fling(find.byType(Home), const Offset(-250, 0), 1200);
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.text('7 other phones have Toli open'), findsOneWidget);
+      },
+    );
+    store.setFlag('seen', false);
+    Reach.online.value = (const [], false);
+    await shoot(t, '08-online-hidden', () => const Home(), on: ['phone'], then: open);
+    for (final p in friends) {
+      p.no = null;
+    }
+  });
+  testWidgets('a call shows how it goes', (t) async {
+    addTearDown(() => ringing.value = null);
+    host(0).put(people: []);
+    for (final (i, (text, on)) in [('It rings. Waiting for a yes', true), ('Cannot play right now', false)].indexed) {
+      await shoot(
+        t,
+        '09-ringing-$i',
+        () => const RoomScreen(),
+        on: ['phone', 'small'],
+        then: (t) async {
+          ringing.value = (who: friends[0], text: text, on: on);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 400));
+          expect(find.text(text), findsOneWidget);
+        },
+      );
+    }
+  });
   testWidgets('profile: the boss', (t) async {
     final was = store.profile!;
     store.saveProfile(was.name, [boss, 4, 0, 6, 0]);

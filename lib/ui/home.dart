@@ -14,6 +14,7 @@ import 'game_grid.dart';
 import 'join.dart';
 import 'hello.dart';
 import 'kit.dart';
+import 'online.dart';
 import 'profile.dart';
 import 'room_screen.dart';
 import 'rooms.dart';
@@ -76,17 +77,21 @@ class _HomeState extends State<Home> {
     _hello();
   }
 
-  Future<void> _host({bool chat = false, Player? call}) async {
+  Future<void> _host({bool chat = false, Player? call, String? half}) async {
+    final near = half != null;
     Device.call<void>('ask');
     // One room for each phone: it opens again, unless there is none yet.
     final mine = store.rooms.firstOrNull;
-    final room = (mine == null ? enter(newHost()) : await reopen(mine))..chatFirst = chat;
-    openServer(room).then((ok) {
+    // Whoever is met online gets a room of its own, not the code and the chat that friends have.
+    final guests = near ? newHost() : null;
+    guests?.me.no = null;
+    final room = (guests != null ? enter(guests, passing: true) : (mine == null ? enter(newHost()) : await reopen(mine)))..chatFirst = chat;
+    (near ? room.open() : openServer(room)).then((ok) {
       if (!ok && currentRoom.value == room) {
         toast('No Wi-Fi or internet found. You can still play the CPU', icon: SolarIconsOutline.dangerCircle, color: C.coral);
       }
     });
-    if (call != null) callFriend(room, call);
+    if (call != null) callFriend(room, call, half: half);
     if (mounted) await _go(const RoomScreen());
   }
 
@@ -124,22 +129,33 @@ class _HomeState extends State<Home> {
             Positioned.fill(
               child: SafeArea(
                 bottom: false,
-                child: IndexedStack(
-                  index: _tab,
-                  children: [
-                    for (final (i, w) in [
-                      _Play(
-                        onHost: _host,
-                        onChat: _gang,
-                        onJoin: () => showJoin(context).then((_) => refresh()),
-                        onSolo: _solo,
-                        onMe: () => _go(const ProfileEdit()),
-                      ),
-                      StatsTab(key: ValueKey('stats${store.history.length}')),
-                      SettingsTab(onChanged: refresh),
-                    ].indexed)
-                      TickerMode(enabled: i == _tab, child: w),
-                  ],
+                child: GestureDetector(
+                  // Rows that scroll sideways keep their swipes.
+                  onHorizontalDragEnd: (d) {
+                    final v = d.primaryVelocity ?? 0, to = _tab + (v < 0 ? 1 : -1);
+                    if (v.abs() > 350 && to >= 0 && to < _Nav._items.length) setState(() => _tab = to);
+                  },
+                  child: IndexedStack(
+                    index: _tab,
+                    children: [
+                      for (final (i, w) in [
+                        _Play(
+                          onHost: _host,
+                          onChat: _gang,
+                          onJoin: () => showJoin(context).then((_) => refresh()),
+                          onSolo: _solo,
+                          onMe: () => _go(const ProfileEdit()),
+                        ),
+                        OnlineTab(
+                          onPlay: (n) => _host(call: n.who, half: n.half),
+                          onChanged: refresh,
+                        ),
+                        StatsTab(key: ValueKey('stats${store.history.length}')),
+                        SettingsTab(onChanged: refresh),
+                      ].indexed)
+                        TickerMode(enabled: i == _tab, child: w),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -163,6 +179,7 @@ class _Nav extends StatelessWidget {
 
   static const _items = [
     (SolarIconsBold.gamepad, SolarIconsOutline.gamepad, 'Play'),
+    (SolarIconsBold.global, SolarIconsOutline.global, 'Online'),
     (SolarIconsBold.chart, SolarIconsOutline.chart, 'Stats'),
     (SolarIconsBold.settings, SolarIconsOutline.settings, 'Settings'),
   ];
@@ -185,12 +202,21 @@ class _Nav extends StatelessWidget {
                 duration: Ease.base,
                 curve: Ease.out,
                 height: 52,
-                width: i == tab ? 118 : 66,
+                width: i == tab ? 116 : 56,
                 decoration: BoxDecoration(color: i == tab ? C.ink : const Color(0x00FFFFFF), borderRadius: BorderRadius.circular(27)),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(i == tab ? on : off, size: 23, color: i == tab ? C.paper : C.ink),
+                    ValueListenableBuilder(
+                      valueListenable: Reach.online,
+                      builder: (_, near, icon) => Badge(
+                        isLabelVisible: i == 1 && i != tab && near.$1.isNotEmpty,
+                        label: Text('${near.$1.length}'),
+                        backgroundColor: C.green,
+                        child: icon,
+                      ),
+                      child: Icon(i == tab ? on : off, size: 23, color: i == tab ? C.paper : C.ink),
+                    ),
                     if (i == tab)
                       Flexible(
                         child: Padding(

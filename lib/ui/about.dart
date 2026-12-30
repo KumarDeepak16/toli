@@ -246,6 +246,12 @@ Future<void> showPrivacy(BuildContext context) => sheet<void>(
           'Public servers help the phones find each other, ring at a friend by tag, and carry the sealed game where no direct line is possible. They see your IP address, never the room code, your name or what you say.',
         ),
         const (
+          SolarIconsBold.usersGroupRounded,
+          C.green,
+          'Online',
+          'While Toli is open, anyone can see your player name and face under Online and ask you to play. You say yes or no. Your tag is not shown. Turn it off there with one switch.',
+        ),
+        const (
           SolarIconsBold.microphone,
           C.coral,
           'Microphone',

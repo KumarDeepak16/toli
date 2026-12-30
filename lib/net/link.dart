@@ -29,7 +29,11 @@ class WsLink implements Link {
 
   @override
   void send(Uint8List data) {
-    if (socket.readyState == WebSocket.open) socket.add(data);
+    try {
+      if (socket.readyState == WebSocket.open) socket.add(data);
+    } on StateError {
+      // It is closing right now. Whoever reads notices.
+    }
   }
 
   @override
@@ -100,6 +104,36 @@ Future<Uint8List?> openOnce(Uint8List data, Uint8List psk, String about) async {
     final box = SecretBox.fromConcatenation(data, nonceLength: 24, macLength: 16);
     return Uint8List.fromList(await Xchacha20.poly1305Aead().decrypt(box, secretKey: SecretKeyData(psk), aad: utf8.encode(about)));
   } on SecretBoxAuthenticationError {
+    return null;
+  }
+}
+
+Future<Uint8List> _between(SimpleKeyPair mine, List<int> theirs, List<int> maker) async {
+  final shared = await X25519().sharedSecretKey(
+    keyPair: mine,
+    remotePublicKey: SimplePublicKey(theirs, type: KeyPairType.x25519),
+  );
+  final key = await Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(secretKey: shared, nonce: maker, info: utf8.encode('toli for one v1'));
+  return Uint8List.fromList(await key.extractBytes());
+}
+
+/// The half of a key pair that everyone may see.
+Future<String> openHalf(SimpleKeyPair keys) async => base64Url.encode((await keys.extractPublicKey()).bytes);
+
+/// Seals [text] for the one phone that holds the other half of [half]. Whoever else reads along gets nothing.
+Future<String> sealFor(String half, String text) async {
+  final once = await X25519().newKeyPair(), pub = (await once.extractPublicKey()).bytes;
+  final key = await _between(once, base64Url.decode(half), pub);
+  return base64Url.encode([...pub, ...await sealOnce(utf8.encode(text), key, 'toli for one v1')]);
+}
+
+/// What [sealFor] made for [keys]. Null when it was for someone else, or is broken.
+Future<String?> openFor(SimpleKeyPair keys, Object? sealed) async {
+  try {
+    final all = base64Url.decode(sealed as String), pub = all.sublist(0, 32);
+    final plain = await openOnce(Uint8List.fromList(all.sublist(32)), await _between(keys, pub, pub), 'toli for one v1');
+    return plain == null ? null : utf8.decode(plain);
+  } on Object {
     return null;
   }
 }

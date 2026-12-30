@@ -2,6 +2,15 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.5.0
+
+- Online: swipe left from the start page to see everyone who has Toli open right now, and tap one to play
+- They say yes or no, and you see it all: connecting, ringing, waiting, and the answer
+- A room with someone from Online has a new code every time, keeps no chat, and shows nobody your tag
+- Anyone with Toli open sees your player name and face there. One switch on that page hides you
+- Swipe to the side to change between Play, Online, Stats and Settings
+- Fixed: Android could say that Toli stopped, just as you closed it
+
 ## 1.4.0
 
 - Put your own player together: start from anyone and change skin, hair, beard, clothes and extras, each in any colour

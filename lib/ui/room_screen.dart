@@ -135,6 +135,7 @@ class _RoomScreenState extends State<RoomScreen> {
     room.match.removeListener(_onMatch);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       soundsOpen.value = false;
+      ringing.value = null;
       toastKey.currentState?.drop(_talk.answer);
     });
     Device.awake(false);
@@ -348,6 +349,52 @@ class _Door extends StatelessWidget {
   }
 }
 
+/// Who is being rung, and how that goes.
+class _Calling extends StatelessWidget {
+  const _Calling();
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: ringing,
+    builder: (_, call, _) => AnimatedSize(
+      duration: Ease.base,
+      curve: Ease.out,
+      alignment: Alignment.topCenter,
+      child: call == null
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Glass(
+                radius: 28,
+                pad: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                child: Row(
+                  children: [
+                    Buddy(call.who.look, size: 52, mood: call.on ? Mood.idle : Mood.sad),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(call.who.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(17, weight: 680, height: 1.2)),
+                            Text(call.text, style: T.body(14.5, color: C.dim, height: 1.2)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (call.on)
+                      const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3, color: C.ink))
+                    else
+                      Dot(SolarIconsOutline.closeCircle, 'Close', size: 40, bg: bare, onTap: () => ringing.value = null),
+                  ],
+                ),
+              ),
+            ),
+    ),
+  );
+}
+
 class _Lobby extends StatelessWidget {
   const _Lobby(this.room, this.talk, {super.key, required this.onLeave});
   final Room room;
@@ -409,6 +456,7 @@ class _Lobby extends StatelessWidget {
                     child: ListView(
                       padding: EdgeInsets.only(bottom: 32 + Dock.height + MediaQuery.paddingOf(context).bottom),
                       children: [
+                        const _Calling(),
                         _Ticket(room),
                         const SizedBox(height: 10),
                         _Gang(room, talk),

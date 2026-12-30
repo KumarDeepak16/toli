@@ -9,9 +9,12 @@ import 'kit.dart';
 import 'room_screen.dart';
 import 'theme.dart';
 
-Future<void> joinRoom(NavigatorState nav, String code, {String? token}) {
+/// [passing] is for a room of someone met online: they do not get this phone's tag.
+Future<void> joinRoom(NavigatorState nav, String code, {String? token, bool passing = false}) {
   Device.call<void>('ask');
-  final room = enter(newGuest(code))..token = token ?? store.seatIn(code);
+  final guest = newGuest(code);
+  if (passing) guest.me.no = null;
+  final room = enter(guest, passing: passing)..token = token ?? store.seatIn(code);
   room.join();
   return nav.push(screen<void>(const RoomScreen()));
 }

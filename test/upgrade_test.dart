@@ -50,6 +50,7 @@ Map<String, dynamic> _saved({required bool v130}) {
     ],
     'room': {'code': 'K7M29QXA', 'token': 't', 'at': now},
     'seats': {'K7M29QXA': 't'},
+    'guise': {'no': '5', 'at': 'x'},
     'pins': ['my-win-gone'], 'sounds': [1, 'x'], 'usage': {'ok': true, 'id': 'u'}, //
     'looks': [
       [1, 2, 3, 4, 5],
@@ -73,9 +74,11 @@ void main() {
         store = await Store.open(dir)
           ..oneRoom();
         expect(store.number, matches(r'^[1-9]\d{9}$'));
+        expect(store.guise.no, isNot(store.number));
         await store.flush();
         // A second start changes nothing more.
         final again = await Store.open(dir);
+        expect(again.guise, store.guise, reason: 'the same face under Online after a restart');
         expect((again.profile!.tied, again.history.length, again.number), (2, 12, store.number));
       });
       final me = store.profile!;

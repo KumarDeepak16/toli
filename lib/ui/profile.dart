@@ -112,7 +112,7 @@ class _ProfileEditState extends State<ProfileEdit> {
     _Part.who,
     if (!isShape(_look) && !_boss) ...[_Part.skin, _Part.hair, _Part.beard, _Part.clothes, _Part.extra],
     _Part.colour,
-    if (!hidesEyes(_look)) _Part.eyes,
+    if (!_boss && !hidesEyes(_look)) _Part.eyes,
     if (!_boss) _Part.mouth,
     if (isShape(_look)) _Part.top,
   ];

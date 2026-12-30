@@ -21,6 +21,8 @@ import android.media.SoundPool
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.telephony.TelephonyManager
 import android.view.WindowManager
@@ -51,7 +53,8 @@ class MainActivity : FlutterActivity() {
             FlutterEngineCache.getInstance().run {
                 val engine = get(ENGINE)
                 remove(ENGINE)
-                engine?.destroy()
+                // The closing screen may still hear from Android, so the engine outlives it by a moment.
+                Handler(Looper.getMainLooper()).post { engine?.destroy() }
             }
             channel = null
             pool?.release()

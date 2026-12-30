@@ -181,6 +181,20 @@ class Store {
     _save();
   }
 
+  /// Who this phone is under Online: random, and new after twelve hours. The same after a restart,
+  /// or others would see it twice for a while.
+  ({String no, String id}) get guise {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_j['guise'] case {'no': final String no, 'id': final String id, 'at': final int at}
+        when cleanNumber(no) != null && isId(id) && (now - at).abs() < const Duration(hours: 12).inMilliseconds) {
+      return (no: no, id: id);
+    }
+    final g = (no: newNumber(), id: randomId());
+    _j['guise'] = {'no': g.no, 'id': g.id, 'at': now};
+    _save();
+    return g;
+  }
+
   /// Sounds sent from this phone, newest first.
   List<String> get recent => [
     for (final p in _j['recent'] as List? ?? const [])

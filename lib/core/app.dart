@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../net/bell.dart';
 import '../net/broker.dart';
 import '../net/lan.dart';
+import '../net/lobby.dart';
 import '../net/room.dart';
 import '../net/rtc.dart';
 import 'level.dart';
@@ -13,7 +14,7 @@ import 'store.dart';
 import 'usage.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.4.0';
+const appVersion = '1.5.0';
 
 late Store store;
 
@@ -223,12 +224,13 @@ final newBest = ValueNotifier(false);
 }
 
 /// Saves history and chat for a room, and tells Android it is open.
-T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
+/// A [passing] room is for people met online: neither it nor they are kept.
+T enter<T extends Room>(T room, {bool shared = true, bool passing = false, SavedRoom? saved}) {
   room.log = saved?.log ?? '${DateTime.now().millisecondsSinceEpoch}';
 
   /// Rooms made here stay in the list, with who came and what was said last.
   void keep() {
-    if (room is! HostRoom || room.net.value != Net.live) return;
+    if (passing || room is! HostRoom || room.net.value != Net.live) return;
     final old = store.rooms.where((r) => r.code == room.code || r.log == room.log).firstOrNull;
     final people = {
       for (final p in [...?old?.people, ...room.players.value])
@@ -259,7 +261,7 @@ T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
     }
     ..onChatSaved = (c) {
       final p = room.player(c.from);
-      if (p != null) store.logChat(room.log, c, p.name, p.look);
+      if (p != null && !passing) store.logChat(room.log, c, p.name, p.look);
       keep();
     };
   if (shared) {
@@ -274,7 +276,7 @@ T enter<T extends Room>(T room, {bool shared = true, SavedRoom? saved}) {
     });
     room.players
       ..addListener(keep)
-      ..addListener(() => store.meet([for (final p in room.players.value) p.id == room.me.id || p.isBot ? null : p].nonNulls));
+      ..addListener(() => passing ? null : store.meet([for (final p in room.players.value) p.id == room.me.id || p.isBot ? null : p].nonNulls));
     room.codes.addListener(() {
       if (room is GuestRoom && room.net.value == Net.live) store.saveRoom(room.code, room.token);
       keep();
@@ -338,6 +340,41 @@ abstract final class Reach {
   /// The last one who added this phone by its tag.
   static final ValueNotifier<Player?> met = ValueNotifier(null);
 
+  static Lobby? _lobby;
+
+  /// Others with Toli open right now, and whether the line to them stands.
+  static final ValueNotifier<(List<Near>, bool)> online = ValueNotifier((const [], false));
+  static final _refused = <String>{};
+
+  /// Someone met online who heard a no is not heard again until the app is closed.
+  static void refuse(Ping p) {
+    p.no();
+    if (p.from.no == null) _refused.add(p.from.id);
+  }
+
+  static void _called(Ping p) {
+    if (currentRoom.value != null || _refused.contains(p.from.id)) return p.no();
+    // Whatever they sent along: a tag is for friends.
+    p.from.no = null;
+    ping.value = p;
+  }
+
+  static void _tuneLobby() {
+    if (!Device.inFront || !store.flag('seen')) return _lobby?.stop();
+    final who = store.guise;
+    final lobby = _lobby ??= Lobby(() => store.profile, onPing: _called, number: who.no, id: who.id);
+    void show() => online.value = (lobby.people.value, lobby.up.value);
+    if (!_shown) {
+      _shown = true;
+      Listenable.merge([lobby.people, lobby.up]).addListener(show);
+    }
+    lobby
+      ..busy = currentRoom.value != null
+      ..start();
+  }
+
+  static bool _shown = false;
+
   static bool _started = false;
 
   static void start() {
@@ -385,6 +422,7 @@ abstract final class Reach {
 
   static void tune() {
     if (!_started || store.profile == null) return;
+    _tuneLobby();
     // In the background only an open room keeps the lines up.
     if (!Device.inFront && currentRoom.value == null) {
       _bell?.stop();
