@@ -12,6 +12,7 @@ import 'package:toli/games/game.dart';
 import 'package:toli/main.dart';
 import 'package:toli/net/bell.dart';
 import 'package:toli/net/code.dart';
+import 'package:toli/net/files.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/about.dart';
 import 'package:toli/ui/chat.dart';
@@ -214,20 +215,28 @@ void main() {
     await t.pump(const Duration(seconds: 2));
   });
   testWidgets('a song for everyone starts from the headphones', (t) async {
-    host(1);
+    late StageHost h;
     for (final on in [false, true]) {
       await shoot(
         t,
         '09-song-${on ? 'on' : 'pick'}',
-        () => const RoomScreen(),
+        () {
+          h = host(1);
+          return const RoomScreen();
+        },
         on: ['phone', 'small'],
         then: (t) async {
-          if (on) Songs.now!.song.value = Song('a' * 32, on: true, at: 0);
+          if (on) {
+            for (final (i, n) in ['Tum Hi Ho', 'Kesariya, the long version from the film with everything in it', 'Apna Bana Le'].indexed) {
+              h.chat.put(ChatMsg('$i' * 32, i == 1 ? h.me.id : friends[0].id, 'file', FileMeta('$i' * 32, '$n.m4a', 9, 'audio/mp4').toJson(), seq: i + 1));
+            }
+            Songs.now!.song.value = Song((id: '0' * 32, ms: 262000), on: true, at: 83000, next: [(id: '1' * 32, ms: 268000), (id: '2' * 32, ms: 304000)]);
+          }
           await t.pump();
           await t.tap(find.byIcon(SolarIconsBold.headphonesRound));
           await t.pump();
           await t.pump(const Duration(milliseconds: 500));
-          expect(find.text(on ? 'Stop the song' : 'Pick a song'), findsOneWidget);
+          expect(find.text(on ? 'Up next' : 'Pick songs'), findsOneWidget);
         },
       );
     }

@@ -4,8 +4,10 @@ Versions follow [semantic versioning](https://semver.org). The number lives in `
 
 ## 1.7.0
 
-- Listen together: tap the headphones, pick a song from your phone, and it plays on every phone at the same moment, also while you play. Sound only
-- The song is made small and sent first, so it does not stutter on a slow line. It starts when everyone has it
+- Listen together: tap the headphones, pick songs from your phone, and they play on every phone at the same moment, also while you play. Sound only
+- One list for the whole room: anyone adds songs, skips, pauses or moves to another place in the song, and the next one starts by itself
+- Songs are made small and sent first, so they do not stutter on a slow line. Each starts when everyone has it
+- A reserved name opens for its owner in a simpler way
 - Toli no longer asks to run in the background all the time. It stays while you look at other apps, and closes when you swipe it away from the recent apps
 
 ## 1.6.0

@@ -121,6 +121,8 @@ class _RoomScreenState extends State<RoomScreen> {
         final m = room.chat.items.where((m) => m.id == n.text).firstOrNull;
         final p = m == null ? null : room.player(m.from);
         if (m == null || p == null) return;
+        // Songs come in by themselves, a whole list at once.
+        if (m.file?.mime == 'audio/mp4') return room.chat.seen();
         if (!Device.inFront) return Device.notify(p.name, preview(m), facePicture(p.look));
         if (chatOpen) return;
         Sound.play('receive', .6);

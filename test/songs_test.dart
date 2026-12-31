@@ -46,11 +46,15 @@ void main() {
 
   Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 30));
 
+  Future<String?> add(List<String> names) => songs.add([for (final n in names) (file: picked, name: n)]);
+  Json told(String id, {bool on = true, int at = 0, List<String> next = const []}) =>
+      Song((id: id, ms: 180000), on: on, at: at, next: [for (final n in next) (id: n, ms: 1000)]).toJson();
+
   test('it starts when the last phone has the file, and a newcomer is told', () async {
-    expect(await songs.start(picked, 'Tum Hi Ho.mp3'), isNull);
+    expect(await add(['Tum Hi Ho.mp3']), isNull);
     await settle();
     final id = songs.song.value!.id;
-    expect((songs.song.value!.wait, songs.meta!.name, r.files.file(id).readAsStringSync()), (true, 'Tum Hi Ho.m4a', 'small'));
+    expect((songs.song.value!.wait, songs.about(id).name, r.files.file(id).readAsStringSync()), (true, 'Tum Hi Ho', 'small'));
     r.hear(asha.id, {'k': 'songok', 'id': 'another'});
     r.hear(asha.id, {'k': 'songok', 'id': id});
     expect(songs.song.value!.on, isFalse, reason: 'Kabir is on a slow line');
@@ -62,16 +66,39 @@ void main() {
     expect((r.sent.single['id'], r.sent.single['on']), (id, true));
   });
 
-  test('nobody waits for someone who left', () async {
-    await songs.start(picked, 'a.mp3');
+  test('a list plays on by itself, waits for each song, and ends', () async {
+    expect(await add(['a.mp3', 'b.mp3', 'c.mp3']), isNull);
+    final [b, c] = songs.song.value!.next;
+    for (final p in [asha, kabir]) {
+      r.hear(p.id, {'k': 'songok', 'id': songs.song.value!.id});
+      r.hear(p.id, {'k': 'songok', 'id': b.id});
+    }
+    expect((songs.song.value!.on, songs.about(b.id).name), (true, 'b'));
+    songs.over();
+    expect((songs.song.value!.id, songs.song.value!.on), (b.id, true), reason: 'everyone had it already');
+    songs.over();
+    expect((songs.song.value!.id, songs.song.value!.wait), (c.id, true), reason: 'this one is still on its way');
+    songs.toggle();
+    expect((songs.song.value!.on, songs.song.value!.wait), (true, false), reason: 'by hand it starts at once');
+    songs.over();
+    expect(songs.song.value, isNull);
+  });
+
+  test('nobody waits for someone who left, and the list outlives the one who made it', () async {
+    await add(['a.mp3']);
     r.hear(asha.id, {'k': 'songok', 'id': songs.song.value!.id});
     r.put(people: [asha]);
     expect(songs.song.value!.on, isTrue);
+    r.hear(kabir.id, told('a' * 32, next: ['b' * 32]));
+    r.sent.clear();
+    r.put(people: []);
+    songs.over();
+    expect(songs.song.value!.id, 'b' * 32, reason: 'Kabir, who led, is gone');
   });
 
   test('a slow phone joins in at the right place once the file is there', () async {
     final id = 'a' * 32;
-    r.hear(asha.id, {'k': 'song', 'id': id, 'on': true, 'at': 5000, 'wait': false});
+    r.hear(asha.id, told(id, at: 5000));
     await settle();
     expect(player.where((p) => p.startsWith('set')), isEmpty);
     await r.files.add(picked, FileMeta(id, 'x.m4a', 3, 'audio/mp4'));
@@ -79,7 +106,7 @@ void main() {
     expect(player.last, 'set true');
     expect(songs.song.value!.now, greaterThan(5000), reason: 'the others went on meanwhile');
     expect(r.sent.last, {'k': 'songok', 'id': id});
-    // The end on this phone is no end for the others: the one who started it says so.
+    // The end on this phone is no end for the others: the one who leads says so.
     songs.over();
     expect(songs.song.value, isNotNull);
     songs.toggle();
@@ -90,8 +117,28 @@ void main() {
   });
 
   test('nonsense from another phone is no song', () {
-    for (final (id, at) in [('../x', 1), ('a' * 32, -1), ('a' * 32, 1 << 40), (5, 1)]) {
-      expect(Song.parse({'id': id, 'on': true, 'at': at}), isNull);
+    final good = told('a' * 32, next: ['b' * 32]);
+    expect(Song.parse(good)!.next.single.id, 'b' * 32);
+    for (final bad in [
+      {'id': '../x'},
+      {'id': 5},
+      {'ms': 0},
+      {'at': -1},
+      {'at': 1 << 40},
+      {'on': 'yes'},
+    ]) {
+      expect(Song.parse({...good, ...bad}), isNull, reason: '$bad');
     }
+    expect(
+      Song.parse({
+        ...good,
+        'next': [
+          1,
+          ['../x', 1],
+          ['b' * 32],
+        ],
+      })!.next,
+      isEmpty,
+    );
   });
 }

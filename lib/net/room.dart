@@ -177,6 +177,13 @@ class ChatLog extends ChangeNotifier {
     items.insert(i, m);
   }
 
+  /// One of the new ones needs no reading.
+  void seen() {
+    if (unread == 0) return;
+    unread--;
+    notifyListeners();
+  }
+
   void read() {
     if (unread == 0) return;
     unread = 0;
