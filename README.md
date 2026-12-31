@@ -44,10 +44,12 @@ Every game has a CPU and short rules, and asks only what it needs before it star
 
 - **Chat** with 24 stickers your own character acts out, drawings, photos and files, saved on your phone. The **Chat** button on the home screen opens a room just for talking
 - **Live voice** that starts only after the other side says yes
+- **Listen together**: pick songs from your phone, and they play on every phone at the same moment, also during a game. One list for the room. The songs are sent first, so a slow line does not make them stutter
+- **Adda**: everyone who has Toli open right now, and one tap to play with them
 - **Invites** by link, QR code or an 8 letter code
-- **19 characters** with their own eyes, mouths, colours and headwear
-- **Levels and stats** that grow with every match
-- **Reconnect** after a lost signal. A room stays open while its host uses other apps, for up to three hours
+- **22 characters** with their own eyes, mouths, colours and headwear
+- **Levels and stats** that grow with every match. The latest 20 games stay in the list, all of them in the totals
+- **Reconnect** after a lost signal. A room stays open while you use other apps, for up to three hours, and closes when you swipe Toli away
 - **Ping a friend**: every phone has a Toli tag. Send yours as a link, or as a picture with a QR code for your story: one tap, and both phones have each other. Then ring at their phone while they have Toli open, and they are in with one tap
 - **One room for each phone**, always with the same code and chat. The host can take anyone out with the cross on their picture
 - **Meme clips** for winners and losers after every round, none twice until all have played, and a board to send them mid-game
@@ -72,14 +74,14 @@ flowchart LR
 
 Only one phone is the server: the one that opened the room. Everyone else just connects to it.
 
-The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card, or the secret number. The host also rolls the Ludo die.
+The host decides everything. Other phones send moves and draw what they are allowed to see, so a changed app cannot peek at your Bingo card. The host also rolls the Ludo die.
 
 On the same Wi-Fi or hotspot, phones find each other directly. Over the internet, they first swap a sealed note through public [ntfy](https://ntfy.sh) relays and MQTT brokers, then talk phone to phone. Some mobile networks allow no direct line at all. Then the sealed game goes through one of the brokers (HiveMQ, EMQX, Mosquitto): a little slower, no files over 3 MB, and live voice may not connect. They are free public servers without any promise, so a hotspot is still the best line.
 
 ## Privacy
 
 - Names, chats, drawings and history stay on the phones in the room. Each start clears what the latest 20 games and your own room no longer show
-- A song you play for everyone is sent to the phones in the room as a file, like one in the chat
+- A song you play for everyone is sent to the phones in the room as a file, like one in the chat, and cleared on the next start
 - The microphone is used only while you record or talk. Friends' sounds are cleared when the next room opens
 - Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
 - No account, no ads

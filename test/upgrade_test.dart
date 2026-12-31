@@ -84,18 +84,19 @@ void main() {
     old['played'] = 230;
     File('${dir.path}/toli.json').writeAsStringSync(jsonEncode(old));
     final photo = 'c' * 32, lost = 'd' * 32;
-    for (final (log, file) in [('m3', photo), ('m150', lost), ('0', null)]) {
+    final song = '9' * 32;
+    for (final (log, file) in [('m3', photo), ('m150', lost), ('0', song)]) {
       File('${dir.path}/chats/$log.jsonl')
         ..createSync(recursive: true)
         ..writeAsStringSync(
           '${jsonEncode({
-            ...ChatMsg('e' * 32, 'b' * 32, file == null ? 'text' : 'file', file == null ? 'hi' : FileMeta(file, 'a.jpg', 5, 'image/jpeg', 2, 2).toJson(), at: 1, seq: 1).toJson(),
+            ...ChatMsg('e' * 32, 'b' * 32, 'file', FileMeta(file, 'a', 5, file == song ? songMime : 'image/jpeg', 2, 2).toJson(), at: 1, seq: 1).toJson(),
             'name': 'Asha',
             'look': [10, 3, 0, 1, 0],
           })}\n',
         );
     }
-    for (final f in [photo, lost, '$lost.part']) {
+    for (final f in [photo, lost, '$lost.part', song]) {
       File('${dir.path}/files/$f')
         ..createSync(recursive: true)
         ..writeAsStringSync('12345');

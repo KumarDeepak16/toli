@@ -292,7 +292,7 @@ class Store {
     final logs = {for (final h in history) h.log, for (final r in rooms) r.log}, shown = <String>{};
     for (final id in logs.where(hasLog)) {
       for (final (m, _) in await readLog(id)) {
-        if (m.file case final f?) shown.add(f.id);
+        if (m.file case final f? when f.mime != songMime) shown.add(f.id);
       }
     }
     await _clear(Directory('${dir.path}/chats'), (n) => logs.contains(n.replaceFirst('.jsonl', '')));

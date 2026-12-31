@@ -70,12 +70,16 @@ class Song {
 /// there, so a slow line makes the start later but never lets the music stutter. The songs
 /// that come next are on their way while one plays.
 class Songs {
-  Songs(this.room) {
+  Songs(this.room, {this.patience = const Duration(seconds: 25)}) {
     _sub = room.signals.listen((s) => _on(s.$1, s.$2));
     room.players.addListener(_onPlayers);
     _here = _people();
     // Players drift apart a little over minutes.
-    _beat = Timer.periodic(const Duration(seconds: 10), (_) => _leads && (song.value?.on ?? false) ? _share() : null);
+    _beat = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (!_leads || !(song.value?.on ?? false)) return;
+      _share();
+      play();
+    });
     now = this;
   }
 
@@ -93,7 +97,10 @@ class Songs {
   /// The songs of the room this phone is in.
   static Songs? now;
 
-  static const longest = Duration(minutes: 15), patience = Duration(seconds: 25);
+  static const longest = Duration(minutes: 15);
+
+  /// How long a song waits for phones that do not have it yet.
+  final Duration patience;
 
   /// Who changed it last. That phone tells newcomers, keeps the others together, and starts the next song.
   String? _leader;
@@ -106,6 +113,9 @@ class Songs {
 
   /// Files the others know this phone has, and files it still waits for.
   final Set<String> _said = {}, _coming = {};
+
+  /// Phones that never answered, such as those with an older Toli. Nobody waits for them twice.
+  final Set<String> _deaf = {};
 
   /// The file the player has open.
   String? _open;
@@ -143,7 +153,7 @@ class Songs {
       if (ms < 0) return 'Songs can be up to ${longest.inMinutes} minutes';
       if (_gone) return null;
       final dot = name.lastIndexOf('.');
-      final meta = FileMeta(randomId(), '${dot > 0 ? name.substring(0, dot) : name}.m4a', await small.length(), 'audio/mp4');
+      final meta = FileMeta(randomId(), '${dot > 0 ? name.substring(0, dot) : name}.m4a', await small.length(), songMime);
       await room.files.add(small, meta);
       if (_gone) return null;
       room.say('file', meta.toJson());
@@ -163,7 +173,7 @@ class Songs {
   }
 
   void _ready() {
-    if (_leads && (song.value?.wait ?? false) && (_have[song.value!.id] ?? const {}).containsAll(_people())) _go();
+    if (_leads && (song.value?.wait ?? false) && (_have[song.value!.id] ?? const {}).containsAll(_people().difference(_deaf))) _go();
   }
 
   void toggle() => _change((s) => s.but(on: !s.on));
@@ -192,7 +202,10 @@ class Songs {
       if (_waits != s!.id) {
         _calm();
         _waits = s.id;
-        _patience = Timer(patience, _go);
+        _patience = Timer(patience, () {
+          _deaf.addAll(_people().where((p) => !_have.values.any((h) => h.contains(p))));
+          _go();
+        });
       }
       _ready();
     } else {
@@ -217,6 +230,7 @@ class Songs {
         _calm();
         _take(Song.parse(d));
       case 'songok' when d['id'] is String:
+        _deaf.remove(from);
         (_have[d['id'] as String] ??= {}).add(from);
         _ready();
     }
@@ -235,7 +249,7 @@ class Songs {
 
   void _take(Song? s) {
     song.value = s;
-    _play();
+    play();
     for (final t in [?s?.track, ...?s?.next]) {
       _watch(t.id);
     }
@@ -252,7 +266,7 @@ class Songs {
       if (_gone) return;
       _said.add(id);
       room.signal('*', {'k': 'songok', 'id': id});
-      if (song.value?.id == id) _play();
+      if (song.value?.id == id) play();
     }
 
     p.addListener(look);
@@ -260,7 +274,7 @@ class Songs {
   }
 
   /// Brings the player of this phone to where the song should be.
-  Future<void> _play() async {
+  Future<void> play() async {
     final s = song.value;
     if (s == null || !room.files.has(s.id)) {
       if (_open == null) return;

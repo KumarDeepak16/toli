@@ -14,6 +14,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -72,6 +73,26 @@ class MainActivity : FlutterActivity() {
 
         /** Plays on while another app is in front, as long as the room does. */
         private var song: MediaPlayer? = null
+
+        /** The live voice of Toli puts the phone in the same state as a call in another app. */
+        private var talked = false
+        private var calls: Any? = null
+
+        private fun inCall(c: Context) = when (c.getSystemService(AudioManager::class.java).mode) {
+            AudioManager.MODE_RINGTONE, AudioManager.MODE_IN_CALL -> true
+            AudioManager.MODE_IN_COMMUNICATION -> !talked
+            else -> false
+        }
+
+        /** No song over a phone call: silent here at once, and back in step with the others after it. */
+        private fun watchCalls(c: Context) {
+            if (Build.VERSION.SDK_INT < 31 || calls != null) return
+            val on = AudioManager.OnModeChangedListener {
+                if (inCall(c)) song?.run { if (isPlaying) pause() } else channel?.invokeMethod("songback", null)
+            }
+            calls = on
+            c.getSystemService(AudioManager::class.java).addOnModeChangedListener(c.mainExecutor, on)
+        }
         private val clips = HashMap<String, Int>()
         private val ready = HashSet<Int>()
 
@@ -176,6 +197,13 @@ class MainActivity : FlutterActivity() {
                                 prepare()
                             }
                         }.getOrNull()
+                        // One that does not open must not hold up the list.
+                        if (song == null) Handler(Looper.getMainLooper()).post { channel?.invokeMethod("songover", null) }
+                        watchCalls(applicationContext)
+                        result.success(null)
+                    }
+                    "songtalk" -> {
+                        talked = true
                         result.success(null)
                     }
                     "songset" -> {
@@ -183,7 +211,7 @@ class MainActivity : FlutterActivity() {
                             val at = call.argument<Int>("at")!!
                             // A jump can be heard, so small differences stay.
                             if (abs(currentPosition - at) > 150) seekTo(at.toLong(), MediaPlayer.SEEK_CLOSEST)
-                            if (call.argument<Boolean>("on")!!) start() else if (isPlaying) pause()
+                            if (call.argument<Boolean>("on")!! && !inCall(this@MainActivity)) start() else if (isPlaying) pause()
                         }
                         result.success(null)
                     }

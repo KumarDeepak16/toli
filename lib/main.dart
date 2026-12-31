@@ -72,6 +72,8 @@ class _ToliAppState extends State<ToliApp> {
           Calm.device(call.arguments == true);
         case 'songover':
           Songs.now?.over();
+        case 'songback':
+          Songs.now?.play();
         case 'away':
           await _wentAway();
       }

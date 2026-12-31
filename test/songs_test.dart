@@ -84,6 +84,20 @@ void main() {
     expect(songs.song.value, isNull);
   });
 
+  test('a phone that never answers is waited for once', () async {
+    songs.close();
+    songs = Songs(r, patience: const Duration(milliseconds: 150));
+    await add(['a.mp3', 'b.mp3']);
+    r.hear(asha.id, {'k': 'songok', 'id': songs.song.value!.id});
+    expect(songs.song.value!.wait, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    expect(songs.song.value!.on, isTrue);
+    final next = songs.song.value!.next.single.id;
+    r.hear(asha.id, {'k': 'songok', 'id': next});
+    songs.skip();
+    expect((songs.song.value!.id, songs.song.value!.on), (next, true));
+  });
+
   test('nobody waits for someone who left, and the list outlives the one who made it', () async {
     await add(['a.mp3']);
     r.hear(asha.id, {'k': 'songok', 'id': songs.song.value!.id});

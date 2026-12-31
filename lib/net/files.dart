@@ -15,6 +15,9 @@ const autoFetch = 50 * 1024 * 1024;
 /// The most that goes through a public broker when two phones have no direct line.
 const maxRelayed = 3 * 1024 * 1024;
 
+/// Songs everyone listens to together. They are gone after the next start.
+const songMime = 'audio/mp4';
+
 class FileMeta {
   const FileMeta(this.id, this.name, this.size, this.mime, [this.w = 0, this.h = 0]);
   final String id, name, mime;

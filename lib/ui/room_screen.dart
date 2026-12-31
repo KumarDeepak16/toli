@@ -9,6 +9,7 @@ import '../core/songs.dart';
 import '../games/game.dart';
 import '../net/broker.dart';
 import '../net/code.dart';
+import '../net/files.dart';
 import '../net/room.dart';
 import '../net/talk.dart';
 import 'board.dart';
@@ -97,6 +98,7 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 
   void _onTalk() {
+    if (_talk.joined || _talk.busy) Device.call<void>('songtalk');
     if (_talk.asking == _asked) return;
     _asked = _talk.asking;
     if (_asked != null) Sound.play('receive');
@@ -122,7 +124,7 @@ class _RoomScreenState extends State<RoomScreen> {
         final p = m == null ? null : room.player(m.from);
         if (m == null || p == null) return;
         // Songs come in by themselves, a whole list at once.
-        if (m.file?.mime == 'audio/mp4') return room.chat.seen();
+        if (m.file?.mime == songMime) return room.chat.seen();
         if (!Device.inFront) return Device.notify(p.name, preview(m), facePicture(p.look));
         if (chatOpen) return;
         Sound.play('receive', .6);
