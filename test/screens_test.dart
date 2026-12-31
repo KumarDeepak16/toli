@@ -67,6 +67,38 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
   testWidgets('profile', (t) => shoot(t, '02-profile', () => const ProfileEdit(first: true)));
+  testWidgets('a reserved name needs something added, and who has it keeps it', (t) async {
+    final was = store.profile!;
+    addTearDown(() => store.saveProfile(was.name, was.look));
+    await shoot(
+      t,
+      '02-profile-reserved',
+      () => const ProfileEdit(),
+      on: ['phone', 'small'],
+      then: (t) async {
+        // Deepak has the name already, from before it was reserved.
+        store.saveProfile('Deepak', was.look);
+        await t.enterText(find.byType(TextField), 'deepak');
+        await t.pump();
+        expect(find.textContaining('specially reserved'), findsNothing);
+        // A code that does not fit opens nothing.
+        await t.enterText(find.byType(TextField), 'vivek#ABCDEFG');
+        await t.pump();
+        expect(find.textContaining('vivek is a specially reserved'), findsOneWidget);
+        await t.ensureVisible(find.text('vivek01'));
+        await t.tap(find.text('vivek01'));
+        await t.pump();
+        expect(find.textContaining('a specially reserved'), findsNothing);
+        await t.enterText(find.byType(TextField), 'vivek');
+        await t.pump();
+        expect(find.textContaining('vivek is a specially reserved'), findsOneWidget);
+        await t.ensureVisible(find.text('Save'));
+        await t.tap(find.text('Save'));
+        await t.pump();
+        expect(store.profile!.name, 'Deepak');
+      },
+    );
+  });
   testWidgets('online: connecting, nobody, people, hidden, and a swipe away', (t) async {
     addTearDown(() {
       Reach.online.value = (const [], false);
@@ -127,7 +159,7 @@ void main() {
           for (var k = 0; k < 6; k++) {
             await t.pump(const Duration(milliseconds: 100));
           }
-          expect(find.textContaining('from Online'), findsOneWidget);
+          expect(find.textContaining('from the Adda'), findsOneWidget);
         },
       );
     }
@@ -153,7 +185,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
       expect(got, [says]);
-      expect(find.textContaining('from Online'), findsNothing);
+      expect(find.textContaining('from the Adda'), findsNothing);
     }
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 2));
@@ -198,8 +230,8 @@ void main() {
           await t.pump();
           await t.pump(const Duration(milliseconds: 500));
           // A room for friends asks first.
-          expect(find.text('Let people from Online in?'), passing ? findsNothing : findsOneWidget);
-          expect(find.text('Ask from Online'), passing ? findsOneWidget : findsNothing);
+          expect(find.text('Let people from the Adda in?'), passing ? findsNothing : findsOneWidget);
+          expect(find.text('Ask from the Adda'), passing ? findsOneWidget : findsNothing);
           if (!passing) return;
           expect(find.text('Play'), findsNWidgets(3));
           ringing.value = {'1234567890': (who: friends[0], text: 'It rings. Waiting for a yes', on: true)};

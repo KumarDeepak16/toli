@@ -4,6 +4,7 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'core/app.dart';
 import 'core/store.dart';
@@ -28,6 +29,12 @@ Future<void> main() async {
   // Photos in chat may use this much memory before old ones are let go.
   PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
   store = (await Store.open())..oneRoom();
+  try {
+    await store.sweep(await getTemporaryDirectory());
+  } catch (e) {
+    // What could not go now goes on the next start.
+    debugPrint('sweep: $e');
+  }
   await Calm.init();
   Sound.init();
   unawaited(Art.forLooks([?store.profile?.look]));
@@ -154,7 +161,7 @@ class _ToliAppState extends State<ToliApp> {
 
   void _missed(Ping p) {
     _hangUp();
-    toast(p.from.no == null ? 'wanted to play. Ask them back under Online' : 'wanted you in. Ping them back', title: p.from.name, look: p.from.look);
+    toast(p.from.no == null ? 'wanted to play. Ask them back on the Adda' : 'wanted you in. Ping them back', title: p.from.name, look: p.from.look);
   }
 
   void _join(bool yes) {

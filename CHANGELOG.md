@@ -2,6 +2,17 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.6.0
+
+- Fixed: Tower could stay an empty green screen from the start of a round, while the others played on
+- Tower has Reload the game behind the three dots. You stay in the room and keep your points
+- Fixed: a quick look at the recent apps could close Toli and drop everyone from the room
+- An open room holds on better while another app is in front. Once, Android asks whether Toli may run in the background: say yes for that
+- When the line was lost for long, coming back to Toli connects again by itself
+- Online is now called Adda
+- A few names are specially reserved. Add anything to them, such as 01 or a star, and they are yours
+- Lighter: the latest 20 games stay in Stats, with totals and the last time for each game. Older chats and files that nothing shows any more, and all temporary files, are cleared on every start
+
 ## 1.5.1
 
 - Three new players with a face for every mood: Boss, Queen and Vivu. They are at the end of the list under Your player

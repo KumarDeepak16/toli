@@ -28,7 +28,7 @@ class OnlineTab extends StatelessWidget {
           return ListView(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 100 + MediaQuery.paddingOf(context).bottom),
             children: [
-              Text('Online now', style: T.display(30)),
+              Text('Toli Adda', style: T.display(30)),
               Text(
                 !shown
                     ? 'You are hidden, so you see nobody either'
@@ -137,8 +137,8 @@ Future<void> showOnline(BuildContext context, Room room) async {
   if (!room.passing &&
       !await confirm(
         context,
-        'Let people from Online in?',
-        'Whoever you ask gets the code of this room, its chat and your tag. For a fresh room, start from the Online page.',
+        'Let people from the Adda in?',
+        'Whoever you ask gets the code of this room, its chat and your tag. For a fresh room, start from the Adda page.',
         'Go on',
         color: C.green,
       )) {
@@ -154,10 +154,10 @@ Future<void> showOnline(BuildContext context, Room room) async {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Ask from Online', style: T.display(28)),
+            Text('Ask from the Adda', style: T.display(28)),
             Text(
               !store.flag('seen')
-                  ? 'You are hidden. Turn on Show me here on the Online page first.'
+                  ? 'You are hidden. Turn on Show me here on the Adda page first.'
                   : !up
                   ? 'Connecting'
                   : all.isEmpty

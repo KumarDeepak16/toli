@@ -39,7 +39,7 @@ Future<bool?> showCall(BuildContext context, Player from, void Function(Route<Ob
         FittedBox(child: Text(from.name, style: T.display(32))),
         const SizedBox(height: 2),
         Text(
-          from.no == null ? 'wants to play with you, from Online' : 'wants you in the room',
+          from.no == null ? 'wants to play with you, from the Adda' : 'wants you in the room',
           textAlign: TextAlign.center,
           style: T.body(17, color: C.dim),
         ),

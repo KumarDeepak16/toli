@@ -33,6 +33,15 @@ class Store {
   void _migrate() {
     // Ties have a count of their own since 1.3.1. Before that they were only in the matches.
     _j['tied'] ??= history.where((m) => _tie(m.champs, m.players.length)).length;
+    // Totals have a place of their own since 1.6.0, so only the latest matches stay.
+    if (_j['tally'] == null) {
+      final all = Tally(), me = '${(_j['me'] as Map?)?['id']}';
+      for (final m in history.reversed) {
+        all.add(m, me);
+      }
+      _j['tally'] = all.toJson();
+    }
+    if (_j['history'] case final List h when h.length > maxMatches) _j['history'] = [...h.where((m) => PastMatch.parse(m) != null).take(maxMatches)];
   }
 
   final Directory dir;
@@ -277,7 +286,34 @@ class Store {
         .catchError((_) {});
   }
 
+  /// Runs on every start, before a room can open. What the latest matches and the room of this
+  /// phone still show stays; older chats, their files and everything in [temp] go.
+  Future<void> sweep(Directory temp) async {
+    final logs = {for (final h in history) h.log, for (final r in rooms) r.log}, shown = <String>{};
+    for (final id in logs.where(hasLog)) {
+      for (final (m, _) in await readLog(id)) {
+        if (m.file case final f?) shown.add(f.id);
+      }
+    }
+    await _clear(Directory('${dir.path}/chats'), (n) => logs.contains(n.replaceFirst('.jsonl', '')));
+    await _clear(files.dir, shown.contains);
+    // The update has its own way out, and what belongs to the WebView is cleared by the WebView.
+    await _clear(temp, (n) => n == 'update' || RegExp('webview|chromium|crash', caseSensitive: false).hasMatch(n));
+  }
+
+  static Future<void> _clear(Directory d, bool Function(String name) keep) async {
+    if (!await d.exists()) return;
+    await for (final f in d.list()) {
+      if (!keep(f.uri.pathSegments.lastWhere((s) => s.isNotEmpty))) await f.delete(recursive: true);
+    }
+  }
+
   // --- history ---
+
+  static const maxMatches = 20;
+
+  /// All matches ever, in numbers.
+  Tally get tally => Tally.parse(_j['tally']);
 
   List<PastMatch> get history => [for (final h in _j['history'] as List? ?? const []) ?PastMatch.parse(h)];
 
@@ -286,11 +322,7 @@ class Store {
   /// Saves a match and adds its points. Returns the points earned.
   int addMatch(MatchView m, List<Player> players, String log, String me) {
     final won = m.champs.contains(me);
-    var streak = 0;
-    for (final h in history) {
-      if (!h.champs.contains(me)) break;
-      streak++;
-    }
+    final all = tally;
     final others = players.where((p) => p.id != me);
     final points = Level.points(
       won: won,
@@ -299,7 +331,7 @@ class Store {
       people: players.length,
       // People count as the middle strength.
       toughest: others.map((p) => p.level ?? 1).fold(0, max),
-      streak: won ? streak : 0,
+      streak: won ? all.streak : 0,
     );
     _j['score'] = _count('score') + points;
     _j['played'] = _count('played') + 1;
@@ -316,13 +348,14 @@ class Store {
         for (final p in players) {...p.toJson(), 'wins': m.wins[p.id] ?? 0},
       ],
     });
-    _j['history'] = list.take(200).toList();
+    _j['history'] = list.take(maxMatches).toList();
+    _j['tally'] = (all..add(PastMatch.parse(list.first)!, me)).toJson();
     _save();
     return points;
   }
 
   void clearHistory() {
-    for (final k in ['history', 'score', 'played', 'won', 'tied', 'rooms', 'best']) {
+    for (final k in ['history', 'tally', 'score', 'played', 'won', 'tied', 'rooms', 'best']) {
       _j[k] = null;
     }
     _save();
@@ -389,6 +422,66 @@ class SavedRoom {
     }
     return null;
   }
+}
+
+/// What is left of matches that are no longer kept: how often each game was played and won and
+/// when last, wins in a row, and who was faced how often.
+class Tally {
+  final Map<String, ({int played, int won, DateTime last})> games = {};
+  final Map<String, (int, Player)> faced = {};
+  int streak = 0, best = 0;
+
+  static const _maxFaced = 40;
+
+  Tally();
+
+  factory Tally.parse(Object? j) {
+    final t = Tally();
+    if (j is! Map) return t;
+    if (j case {'streak': final int s, 'best': final int b}) {
+      t
+        ..streak = s
+        ..best = b;
+    }
+    for (final MapEntry(:key, :value) in (j['games'] as Map? ?? const {}).entries) {
+      if (value case [final int p, final int w, final int at]) t.games['$key'] = (played: p, won: w, last: DateTime.fromMillisecondsSinceEpoch(at));
+    }
+    for (final MapEntry(:key, :value) in (j['faced'] as Map? ?? const {}).entries) {
+      if (value case [final int n, final Object who]) {
+        if (Player.parse(who) case final p?) t.faced['$key'] = (n, p);
+      }
+    }
+    return t;
+  }
+
+  void add(PastMatch m, String me) {
+    final won = m.champs.contains(me), g = games[m.kind];
+    games[m.kind] = (played: (g?.played ?? 0) + 1, won: (g?.won ?? 0) + (won ? 1 : 0), last: m.at);
+    streak = won ? streak + 1 : 0;
+    best = max(best, streak);
+    for (final p in m.players) {
+      if (p.id == me) continue;
+      // CPUs get a new id every time, so they are counted by name.
+      final key = p.isBot ? p.name : p.id;
+      faced[key] = ((faced.remove(key)?.$1 ?? 0) + 1, p);
+      // Whoever was not met for longest goes.
+      if (faced.length > _maxFaced) faced.remove(faced.keys.first);
+    }
+  }
+
+  /// Who was faced most, and how often.
+  (int, Player)? get rival => faced.values.fold(null, (a, b) => a == null || b.$1 >= a.$1 ? b : a);
+
+  Map<String, dynamic> toJson() => {
+    'streak': streak,
+    'best': best,
+    'games': {
+      for (final e in games.entries) e.key: [e.value.played, e.value.won, e.value.last.millisecondsSinceEpoch],
+    },
+    'faced': {
+      for (final e in faced.entries) e.key: [e.value.$1, e.value.$2.toJson()],
+    },
+  };
 }
 
 class PastMatch {

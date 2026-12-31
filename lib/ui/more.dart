@@ -96,11 +96,14 @@ class _FloatDockState extends State<FloatDock> {
 
 /// The three dots: switches on top, then what else can be done here.
 class MoreDot extends StatelessWidget {
-  const MoreDot(this.room, {super.key, this.kind, required this.onLeave, this.size = 46});
+  const MoreDot(this.room, {super.key, this.kind, this.onReload, required this.onLeave, this.size = 46});
   final Room room;
 
   /// The game on screen, for its rules.
   final String? kind;
+
+  /// Opens the game on this phone again, for games that can.
+  final VoidCallback? onReload;
   final VoidCallback onLeave;
   final double size;
 
@@ -113,6 +116,7 @@ class MoreDot extends StatelessWidget {
           const SizedBox(height: 14),
           for (final (key, icon, color, title, text) in [
             if (kind != null) ('rules', SolarIconsOutline.questionCircle, C.blue, 'How to play', 'Three short steps'),
+            if (onReload != null) ('reload', SolarIconsBold.restart, C.sun, 'Reload the game', 'If it looks stuck. You stay in and keep your points'),
             if (room.net.value == Net.live) ('invite', SolarIconsBold.userPlus, C.green, 'Invite friends', 'Link, QR or code ${prettyCode(room.code)}'),
             (
               'leave',
@@ -133,6 +137,8 @@ class MoreDot extends StatelessWidget {
     switch (pick) {
       case 'rules':
         showRules(context, kind!);
+      case 'reload':
+        onReload?.call();
       case 'invite':
         showInvite(context, room);
       case 'leave':

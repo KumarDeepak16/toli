@@ -6,6 +6,8 @@ import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
 import 'package:toli/core/store.dart';
 import 'package:toli/games/game.dart';
+import 'package:toli/net/files.dart';
+import 'package:toli/net/room.dart';
 import 'package:toli/ui/home.dart';
 
 import 'stage.dart';
@@ -66,6 +68,57 @@ Map<String, dynamic> _saved({required bool v130}) {
 
 void main() {
   setUpAll(loadFonts);
+  test('of 200 old matches the totals stay, and only what is still shown stays on disk', () async {
+    final dir = Directory.systemTemp.createTempSync('toli_many_'), temp = Directory.systemTemp.createTempSync('toli_temp_');
+    final old = _saved(v130: true), one = (old['history'] as List).first as Map;
+    old['history'] = [
+      for (var i = 0; i < 200; i++)
+        {
+          ...one,
+          'kind': i.isEven ? 'ludo' : 'tower',
+          'log': 'm$i',
+          'at': 1000000 - i,
+          'champs': i < 30 ? one['champs'] : ['b' * 32],
+        },
+    ];
+    old['played'] = 230;
+    File('${dir.path}/toli.json').writeAsStringSync(jsonEncode(old));
+    final photo = 'c' * 32, lost = 'd' * 32;
+    for (final (log, file) in [('m3', photo), ('m150', lost), ('0', null)]) {
+      File('${dir.path}/chats/$log.jsonl')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(
+          '${jsonEncode({
+            ...ChatMsg('e' * 32, 'b' * 32, file == null ? 'text' : 'file', file == null ? 'hi' : FileMeta(file, 'a.jpg', 5, 'image/jpeg', 2, 2).toJson(), at: 1, seq: 1).toJson(),
+            'name': 'Asha',
+            'look': [10, 3, 0, 1, 0],
+          })}\n',
+        );
+    }
+    for (final f in [photo, lost, '$lost.part']) {
+      File('${dir.path}/files/$f')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('12345');
+    }
+    File('${dir.path}/sounds/${'f' * 32}.wav')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('mine');
+    for (final f in ['toli-story.png', 'file_picker/x', 'update/toli.apk', 'WebView/x']) {
+      File('${temp.path}/$f').createSync(recursive: true);
+    }
+    final s = (await Store.open(dir))..oneRoom();
+    await s.sweep(temp);
+    expect((s.history.length, s.profile!.played), (Store.maxMatches, 230));
+    final t = s.tally;
+    expect((t.games['ludo']!.played, t.games['tower']!.won, t.streak, t.best), (100, 15, 30, 30));
+    expect(t.games['ludo']!.last.millisecondsSinceEpoch, 1000000);
+    expect((t.rival!.$1, t.rival!.$2.name), (200, 'Asha'));
+    List<String> names(String d) => [for (final f in Directory(d).listSync()) f.uri.pathSegments.lastWhere((x) => x.isNotEmpty)]..sort();
+    expect(names('${dir.path}/chats'), ['0.jsonl', 'm3.jsonl'], reason: 'the room of this phone and a match still listed');
+    expect(names('${dir.path}/files'), [photo]);
+    expect(names('${dir.path}/sounds'), hasLength(1));
+    expect(names(temp.path), ['WebView', 'update']);
+  });
   for (final v130 in [false, true]) {
     testWidgets('data of ${v130 ? '1.3.0' : '1.2.0'} opens, with nothing lost and nothing broken', (t) async {
       final dir = Directory.systemTemp.createTempSync('toli_old_');

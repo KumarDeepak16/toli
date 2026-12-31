@@ -15,45 +15,6 @@ import 'game_screen.dart';
 import 'kit.dart';
 import 'theme.dart';
 
-/// Numbers worked out from saved matches, newest first.
-class Stats {
-  Stats(this.played, this.won, this.tied, this.streak, this.best, this.byGame, this.rival, this.rivalGames);
-  final int played, won, tied, streak, best, rivalGames;
-
-  /// kind -> (played, won)
-  final Map<String, (int, int)> byGame;
-
-  /// Who you have faced most.
-  final Player? rival;
-  int get lost => played - won - tied;
-  double get rate => played == 0 ? 0 : won / played;
-
-  static Stats of(List<PastMatch> all, String me) {
-    var won = 0, tied = 0, streak = 0, best = 0, run = 0, open = true;
-    final games = <String, (int, int)>{}, faced = <String, (int, Player)>{};
-    for (final m in all) {
-      final w = m.champs.contains(me);
-      if (w) {
-        won++;
-        best = max(best, ++run);
-        if (open) streak++;
-      } else {
-        run = 0;
-        open = false;
-        if (m.champs.isEmpty && m.players.length > 1) tied++;
-      }
-      final (p, x) = games[m.kind] ?? (0, 0);
-      games[m.kind] = (p + 1, x + (w ? 1 : 0));
-      for (final p in m.players) {
-        // CPUs get a new id every time, so they are counted by name.
-        if (p.id != me) faced[p.isBot ? p.name : p.id] = ((faced[p.isBot ? p.name : p.id]?.$1 ?? 0) + 1, p);
-      }
-    }
-    final top = faced.values.fold<(int, Player)?>(null, (a, b) => a == null || b.$1 > a.$1 ? b : a);
-    return Stats(all.length, won, tied, streak, best, games, top?.$2, top?.$1 ?? 0);
-  }
-}
-
 String ago(DateTime t) {
   final d = DateTime.now().difference(t);
   if (d.inMinutes < 1) return 'Just now';
@@ -86,7 +47,7 @@ class _StatsTabState extends State<StatsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final me = store.profile!, s = Stats.of(_all, me.id);
+    final me = store.profile!, s = store.tally;
     if (_all.isEmpty) {
       return Center(
         child: Column(
@@ -112,146 +73,149 @@ class _StatsTabState extends State<StatsTab> {
     );
   }
 
-  Widget _top(Player me, Stats s) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Level ${Level.of(store.score)}', style: T.display(28)),
-                Text('${Level.title(Level.of(store.score))}, ${store.score} points', style: T.body(15, color: C.dim)),
-              ],
-            ),
-          ),
-          Dot(SolarIconsOutline.trashBinMinimalistic, 'Clear history', onTap: _clear),
-        ],
-      ),
-      const SizedBox(height: 10),
-      LevelBar(store.score),
-      const SizedBox(height: 12),
-      Glass(
-        radius: 32,
-        glow: lookColor(me.look),
-        pad: const EdgeInsets.fromLTRB(18, 14, 8, 0),
-        child: Row(
+  Widget _top(Player me, Tally s) {
+    final rate = me.played == 0 ? 0.0 : me.won / me.played, rival = s.rival;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Semantics(
-              label: '${(s.rate * 100).round()} percent won',
-              excludeSemantics: true,
-              child: SizedBox.square(
-                dimension: 116,
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0, end: s.rate),
-                  duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 900),
-                  curve: Ease.out,
-                  builder: (_, v, _) => CustomPaint(
-                    painter: _Arc(v, C.ink, const Color(0x1A15141B)),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text('${(v * 100).round()}%', style: T.count(31)),
-                          Text('won', style: T.body(14, color: C.dim)),
-                        ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Level ${Level.of(store.score)}', style: T.display(28)),
+                  Text('${Level.title(Level.of(store.score))}, ${store.score} points', style: T.body(15, color: C.dim)),
+                ],
+              ),
+            ),
+            Dot(SolarIconsOutline.trashBinMinimalistic, 'Clear history', onTap: _clear),
+          ],
+        ),
+        const SizedBox(height: 10),
+        LevelBar(store.score),
+        const SizedBox(height: 12),
+        Glass(
+          radius: 32,
+          glow: lookColor(me.look),
+          pad: const EdgeInsets.fromLTRB(18, 14, 8, 0),
+          child: Row(
+            children: [
+              Semantics(
+                label: '${(rate * 100).round()} percent won',
+                excludeSemantics: true,
+                child: SizedBox.square(
+                  dimension: 116,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: rate),
+                    duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 900),
+                    curve: Ease.out,
+                    builder: (_, v, _) => CustomPaint(
+                      painter: _Arc(v, C.ink, const Color(0x1A15141B)),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${(v * 100).round()}%', style: T.count(31)),
+                            Text('won', style: T.body(14, color: C.dim)),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.bottomRight,
-                child: Buddy(me.look, size: 152, disc: false, mood: s.streak > 1 ? Mood.cheer : Mood.idle),
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 10),
-      Row(
-        children: [
-          for (final (i, (n, l)) in [(s.played, 'Played'), (s.won, 'Won'), (s.lost, 'Lost'), (s.tied, 'Tied')].indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Expanded(
-              child: Glass(
-                radius: 22,
-                pad: const EdgeInsets.symmetric(vertical: 13),
-                child: Column(
-                  children: [
-                    Text('$n', style: T.count(25)),
-                    const SizedBox(height: 2),
-                    Text(l, style: T.body(14, color: C.dim)),
-                  ],
+              Expanded(
+                child: Align(
+                  alignment: Alignment.bottomRight,
+                  child: Buddy(me.look, size: 152, disc: false, mood: s.streak > 1 ? Mood.cheer : Mood.idle),
                 ),
               ),
-            ),
-          ],
-        ],
-      ),
-      const SizedBox(height: 8),
-      Row(
-        children: [
-          Expanded(
-            child: _Fact(
-              '${s.best}',
-              s.best == 1 ? 'win in a row, your best' : 'wins in a row, your best',
-              Icon(SolarIconsBold.fire, size: 30, color: C.coral),
-            ),
+            ],
           ),
-          const SizedBox(width: 8),
-          if (s.rival != null) Expanded(child: _Fact('${s.rivalGames}x', 'against ${s.rival!.name}', Buddy(s.rival!.look, size: 44, alive: false))),
-        ],
-      ),
-      const SizedBox(height: 8),
-      Glass(
-        radius: 26,
-        pad: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(
+        ),
+        const SizedBox(height: 10),
+        Row(
           children: [
-            for (final g in games)
-              if (s.byGame[g.kind] case (final p, final w)?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
-                  child: Row(
+            for (final (i, (n, l)) in [(me.played, 'Played'), (me.won, 'Won'), (me.played - me.won - me.tied, 'Lost'), (me.tied, 'Tied')].indexed) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: Glass(
+                  radius: 22,
+                  pad: const EdgeInsets.symmetric(vertical: 13),
+                  child: Column(
                     children: [
-                      GameArt(g.kind, size: 34),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 620)),
-                                ),
-                                Text('$w of $p', style: T.body(14, color: C.dim)),
-                              ],
-                            ),
-                            const SizedBox(height: 5),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(value: w / p, minHeight: 7, color: C.game(g.kind), backgroundColor: const Color(0x1415141B)),
-                            ),
-                          ],
-                        ),
-                      ),
+                      Text('$n', style: T.count(25)),
+                      const SizedBox(height: 2),
+                      Text(l, style: T.body(14, color: C.dim)),
                     ],
                   ),
                 ),
+              ),
+            ],
           ],
         ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
-        child: Text('Past games', style: T.display(22)),
-      ),
-    ],
-  );
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _Fact(
+                '${s.best}',
+                s.best == 1 ? 'win in a row, your best' : 'wins in a row, your best',
+                Icon(SolarIconsBold.fire, size: 30, color: C.coral),
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (rival case (final n, final who)?) Expanded(child: _Fact('${n}x', 'against ${who.name}', Buddy(who.look, size: 44, alive: false))),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Glass(
+          radius: 26,
+          pad: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Column(
+            children: [
+              for (final g in games)
+                if (s.games[g.kind] case (played: final p, won: final w, :final last)?)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        GameArt(g.kind, size: 34),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(15, weight: 620)),
+                                  ),
+                                  Text('$w of $p won, ${ago(last).toLowerCase()}', style: T.body(14, color: C.dim)),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: LinearProgressIndicator(value: w / p, minHeight: 7, color: C.game(g.kind), backgroundColor: const Color(0x1415141B)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+          child: Text('Latest games', style: T.display(22)),
+        ),
+      ],
+    );
+  }
 }
 
 class _Fact extends StatelessWidget {

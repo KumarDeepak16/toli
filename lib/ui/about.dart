@@ -248,8 +248,8 @@ Future<void> showPrivacy(BuildContext context) => sheet<void>(
         const (
           SolarIconsBold.usersGroupRounded,
           C.green,
-          'Online',
-          'While Toli is open, anyone can see your player name and face under Online and ask you to play. You say yes or no. Your tag is not shown. Turn it off there with one switch.',
+          'Adda',
+          'While Toli is open, anyone can see your player name and face on the Adda page and ask you to play. You say yes or no. Your tag is not shown. Turn it off there with one switch.',
         ),
         const (
           SolarIconsBold.microphone,

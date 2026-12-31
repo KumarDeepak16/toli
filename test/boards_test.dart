@@ -20,6 +20,7 @@ import 'package:toli/net/room.dart';
 import 'package:toli/ui/buddy.dart';
 import 'package:toli/ui/ink.dart';
 import 'package:toli/ui/game_screen.dart';
+import 'package:toli/ui/games/arcade_view.dart';
 import 'package:toli/ui/kit.dart';
 import 'package:toli/ui/room_screen.dart';
 import 'package:toli/ui/theme.dart';
@@ -494,6 +495,17 @@ void main() {
           expect(m.phase, Phase.play);
           expect(find.byType(Buddy), findsNothing);
           expect(find.text('Everyone starts together'), findsNothing);
+          // A stuck page can be opened again without leaving the room.
+          if (kind == 'tower') {
+            await t.tap(find.byIcon(SolarIconsBold.menuDots));
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 500));
+            await t.tap(find.text('Reload the game'));
+            await t.pump();
+            await t.pump(const Duration(milliseconds: 500));
+            expect(currentRoom.value, h);
+            expect(find.byType(ArcadeView), findsOneWidget);
+          }
         },
       );
     }

@@ -114,6 +114,17 @@ void main() {
     }
   });
 
+  test('some names are reserved until something is added', () {
+    for (final n in ['Deepak', 'deepak', 'VIVU', 'Rara']) {
+      expect(reserved(n), isTrue, reason: n);
+    }
+    expect(opensName('Deepak', ''), isFalse);
+    expect(opensName('Deepak', 'ABCDEFG'), isFalse);
+    for (final n in ['Deepak01', 'Deepak★', 'ItsDeepak', 'PixelPickle', 'Asha']) {
+      expect(reserved(n), isFalse, reason: n);
+    }
+  });
+
   test('profiles, files and chat from other phones are checked', () {
     expect(cleanName('  Asha \u202e  K '), 'AshaK');
     for (final bad in [null, 5, '', '   ', 'x' * 15]) {

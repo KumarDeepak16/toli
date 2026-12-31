@@ -18,7 +18,9 @@
 <script src="main.js"></script>
 <script src="watch.js"></script>
 <script>
-  (function () {
+  (function open() {
+    // The page can be here before the phone has given it any room. The game measures only once, so it waits for that.
+    if (!window.innerWidth || !window.innerHeight) return setTimeout(open, 30);
     window.sharp = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
     var h = window.innerHeight, w = Math.min(window.innerWidth, h / 1.25), points = 0, started = false;
     var game = window.game = window.TowerGame({

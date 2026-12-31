@@ -4,8 +4,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -13,20 +15,47 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 
-/** Keeps the room alive while another app is in front, until it is closed, or for three hours at most. */
+/**
+ * Runs as long as the room is open. It starts while Toli is in front, because Android may refuse it later,
+ * and keeps the room alive while another app is in front, for three hours at most.
+ */
 class RoomService : Service() {
     companion object {
         const val CLOSE = "close"
+        private const val AWAY = "away"
         private const val LONGEST = 3 * 60 * 60 * 1000L
         var open = false
         var host = false
+
+        /** Android ends the app when a service is stopped before it showed its notification. */
+        private var up = false
+
+        /** Once more when the screen comes or goes: [away] keeps the phone awake and starts the three hours. */
+        fun start(c: Context, away: Boolean) {
+            try {
+                val i = Intent(c, RoomService::class.java).setAction(if (away) AWAY else null)
+                if (up) c.startService(i) else ContextCompat.startForegroundService(c, i)
+            } catch (_: IllegalStateException) {
+                // Android refused; the room lasts as long as the process does.
+            }
+        }
+
+        fun stop(c: Context) {
+            open = false
+            if (up) c.stopService(Intent(c, RoomService::class.java))
+        }
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private val close = Runnable { end() }
     private val awake by lazy {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "toli:room").apply { setReferenceCounted(false) }
+    }
+    private val wifi by lazy {
+        @Suppress("DEPRECATION")
+        applicationContext.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "toli:room").apply { setReferenceCounted(false) }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -47,11 +76,22 @@ class RoomService : Service() {
             .addAction(0, if (host) "Close room" else "Leave room", stop).build()
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
         ServiceCompat.startForeground(this, 1, note, type)
-        // Without it the processor sleeps with the screen, and everybody drops out.
-        awake.acquire(LONGEST)
+        up = true
         handler.removeCallbacks(close)
-        handler.postDelayed(close, LONGEST)
+        // Closed again before it was up.
+        if (!open) stopSelf()
+        else if (intent?.action == AWAY) {
+            // Without these the processor and Wi-Fi sleep with the screen, and everybody drops out.
+            awake.acquire(LONGEST)
+            wifi.acquire()
+            handler.postDelayed(close, LONGEST)
+        } else rest()
         return START_NOT_STICKY
+    }
+
+    private fun rest() {
+        if (awake.isHeld) awake.release()
+        if (wifi.isHeld) wifi.release()
     }
 
     private fun end() {
@@ -69,7 +109,8 @@ class RoomService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        if (awake.isHeld) awake.release()
+        rest()
+        up = false
         super.onDestroy()
     }
 }

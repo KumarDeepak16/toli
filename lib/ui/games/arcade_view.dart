@@ -73,8 +73,23 @@ class _ArcadeViewState extends State<ArcadeView> {
     // Once, but only here is it known how much of the screen the system covers.
     if (_opened || !playing && !_shows) return;
     _opened = true;
+    _load();
+  }
+
+  void _load() {
     final pad = MediaQuery.paddingOf(context);
     _open(pad.top + 6 + bar, pad.bottom);
+  }
+
+  /// A fresh page for this phone alone. The room, the round and the points stay as they are.
+  void _reload() {
+    if (!mounted) return;
+    _soon?.cancel();
+    setState(() {
+      _web = _seen = null;
+      _broken = false;
+    });
+    _load();
   }
 
   @override
@@ -91,12 +106,19 @@ class _ArcadeViewState extends State<ArcadeView> {
     super.dispose();
   }
 
+  /// The pages have a new address on every start, so what the WebView kept of the old ones is waste.
+  static bool _swept = false;
+
   Future<void> _open(double top, double bottom) async {
     // None in tests and on a computer.
     if (WebViewPlatform.instance == null) return;
     try {
       final server = await ArcadeServer.shared;
       final web = WebViewController();
+      if (!_swept) {
+        _swept = true;
+        await web.clearCache();
+      }
       await web.setJavaScriptMode(JavaScriptMode.unrestricted);
       await web.setBackgroundColor(C.tint(C.game(m.kind), .7));
       await web.addJavaScriptChannel('Toli', onMessageReceived: (x) => _heard(x.message));
@@ -131,8 +153,10 @@ class _ArcadeViewState extends State<ArcadeView> {
       case 'ready':
         if (!playing) return _lookOn();
         widget.room.act({'ready': true});
+        _web?.runJavaScript('arcade.watched = ${_eyes.containsValue(me)}');
+        if (done.contains(me)) return _lookOn();
         // Late: the others are running already.
-        if (step == 'run') _web?.runJavaScript('arcade.go()');
+        if (step == 'run' && m.phase == Phase.play) _web?.runJavaScript('arcade.go()');
       case 'score' when m.phase == Phase.play:
         widget.room.act({'score': intOf(j['n'])});
       case 'over' when m.phase == Phase.play:
@@ -244,6 +268,7 @@ class _ArcadeViewState extends State<ArcadeView> {
           if (web != null)
             RepaintBoundary(
               child: WebViewWidget(
+                key: ObjectKey(web),
                 controller: web,
                 // Every touch belongs to the game at once, with no waiting for swipes.
                 gestureRecognizers: {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
@@ -283,7 +308,13 @@ class _ArcadeViewState extends State<ArcadeView> {
                 ],
                 DecoratedBox(
                   decoration: const BoxDecoration(color: _glass, shape: BoxShape.circle),
-                  child: MoreDot(widget.room, kind: m.kind, size: bar, onLeave: widget.onLeave),
+                  child: MoreDot(
+                    widget.room,
+                    kind: m.kind,
+                    size: bar,
+                    onReload: m.phase == Phase.play && (playing || _shows) ? _reload : null,
+                    onLeave: widget.onLeave,
+                  ),
                 ),
               ],
             ),

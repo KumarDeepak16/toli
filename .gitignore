@@ -49,3 +49,4 @@ app.*.map.json
 
 # Links that are ours alone
 /env.json
+/reserved-names.txt

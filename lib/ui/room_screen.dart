@@ -42,7 +42,7 @@ class _RoomScreenState extends State<RoomScreen> {
   final Room room = currentRoom.value!;
   late final Fx _fx = Fx(room);
   late final Talk _talk = Talk(room)..addListener(_onTalk);
-  late final _life = AppLifecycleListener(onHide: _talk.quiet);
+  late final _life = AppLifecycleListener(onHide: _talk.quiet, onShow: _back);
   String? _asked;
   StreamSubscription<Notice>? _sub;
   late final _post = SoundPost(
@@ -50,6 +50,11 @@ class _RoomScreenState extends State<RoomScreen> {
     onHeard: (p, name) => toast(name, title: p.name, look: p.look),
   );
   bool _leaving = false;
+
+  /// Back in front after the line was given up: it is tried again without a tap.
+  void _back() {
+    if (room case final GuestRoom r when r.net.value == Net.lost) r.again();
+  }
 
   @override
   void initState() {
@@ -734,7 +739,7 @@ class _Gang extends StatelessWidget {
                       onTap: () async {
                         await showOnline(context, room);
                       },
-                      label: 'Ask someone from Online',
+                      label: 'Ask someone from the Adda',
                       child: Column(
                         children: [
                           Container(
@@ -745,7 +750,7 @@ class _Gang extends StatelessWidget {
                             child: const Icon(SolarIconsOutline.usersGroupRounded, size: 24),
                           ),
                           const SizedBox(height: 6),
-                          Text('Online', style: T.body(15, weight: 700)),
+                          Text('Adda', style: T.body(15, weight: 700)),
                         ],
                       ),
                     ),

@@ -186,13 +186,27 @@ class _ProfileEditState extends State<ProfileEdit> {
     });
   }
 
+  /// The name typed, and whether this phone may have it. The owner of a reserved name types its
+  /// code behind a #, once. Whoever had the name before it was reserved keeps it.
+  (String?, bool) get _typed {
+    final text = _name.text, at = text.indexOf('#'), name = cleanName(at < 0 ? text : text.substring(0, at));
+    if (name == null || !reserved(name)) return (cleanName(text), true);
+    return (name, at < 0 ? name.toLowerCase() == store.profile?.name.toLowerCase() : opensName(name, text.substring(at + 1)));
+  }
+
   void _save() {
-    final name = cleanName(_name.text);
+    final (name, free) = _typed;
     if (name == null) {
       Buzz.bad();
       Sound.play('error');
       setState(() => _react(Mood.shock));
       return toast('Give it a name first, or tap the dice', icon: SolarIconsOutline.dangerCircle, color: C.coral);
+    }
+    if (!free) {
+      Buzz.bad();
+      Sound.play('error');
+      setState(() => _react(Mood.shock));
+      return toast('$name is specially reserved. Add something to it, like ${name}01', icon: SolarIconsOutline.dangerCircle, color: C.coral);
     }
     store
       ..looks = _mine
@@ -333,6 +347,42 @@ class _ProfileEditState extends State<ProfileEdit> {
                                 const SizedBox(width: 10),
                                 SizedBox(width: 124, child: Pill(widget.first ? "Let's go" : 'Save', onTap: _spinning ? null : _save)),
                               ],
+                            ),
+                            ListenableBuilder(
+                              listenable: _name,
+                              builder: (_, _) => switch (_typed) {
+                                (final name?, false) => Padding(
+                                  padding: const EdgeInsets.only(top: 10),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        '$name is a specially reserved name. Add to it:',
+                                        textAlign: TextAlign.center,
+                                        style: T.body(14.5, color: C.dim),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        alignment: WrapAlignment.center,
+                                        children: [
+                                          for (final free in ['${name}01', '$name★', 'Its$name'])
+                                            Tap(
+                                              label: 'Use $free',
+                                              onTap: () => _name.text = free,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                                                decoration: BoxDecoration(color: C.paper, borderRadius: BorderRadius.circular(18)),
+                                                child: Text(free, style: T.body(15, weight: 650, height: 1.1)),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                _ => const SizedBox(),
+                              },
                             ),
                             if (widget.first && Usage.url.isNotEmpty) ...[
                               const SizedBox(height: 8),

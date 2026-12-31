@@ -18,12 +18,15 @@ import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.SoundPool
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.telephony.TelephonyManager
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
@@ -164,15 +167,18 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "room" -> {
-                        roomOpen = call.argument<Boolean>("open")!!
+                        val open = call.argument<Boolean>("open")!!
+                        val fresh = open && !roomOpen
+                        roomOpen = open
                         hosting = call.argument<Boolean>("host")!!
-                        if (!roomOpen) stopService(Intent(this@MainActivity, RoomService::class.java))
+                        if (fresh) RoomService.start(this@MainActivity, away = !front) else if (!open) RoomService.stop(this@MainActivity)
                         result.success(null)
                     }
                     "ask" -> {
                         if (Build.VERSION.SDK_INT >= 33 &&
                             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                         ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+                        else unrestricted()
                         result.success(null)
                     }
                     "notify" -> {
@@ -183,6 +189,15 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    /** Many phones cut the network of an app in the background unless it is excepted. Asked once. */
+    private fun unrestricted() {
+        val asked = getPreferences(MODE_PRIVATE)
+        if (asked.getBoolean("battery", false) || getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) return
+        asked.edit().putBoolean("battery", true).apply()
+        // A few phones have no such page.
+        runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
     }
 
     private fun notifications() = getSystemService(NotificationManager::class.java)
@@ -307,21 +322,20 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    // Leaving the app starts a short service so the room survives sharing the invite.
+    private var front = false
+
     override fun onPause() {
         super.onPause()
+        front = false
         hush()
         recorded()
-        if (roomOpen && !isFinishing) try {
-            startForegroundService(Intent(this, RoomService::class.java))
-        } catch (_: IllegalStateException) {
-            // Android refused; the room lasts as long as the process does.
-        }
+        if (roomOpen && !isFinishing) RoomService.start(this, away = true)
     }
 
     override fun onResume() {
         super.onResume()
-        stopService(Intent(this, RoomService::class.java))
+        front = true
+        if (roomOpen) RoomService.start(this, away = false)
         notifications().cancel(2)
     }
 
@@ -331,7 +345,7 @@ class MainActivity : FlutterActivity() {
         alive = false
         super.onDestroy()
         if (over) {
-            stopService(Intent(this, RoomService::class.java))
+            RoomService.stop(this)
             end()
         }
     }
