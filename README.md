@@ -79,6 +79,7 @@ On the same Wi-Fi or hotspot, phones find each other directly. Over the internet
 ## Privacy
 
 - Names, chats, drawings and history stay on the phones in the room. Each start clears what the latest 20 games and your own room no longer show
+- A song you play for everyone is sent to the phones in the room as a file, like one in the chat
 - The microphone is used only while you record or talk. Friends' sounds are cleared when the next room opens
 - Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
 - No account, no ads

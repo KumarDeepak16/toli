@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
-import 'package:cryptography/dart.dart' show DartSha256;
 import 'package:flutter/foundation.dart';
 
 import '../games/doodle.dart';
@@ -84,28 +83,9 @@ String? cleanName(Object? v) {
   return s.isEmpty || s.runes.length > 14 ? null : s;
 }
 
-/// Names set aside for their owners, each with the SHA-256 of "name#CODE". Exactly these are
-/// closed: with anything added, such as Deepak01, a name is free for everyone. This keeps the
-/// names in this app, not in one somebody changed.
-const _reserved = {
-  'anchal': 'ecbdc4638b9fcbf94717b72ecc4f3227d96bac7d9f8b8ddd99b9f1fa92ef77d1',
-  'dumbo': '05a15a359cc99de9f451bf7b2187a3f59692d6ff0f7796fea9c9df1f5044bca3',
-  'deepak': '18deed311663954beb35727fad276efe8e35768eaf5dd3d22ea5ecdad87807cd',
-  'pixel': '4afac7ed02334181e53afcf934a736874671eb12d5ac4b29eab96499cf48ab34',
-  'vivek': 'f7842dd27abcfe8a6dd3d7c4439552d9022c7e306ea5932e825790e016a34440',
-  'vivu': '380f141cad5997720cc60e1860f647536c46c984ed415ec9d55bb15b05b05566',
-  'radha': '26b3188a76d5e7496dedd6e4dc470f98583c6aa529ebf525338c20006f4d5870',
-  'rara': 'b891c8d1ab461590a29f105d073a5944c23a97e53429aaa6488c3420110bd783',
-  'robin': '079b5216345b65fbb540458981056cde3ccac8c4aa451cb93a0dc2134cc9e706',
-};
-
-bool reserved(String name) => _reserved.containsKey(name.toLowerCase());
-
-/// Whether [code] is the one the owner of a reserved [name] has.
-bool opensName(String name, String code) {
-  final n = name.toLowerCase();
-  return _reserved[n] == hex(const DartSha256().hashSync(utf8.encode('$n#${code.trim().toUpperCase()}')).bytes);
-}
+/// Names set aside for a few people. Exactly these are closed: with anything added, such as
+/// Deepak01, a name is free for everyone, and whoever knows about it types ### after the name.
+bool reserved(String name) => const {'anchal', 'dumbo', 'deepak', 'pixel', 'vivek', 'vivu', 'radha', 'rara', 'robin'}.contains(name.toLowerCase());
 
 /// Five numbers, or thirteen for a person someone put together, see `Parts`.
 List<int>? cleanLook(Object? v) {

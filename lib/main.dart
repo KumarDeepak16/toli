@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'core/app.dart';
+import 'core/songs.dart';
 import 'core/store.dart';
 import 'core/usage.dart';
 import 'net/bell.dart';
@@ -69,6 +70,8 @@ class _ToliAppState extends State<ToliApp> {
       switch (call.method) {
         case 'power':
           Calm.device(call.arguments == true);
+        case 'songover':
+          Songs.now?.over();
         case 'away':
           await _wentAway();
       }

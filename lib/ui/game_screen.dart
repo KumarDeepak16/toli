@@ -25,6 +25,7 @@ import 'games/ttt_view.dart';
 import 'kit.dart';
 import 'people.dart';
 import 'player_card.dart';
+import 'song.dart';
 import 'theme.dart';
 import 'voice.dart';
 
@@ -185,7 +186,12 @@ class _Header extends StatelessWidget {
         ValueListenableBuilder(valueListenable: room.net, builder: (_, net, _) => net == Net.off ? const SizedBox() : NetDot(room)),
         const SizedBox(width: 8),
         Group([
-          if (!Dock.fits(context)) ...[MicDot(room, talk, size: 36, bg: bare), SoundDot(room, size: 36), ChatDot(room, size: 36, bg: bare)],
+          if (!Dock.fits(context)) ...[
+            MicDot(room, talk, size: 36, bg: bare),
+            SoundDot(room, size: 36),
+            const SongDot(size: 36),
+            ChatDot(room, size: 36, bg: bare),
+          ],
           MoreDot(room, kind: m.kind, size: 36, onLeave: onLeave),
         ]),
       ],

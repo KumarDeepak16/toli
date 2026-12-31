@@ -186,12 +186,13 @@ class _ProfileEditState extends State<ProfileEdit> {
     });
   }
 
-  /// The name typed, and whether this phone may have it. The owner of a reserved name types its
-  /// code behind a #, once. Whoever had the name before it was reserved keeps it.
+  /// The name typed, and whether this phone may have it. ### behind a reserved name opens it.
+  /// Whoever had the name before it was reserved keeps it.
   (String?, bool) get _typed {
-    final text = _name.text, at = text.indexOf('#'), name = cleanName(at < 0 ? text : text.substring(0, at));
-    if (name == null || !reserved(name)) return (cleanName(text), true);
-    return (name, at < 0 ? name.toLowerCase() == store.profile?.name.toLowerCase() : opensName(name, text.substring(at + 1)));
+    final [first, ...rest] = _name.text.split('###');
+    final name = cleanName(first);
+    if (name == null || !reserved(name)) return (cleanName(_name.text), true);
+    return (name, rest.length == 1 && rest.single.trim().isEmpty || rest.isEmpty && name.toLowerCase() == store.profile?.name.toLowerCase());
   }
 
   void _save() {

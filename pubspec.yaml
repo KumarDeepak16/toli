@@ -1,7 +1,7 @@
 name: toli
 description: "Toli: Ludo, Snakes & Ladders, Doodle, Bingo and more between phones. No account."
 publish_to: 'none'
-version: 1.6.0+14
+version: 1.7.0+15
 
 environment:
   sdk: ^3.14.4

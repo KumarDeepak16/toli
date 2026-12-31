@@ -18,16 +18,14 @@ import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.SoundPool
-import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
 import android.telephony.TelephonyManager
+import android.util.Log
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -60,6 +58,8 @@ class MainActivity : FlutterActivity() {
                 Handler(Looper.getMainLooper()).post { engine?.destroy() }
             }
             channel = null
+            song?.release()
+            song = null
             pool?.release()
             pool = null
             clips.clear()
@@ -69,6 +69,9 @@ class MainActivity : FlutterActivity() {
 
         // As old as the engine, not as the activity: Dart loads the sounds only once.
         private var pool: SoundPool? = null
+
+        /** Plays on while another app is in front, as long as the room does. */
+        private var song: MediaPlayer? = null
         private val clips = HashMap<String, Int>()
         private val ready = HashSet<Int>()
 
@@ -151,6 +154,44 @@ class MainActivity : FlutterActivity() {
                     "record" -> record(call.argument("path")!!, call.argument("ms")!!, result)
                     "recorded" -> result.success(recorded())
                     "level" -> result.success(loud)
+                    "songshrink" -> {
+                        val from = call.argument<String>("from")!!
+                        val to = call.argument<String>("to")!!
+                        val longest = call.argument<Int>("longest")!!
+                        thread {
+                            val ms = runCatching { shrinkSong(from, to, longest) }.onFailure { Log.w("toli", "song: $it") }.getOrNull()
+                            Handler(Looper.getMainLooper()).post { result.success(ms) }
+                        }
+                    }
+                    "songopen" -> {
+                        song?.release()
+                        song = runCatching {
+                            MediaPlayer().apply {
+                                setAudioAttributes(
+                                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+                                )
+                                setDataSource(call.arguments<String>()!!)
+                                setOnCompletionListener { channel?.invokeMethod("songover", null) }
+                                prepare()
+                            }
+                        }.getOrNull()
+                        result.success(null)
+                    }
+                    "songset" -> {
+                        song?.run {
+                            val at = call.argument<Int>("at")!!
+                            // A jump can be heard, so small differences stay.
+                            if (abs(currentPosition - at) > 150) seekTo(at.toLong(), MediaPlayer.SEEK_CLOSEST)
+                            if (call.argument<Boolean>("on")!!) start() else if (isPlaying) pause()
+                        }
+                        result.success(null)
+                    }
+                    "songend" -> {
+                        song?.release()
+                        song = null
+                        result.success(null)
+                    }
                     "power" -> result.success(low(registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))) || weak())
                     // The network's country needs no permission, and says no more than "India".
                     "about" -> result.success(
@@ -178,7 +219,6 @@ class MainActivity : FlutterActivity() {
                         if (Build.VERSION.SDK_INT >= 33 &&
                             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                         ) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-                        else unrestricted()
                         result.success(null)
                     }
                     "notify" -> {
@@ -189,15 +229,6 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
-    }
-
-    /** Many phones cut the network of an app in the background unless it is excepted. Asked once. */
-    private fun unrestricted() {
-        val asked = getPreferences(MODE_PRIVATE)
-        if (asked.getBoolean("battery", false) || getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) return
-        asked.edit().putBoolean("battery", true).apply()
-        // A few phones have no such page.
-        runCatching { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
     }
 
     private fun notifications() = getSystemService(NotificationManager::class.java)

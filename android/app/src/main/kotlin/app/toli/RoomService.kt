@@ -101,7 +101,9 @@ class RoomService : Service() {
         handler.postDelayed({ stopSelf() }, 800)
     }
 
+    /** Swiped away from the recent apps: that closes Toli, and the room with it. */
     override fun onTaskRemoved(rootIntent: Intent?) {
+        open = false
         stopSelf()
         // Otherwise the screen ends it, once it is done itself.
         if (!MainActivity.alive) MainActivity.end()

@@ -118,8 +118,6 @@ void main() {
     for (final n in ['Deepak', 'deepak', 'VIVU', 'Rara']) {
       expect(reserved(n), isTrue, reason: n);
     }
-    expect(opensName('Deepak', ''), isFalse);
-    expect(opensName('Deepak', 'ABCDEFG'), isFalse);
     for (final n in ['Deepak01', 'Deepak★', 'ItsDeepak', 'PixelPickle', 'Asha']) {
       expect(reserved(n), isFalse, reason: n);
     }

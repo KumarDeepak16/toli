@@ -5,6 +5,7 @@ import 'package:solar_icons/solar_icons.dart';
 
 import '../core/app.dart';
 import '../core/post.dart';
+import '../core/songs.dart';
 import '../games/game.dart';
 import '../net/broker.dart';
 import '../net/code.dart';
@@ -49,6 +50,7 @@ class _RoomScreenState extends State<RoomScreen> {
     room,
     onHeard: (p, name) => toast(name, title: p.name, look: p.look),
   );
+  late final _songs = Songs(room);
   bool _leaving = false;
 
   /// Back in front after the line was given up: it is tried again without a tap.
@@ -64,6 +66,7 @@ class _RoomScreenState extends State<RoomScreen> {
     _life;
     _sub = room.notices.listen(_onNotice);
     _post;
+    _songs;
     room.net.addListener(_toChat);
     soundsOpen.addListener(_oneAtATime);
     _playing = room.match.value?.id;
@@ -132,6 +135,7 @@ class _RoomScreenState extends State<RoomScreen> {
     room.net.removeListener(_toChat);
     _sub?.cancel();
     _post.close();
+    _songs.close();
     _fx.stop();
     _life.dispose();
     _talk

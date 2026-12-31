@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.7.0
+
+- Listen together: tap the headphones, pick a song from your phone, and it plays on every phone at the same moment, also while you play. Sound only
+- The song is made small and sent first, so it does not stutter on a slow line. It starts when everyone has it
+- Toli no longer asks to run in the background all the time. It stays while you look at other apps, and closes when you swipe it away from the recent apps
+
 ## 1.6.0
 
 - Fixed: Tower could stay an empty green screen from the start of a round, while the others played on

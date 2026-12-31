@@ -11,10 +11,11 @@ import 'invite.dart';
 import 'kit.dart';
 import 'rules.dart';
 import 'settings.dart';
+import 'song.dart';
 import 'theme.dart';
 import 'voice.dart';
 
-/// Live voice, sounds and chat, floating at the bottom where the thumb is.
+/// Live voice, sounds, songs and chat, floating at the bottom where the thumb is.
 class Dock extends StatelessWidget {
   const Dock(this.room, this.talk, {super.key});
   final Room room;
@@ -36,10 +37,11 @@ class Dock extends StatelessWidget {
       padding: const EdgeInsets.all(5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        spacing: 14,
+        spacing: 10,
         children: [
           MicDot(room, talk, size: 50, bg: bare),
           SoundDot(room, size: 50),
+          const SongDot(size: 50),
           ChatDot(room, size: 50, bg: bare),
         ],
       ),

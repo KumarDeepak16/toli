@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
+import 'package:toli/core/songs.dart';
 import 'package:toli/core/store.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/main.dart';
@@ -81,8 +82,10 @@ void main() {
         await t.enterText(find.byType(TextField), 'deepak');
         await t.pump();
         expect(find.textContaining('specially reserved'), findsNothing);
-        // A code that does not fit opens nothing.
-        await t.enterText(find.byType(TextField), 'vivek#ABCDEFG');
+        await t.enterText(find.byType(TextField), 'vivek###');
+        await t.pump();
+        expect(find.textContaining('specially reserved'), findsNothing, reason: 'the way in for its owner');
+        await t.enterText(find.byType(TextField), 'vivek');
         await t.pump();
         expect(find.textContaining('vivek is a specially reserved'), findsOneWidget);
         await t.ensureVisible(find.text('vivek01'));
@@ -96,6 +99,26 @@ void main() {
         await t.tap(find.text('Save'));
         await t.pump();
         expect(store.profile!.name, 'Deepak');
+      },
+    );
+  });
+  testWidgets('### gives a reserved name to its owner, without the signs', (t) async {
+    final was = store.profile!;
+    addTearDown(() => store.saveProfile(was.name, was.look));
+    await shoot(
+      t,
+      '02-profile-owner',
+      () => Builder(builder: (c) => Pill('edit', onTap: () => Navigator.push(c, screen<void>(const ProfileEdit())))),
+      on: ['phone'],
+      then: (t) async {
+        await t.tap(find.text('edit'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        await t.enterText(find.byType(TextField), 'Vivek###');
+        await t.pump();
+        await t.tap(find.text('Save'));
+        await t.pump();
+        expect(store.profile!.name, 'Vivek');
       },
     );
   });
@@ -189,6 +212,25 @@ void main() {
     }
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 2));
+  });
+  testWidgets('a song for everyone starts from the headphones', (t) async {
+    host(1);
+    for (final on in [false, true]) {
+      await shoot(
+        t,
+        '09-song-${on ? 'on' : 'pick'}',
+        () => const RoomScreen(),
+        on: ['phone', 'small'],
+        then: (t) async {
+          if (on) Songs.now!.song.value = Song('a' * 32, on: true, at: 0);
+          await t.pump();
+          await t.tap(find.byIcon(SolarIconsBold.headphonesRound));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 500));
+          expect(find.text(on ? 'Stop the song' : 'Pick a song'), findsOneWidget);
+        },
+      );
+    }
   });
   testWidgets('a call shows how it goes', (t) async {
     addTearDown(() => ringing.value = const {});
