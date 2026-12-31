@@ -58,7 +58,17 @@ abstract class Game {
 int? intOf(Object? v) => v is int ? v : null;
 
 class GameInfo {
-  const GameInfo(this.kind, this.name, this.tagline, this.max, this.options, {this.rounds = const [1, 3, 5], this.best = 3, this.solo = false});
+  const GameInfo(
+    this.kind,
+    this.name,
+    this.tagline,
+    this.max,
+    this.options, {
+    this.rounds = const [1, 3, 5],
+    this.best = 3,
+    this.solo = false,
+    this.cpu = true,
+  });
   final String kind, name, tagline;
   final int max;
 
@@ -68,6 +78,9 @@ class GameInfo {
 
   /// Fun alone too, against your own best.
   final bool solo;
+
+  /// CPUs can play along. Without them it is for people only.
+  final bool cpu;
 
   /// option key -> (label, allowed values, value labels). First value is default.
   final Map<String, (String, List<int>, List<String>)> options;
@@ -107,17 +120,19 @@ const games = [
     'Stack it higher',
     8,
     {
+      'lives': ('Lives', [3, 5, 7, 0], ['3', '5', '7', 'No limit']),
       'secs': ('Play until', [0, 90], ['Everyone is out', '90 seconds']),
     },
     rounds: [1],
     best: 1,
     solo: true,
+    cpu: false,
   ),
   GameInfo('bingo', 'Bingo', 'Five lines first', 8, {
     'fast': ('Pace', [0, 1], ['Slow, take turns', 'Fast, auto call']),
   }, best: 1),
   GameInfo('ttt', 'Tic Tac Toe', 'Three in a row', 2, {}),
-  GameInfo('rps', 'Stone Paper Scissors', 'Last hand wins', 8, {}),
+  GameInfo('rps', 'Stone Paper Scissors', 'Last hand wins', 2, {}),
 ];
 
 GameInfo infoOf(String kind) => games.firstWhere((g) => g.kind == kind);
@@ -143,7 +158,7 @@ class Match {
   static const introMs = 2000, nextIntroMs = 1600, roundEndMs = 1700;
 
   /// Drawings need a longer look than a finished board.
-  static const lookMs = {'doodle': 5000};
+  static const lookMs = {'doodle': 5000, 'bingo': 7000};
 
   final String id, kind;
   final int bestOf;
@@ -196,7 +211,7 @@ class Match {
       'snakes' => Snakes(order, rng),
       'sort' => Sort(order, rng, level: opt('level'), up: order.length > 1 ? null : max(0, intOf(opts['up']) ?? 0)),
       'ludo' => Ludo(order, rng, pieces: opt('pieces')),
-      'tower' => Arcade(order, rng, kind, secs: opt('secs'), humans: {...order.where((s) => !bots.containsKey(s))}),
+      'tower' => Arcade(order, rng, kind, secs: opt('secs'), endless: opt('lives') == 0, humans: {...order.where((s) => !bots.containsKey(s))}),
       _ => Rps(order, rng),
     };
     phase = Phase.intro;

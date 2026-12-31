@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:toli/core/songs.dart';
 import 'package:toli/games/game.dart';
 import 'package:toli/net/files.dart';
+import 'package:toli/net/tube.dart';
 
 import 'stage.dart';
 
@@ -130,11 +131,81 @@ void main() {
     expect((songs.song.value, player.last), (null, 'songend'));
   });
 
+  const one = 'dQw4w9WgXcQ', two = 'kJQP7kiw5Fk', list = 'PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI';
+
+  test('the video or the playlist is found in what YouTube shares, and nothing else', () {
+    for (final (text, id) in [
+      ('https://youtu.be/$one?si=abc', one),
+      ('https://www.youtube.com/watch?v=$one', one),
+      ('https://m.youtube.com/watch?app=desktop&v=$one&t=5s', one),
+      ('https://music.youtube.com/watch?v=$one&list=RDAMVM$one', one),
+      ('https://youtube.com/shorts/$one?feature=share', one),
+      ('Suno ye: https://youtu.be/$one mast hai', one),
+      ('https://youtube.com/playlist?list=$list&si=x', list),
+      ('https://www.youtube.com/watch?v=$one&list=$list&index=2', list),
+      ('', null),
+      (one, null),
+      ('https://youtu.be/short', null),
+      ('https://example.com/watch?v=$one', null),
+      ('https://notyoutube.com/watch?v=$one', null),
+      ('https://youtube.com/@someone', null),
+    ]) {
+      expect(Tube.idIn(text), id, reason: text);
+    }
+  });
+
+  test('YouTube starts at once, a playlist opens when its turn comes, and files go in between', () async {
+    final shown = <String>[];
+    songs.tube = (s) => shown.add('${s.id} ${s.on}');
+    songs.addTube(one);
+    expect((songs.song.value!.on, shown.last), (true, '$one true'), reason: 'nothing to send first');
+    songs.addTube(list);
+    await add(['a.mp3']);
+    songs.over();
+    expect(songs.song.value!.id, list);
+    songs.opened('another', [one]);
+    expect(songs.song.value!.id, list);
+    songs.opened(list, [two, 'broken', one]);
+    expect((songs.song.value!.id, songs.song.value!.next.length, songs.song.value!.next.first.id), (two, 2, one));
+    songs.over();
+    songs.over();
+    await settle();
+    expect((songs.song.value!.tube, songs.song.value!.wait), (false, true));
+    expect(player, contains('songopen'));
+  });
+
+  test('a playlist that is empty is skipped, and only the one who leads opens it', () {
+    r.hear(asha.id, Song((id: list, ms: 0), on: true, at: 0).toJson());
+    songs.opened(list, [one]);
+    songs.byHand(false, 5000);
+    expect((songs.song.value!.id, songs.song.value!.on), (list, true));
+    songs.toggle();
+    songs.opened(list, const []);
+    expect(songs.song.value, isNull);
+  });
+
+  test('a pause on the video itself counts for all, and its length is learned', () {
+    songs.addTube(one);
+    songs.hears(one, 1000, 212000, on: true);
+    expect(songs.length(songs.song.value!.track), 212000);
+    songs.byHand(false, 7000);
+    expect((r.sent.last['on'], r.sent.last['at']), (false, 7000));
+  });
+
+  test('a song shared before the room was open plays in the next one', () async {
+    songs.close();
+    Songs.shared = one;
+    songs = Songs(r);
+    await Future<void>.delayed(const Duration(milliseconds: 2100));
+    expect((songs.song.value!.id, Songs.shared), (one, null));
+  });
+
   test('nonsense from another phone is no song', () {
     final good = told('a' * 32, next: ['b' * 32]);
     expect(Song.parse(good)!.next.single.id, 'b' * 32);
     for (final bad in [
       {'id': '../x'},
+      {'id': "x');alert(1)"},
       {'id': 5},
       {'ms': 0},
       {'at': -1},

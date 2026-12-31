@@ -112,7 +112,10 @@ Future<void> shoot(
           key: UniqueKey(),
           debugShowCheckedModeBanner: false,
           theme: theme(),
-          builder: (c, w) => MediaQuery.withClampedTextScaling(maxScaleFactor: 1.25, child: Toaster(child: w!)),
+          builder: (c, w) => MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.25,
+            child: Snug(child: Toaster(child: w!)),
+          ),
           home: build(),
         ),
       ),
@@ -128,7 +131,9 @@ Future<void> shoot(
     }
     await t.runAsync(() async {
       for (final e in find.byType(Image).evaluate().toList()) {
-        await precacheImage((e.widget as Image).image, e);
+        final image = (e.widget as Image).image;
+        // Tests have no internet.
+        if (image is! NetworkImage) await precacheImage(image, e);
       }
     });
     await t.pump();

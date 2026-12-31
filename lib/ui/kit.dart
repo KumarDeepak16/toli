@@ -61,6 +61,40 @@ class _TapState extends State<Tap> {
   }
 }
 
+/// Makes everything a little smaller on a small phone, so it looks as it does on a big one instead
+/// of crowded. The app inside sees a screen of at least [roomy].
+class Snug extends StatelessWidget {
+  const Snug({super.key, required this.child});
+  final Widget child;
+
+  static const roomy = Size(375, 700);
+
+  @override
+  Widget build(BuildContext context) {
+    final q = MediaQuery.of(context), size = q.size;
+    // Not below three quarters: words must stay readable.
+    final k = max(.76, min(1.0, min(size.width / roomy.width, size.height / roomy.height)));
+    if (k == 1 || size.isEmpty) return child;
+    return FittedBox(
+      fit: BoxFit.fill,
+      child: SizedBox.fromSize(
+        size: size / k,
+        child: MediaQuery(
+          data: q.copyWith(
+            size: size / k,
+            devicePixelRatio: q.devicePixelRatio * k,
+            padding: q.padding / k,
+            viewPadding: q.viewPadding / k,
+            viewInsets: q.viewInsets / k,
+            systemGestureInsets: q.systemGestureInsets / k,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// The one button. Soft, lit from above, standing on a darker foot; pressing
 /// sinks it, like a real key.
 class Pill extends StatefulWidget {

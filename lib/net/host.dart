@@ -375,6 +375,7 @@ class HostRoom extends Room {
       for (final p in players.value)
         if (seats.contains(p.id)) p.id: ?p.level,
     };
+    if (bots.isNotEmpty && !infoOf(kind).cpu) return '${infoOf(kind).name} is for people only';
     chatFirst = false;
     _match = Match(id: randomId(8), kind: kind, bestOf: bestOf, opts: opts, seats: seats, bots: bots)..begin(_now);
     _push();

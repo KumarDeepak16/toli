@@ -165,7 +165,10 @@ void main() {
     expect(await Future.wait(gs.map((g) => g.join())), everyElement(isTrue));
     final all = <Room>[h, ...gs];
     String? step(Room r) => r.match.value?.g?['step'] as String?;
-    expect(h.start('tower', 1, {}, [for (final r in all) r.me.id]), isNull);
+    h.addBot('Robo', [0, 0, 0, 0, 0], 1);
+    expect(h.start('tower', 1, {}, [for (final p in h.players.value) p.id]), 'Tower is for people only');
+    h.kick(h.players.value.last.id);
+    expect(h.start('tower', 1, {'lives': 0}, [for (final r in all) r.me.id]), isNull);
     await until(() => all.every((r) => step(r) == 'load'));
     expect({for (final r in all) r.match.value!.g!['seed']}, hasLength(1), reason: 'the same luck on every phone');
     h.act({'ready': true});

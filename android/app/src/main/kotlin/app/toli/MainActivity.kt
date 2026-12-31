@@ -19,6 +19,7 @@ import android.media.AudioRecord
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.SoundPool
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -240,7 +241,12 @@ class MainActivity : FlutterActivity() {
                         val fresh = open && !roomOpen
                         roomOpen = open
                         hosting = call.argument<Boolean>("host")!!
-                        if (fresh) RoomService.start(this@MainActivity, away = !front) else if (!open) RoomService.stop(this@MainActivity)
+                        if (fresh || !open && !front && RoomService.reach) RoomService.start(this@MainActivity, away = !front)
+                        else if (!open) RoomService.stop(this@MainActivity)
+                        result.success(null)
+                    }
+                    "reach" -> {
+                        RoomService.reach = call.arguments == true
                         result.success(null)
                     }
                     "ask" -> {
@@ -388,13 +394,13 @@ class MainActivity : FlutterActivity() {
         front = false
         hush()
         recorded()
-        if (roomOpen && !isFinishing) RoomService.start(this, away = true)
+        if ((roomOpen || RoomService.reach) && !isFinishing) RoomService.start(this, away = true)
     }
 
     override fun onResume() {
         super.onResume()
         front = true
-        if (roomOpen) RoomService.start(this, away = false)
+        if (roomOpen) RoomService.start(this, away = false) else RoomService.stop(this)
         notifications().cancel(2)
     }
 
@@ -419,7 +425,11 @@ class LinkActivity : Activity() {
         super.onCreate(state)
         val app = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(Intent(app).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER))
-        startActivity(Intent(app).setAction(Intent.ACTION_VIEW).setData(intent.data))
+        // A text shared from another app comes in as a link too.
+        val link = if (intent.action == Intent.ACTION_SEND) {
+            Uri.Builder().scheme("toli").authority("song").appendQueryParameter("text", intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty().take(2000)).build()
+        } else intent.data
+        startActivity(Intent(app).setAction(Intent.ACTION_VIEW).setData(link))
         finish()
     }
 }

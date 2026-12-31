@@ -2,6 +2,19 @@
 
 Versions follow [semantic versioning](https://semver.org). The number lives in `pubspec.yaml` and `lib/core/app.dart`; a test keeps them equal.
 
+## 1.8.0
+
+- YouTube for the whole room: tap Share in YouTube, then Toli, and the song or the playlist starts for everyone. The video is a small round bubble beside the buttons, and grows into the player when you tap it
+- Songs from YouTube and from your phone share one list
+- Fixed: a friend's ping did not arrive while Toli was behind another app. Now it does, with a notification, until you swipe Toli away. Settings can turn it off
+- The end of a match: round pictures with the points on them, and what you earned floats away
+- Bingo: see everybody's card after each round and at the end
+- The die rolls the way you swipe it, or to the side you tap
+- Tower: 3, 5 or 7 lives, or no limit and Finish in the menu. For people only, without CPUs
+- Stone Paper Scissors is for two
+- Everything fits better on small phones
+- Everyone in a room should have this version for the new things to work
+
 ## 1.7.0
 
 - Listen together: tap the headphones, pick songs from your phone, and they play on every phone at the same moment, also while you play. Sound only

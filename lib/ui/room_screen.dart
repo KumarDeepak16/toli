@@ -27,6 +27,7 @@ import 'player_card.dart';
 import 'online.dart';
 import 'rooms.dart';
 import 'setup.dart';
+import 'tube.dart';
 import 'theme.dart';
 import 'update.dart';
 import 'voice.dart';
@@ -181,7 +182,11 @@ class _RoomScreenState extends State<RoomScreen> {
     canPop: false,
     onPopInvokedWithResult: (did, _) {
       if (did) return;
-      soundsOpen.value ? soundsOpen.value = false : _leave();
+      if (tubeWide.value) {
+        tubeWide.value = false;
+      } else {
+        soundsOpen.value ? soundsOpen.value = false : _leave();
+      }
     },
     child: ListenableBuilder(
       listenable: Listenable.merge([room.net, room.match]),
@@ -211,6 +216,8 @@ class _RoomScreenState extends State<RoomScreen> {
                 child: Stack(alignment: Alignment.bottomCenter, children: [VoicePanel(room, _talk), SoundPanel(room)]),
               ),
             ),
+            // Last, because nothing may lie over it.
+            Positioned.fill(child: TubePlayer(_songs)),
           ],
         );
       },

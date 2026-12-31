@@ -1,4 +1,4 @@
-// Joins a web game to Toli. The app opens index.html#seed=..&snd=1, waits for "ready",
+// Joins a web game to Toli. The app opens index.html#seed=..&snd=1&lives=3, waits for "ready",
 // starts everyone at the same moment with arcade.go(), and hears scores through one channel.
 (function () {
   var q = new URLSearchParams(location.hash.slice(1)), s = (+q.get('seed') || 1) >>> 0;
@@ -26,6 +26,8 @@
   }
   window.arcade = {
     top: top,
+    /** Misses until the end. 0 in the address is no limit. */
+    lives: q.get('lives') === '0' ? Infinity : +q.get('lives') || 3,
     sound: q.get('snd') !== '0',
     /** The game can be played now. [onStart] runs when everyone starts, [onStop] when time is up. */
     ready: function (onStart, onStop) {
@@ -55,6 +57,12 @@
       best = Math.max(best, Math.round(n));
       ended = true;
       post({ k: 'over', n: best, won: !!won });
+    },
+    /** Enough, by the player's own wish. */
+    finish: function () {
+      if (!going || ended) return;
+      if (stop) stop();
+      window.arcade.over(best);
     },
     /** The others: [{ i, n }], seat and score of each, sent whenever a score changes. */
     friends: [],

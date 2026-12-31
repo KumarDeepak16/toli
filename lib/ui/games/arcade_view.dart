@@ -122,7 +122,7 @@ class _ArcadeViewState extends State<ArcadeView> {
       await web.setJavaScriptMode(JavaScriptMode.unrestricted);
       await web.setBackgroundColor(C.tint(C.game(m.kind), .7));
       await web.addJavaScriptChannel('Toli', onMessageReceived: (x) => _heard(x.message));
-      final home = server.page(m.kind, seed: g['seed'] as int, sound: store.flag('sound'), top: top, bottom: bottom);
+      final home = server.page(m.kind, seed: g['seed'] as int, sound: store.flag('sound'), top: top, bottom: bottom, more: '&lives=${m.opts['lives'] ?? 3}');
       // The page never leaves this phone.
       await web.setNavigationDelegate(
         NavigationDelegate(
@@ -312,6 +312,9 @@ class _ArcadeViewState extends State<ArcadeView> {
                     widget.room,
                     kind: m.kind,
                     size: bar,
+                    onDone: m.opts['lives'] == 0 && step == 'run' && playing && !out && m.phase == Phase.play
+                        ? () => _web?.runJavaScript('arcade.finish()')
+                        : null,
                     onReload: m.phase == Phase.play && (playing || _shows) ? _reload : null,
                     onLeave: widget.onLeave,
                   ),

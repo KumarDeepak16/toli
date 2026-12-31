@@ -24,9 +24,9 @@
     window.sharp = Math.max(2, Math.min(3, window.devicePixelRatio || 2));
     var h = window.innerHeight, w = Math.min(window.innerWidth, h / 1.25), points = 0, started = false;
     var game = window.game = window.TowerGame({
-      width: w, height: h, canvasId: 'canvas', soundOn: arcade.sound,
+      width: w, height: h, canvasId: 'canvas', soundOn: arcade.sound, lives: arcade.lives,
       setGameScore: function (n) { if (watchTower.on) return; points = n; arcade.score(n); arcade.buzz(); },
-      setGameFailed: function (n) { if (watchTower.on) return; arcade.buzz(true); if (n >= 3) arcade.over(points); },
+      setGameFailed: function (n) { if (watchTower.on) return; arcade.buzz(true); if (n >= arcade.lives) arcade.over(points); },
     });
     game.playBgm = game.pauseBgm = function () {};
     // Floors, hearts and points move below the bar of the app.

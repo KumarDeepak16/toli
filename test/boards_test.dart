@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 import 'package:toli/core/app.dart';
+import 'package:toli/core/level.dart';
 import 'package:toli/games/arcade.dart';
 import 'package:toli/games/bingo.dart';
 import 'package:toli/games/doodle.dart';
@@ -18,6 +19,7 @@ import 'package:toli/games/sort.dart';
 import 'package:toli/games/tictactoe.dart';
 import 'package:toli/net/room.dart';
 import 'package:toli/ui/buddy.dart';
+import 'package:toli/ui/die.dart';
 import 'package:toli/ui/ink.dart';
 import 'package:toli/ui/game_screen.dart';
 import 'package:toli/ui/games/arcade_view.dart';
@@ -46,6 +48,8 @@ void main() {
     await openStore();
   });
 
+  bool playing(Match m) => m.phase == Phase.play;
+
   Future<void> show(
     WidgetTester t,
     String name,
@@ -56,6 +60,7 @@ void main() {
     Json opts = const {},
     Iterable<String>? on,
     int bestOf = 3,
+    int ms = 1600,
   }) async {
     final h = StageHost(store.profile!, stageFiles())..put(people: friends.take(people).toList());
     currentRoom.value = h;
@@ -68,17 +73,16 @@ void main() {
       t,
       name,
       () => const RoomScreen(),
+      ms: ms,
       on: on,
       then: (t) async {
         final cell = find.byWidgetPredicate((w) => w is Tap && RegExp(r'^\d+(, marked)?$').hasMatch(w.label ?? ''));
-        if (kind == 'bingo') expect(t.getSize(cell.first).shortestSide, greaterThan(36), reason: '$name numbers are too small to tap');
+        if (kind == 'bingo' && playing(m)) expect(t.getSize(cell.first).shortestSide, greaterThan(36), reason: '$name numbers are too small to tap');
         final board = find.byType(Board);
         if (board.evaluate().isNotEmpty) expect(t.getSize(board).shortestSide, greaterThan(170), reason: '$name board is too small to tap');
       },
     );
   }
-
-  bool playing(Match m) => m.phase == Phase.play;
 
   testWidgets('intro', (t) => show(t, '10-intro', 'ttt', 1, (m) => true));
   testWidgets('round flash: sweeps in, says who and which round, sweeps off', (t) async {
@@ -201,6 +205,9 @@ void main() {
   testWidgets('bingo', (t) async {
     await show(t, '12-bingo-setup', 'bingo', 2, (m) => playing(m) && (m.game as Bingo).setup);
     await show(t, '12-bingo', 'bingo', 3, (m) => playing(m) && (m.game as Bingo).called.length == 13);
+    await show(t, '12-bingo-cards', 'bingo', 3, (m) => m.phase == Phase.roundEnd, on: ['small', 'phone']);
+    await show(t, '12-bingo-end', 'bingo', 3, (m) => m.phase == Phase.matchEnd, on: ['phone']);
+    await t.pump(const Duration(seconds: 1));
     await show(t, '12-bingo-8', 'bingo', 7, (m) => playing(m) && (m.game as Bingo).called.length == 9, on: ['small', 'phone']);
   });
   testWidgets('ludo', (t) async {
@@ -574,6 +581,45 @@ void main() {
       await t.pump(const Duration(seconds: 6));
     }
   });
+  testWidgets('the die rolls the way it is pushed', (t) async {
+    var rolls = 0;
+    double? way() => (t.widget<CustomPaint>(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is Dice)).painter! as Dice).way;
+    Future<void> pad(int seed) => t.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: DicePad(
+            const AlwaysStoppedAnimation(.3),
+            const AlwaysStoppedAnimation(0),
+            from: 1,
+            to: 4,
+            seed: seed,
+            color: C.coral,
+            full: true,
+            text: 'Roll',
+            onRoll: () => rolls++,
+          ),
+        ),
+      ),
+    );
+    await pad(0);
+    final die = t.getCenter(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is Dice));
+    for (final (i, (push, angle)) in <(Future<void> Function(), double?)>[
+      (() => t.dragFrom(die, const Offset(90, 0)), 0),
+      (() => t.dragFrom(die, const Offset(0, -90)), -pi / 2),
+      (() => t.tapAt(die - const Offset(34, 0)), pi),
+      (() => t.tapAt(die), null),
+    ].indexed) {
+      await push();
+      expect(rolls, i + 1, reason: 'one push, one throw');
+      await pad(i + 1);
+      angle == null ? expect(way(), isNull) : expect((cos(way()! - angle)), closeTo(1, .02));
+    }
+    // Somebody else's throw goes its own way.
+    await t.dragFrom(die, const Offset(90, 0));
+    await pad(8);
+    await pad(9);
+    expect(way(), isNull);
+  });
   testWidgets('hands are thrown in battery saver too', (t) async {
     addTearDown(() => Calm.device(false));
     Calm.device(true);
@@ -636,7 +682,6 @@ void main() {
   testWidgets('stone paper scissors', (t) async {
     await show(t, '14-rps', 'rps', 1, (m) => playing(m) && !(m.game as Rps).show);
     await show(t, '14-rps-show', 'rps', 1, (m) => playing(m) && (m.game as Rps).show && (m.game as Rps).hands.values.toSet().length == 2);
-    await show(t, '14-rps-8', 'rps', 7, (m) => playing(m) && (m.game as Rps).show, on: ['small', 'phone']);
   });
   testWidgets('doodle colours: the one in use opens into its shades', (t) async {
     final ink = Drawing();
@@ -701,7 +746,18 @@ void main() {
     await t.pump(const Duration(seconds: 8));
   });
   testWidgets('match end', (t) async {
-    await show(t, '16-end', 'rps', 3, (m) => m.phase == Phase.matchEnd);
-    await show(t, '16-end-8', 'rps', 7, (m) => m.phase == Phase.matchEnd, on: ['small', 'phone']);
+    await show(t, '16-end', 'bingo', 3, (m) => m.phase == Phase.matchEnd);
+    await show(t, '16-end-8', 'bingo', 7, (m) => m.phase == Phase.matchEnd, on: ['small', 'phone']);
+    // The points fly off by themselves.
+    for (final up in [false, true]) {
+      earned.value = 46;
+      leveledUp.value = up ? Level.of(store.score) : null;
+      addTearDown(() {
+        earned.value = 0;
+        leveledUp.value = null;
+      });
+      await t.pumpWidget(const SizedBox());
+      await show(t, '16-end-points${up ? '-level' : ''}', 'ttt', 1, (m) => m.phase == Phase.matchEnd, on: ['phone'], ms: 1700);
+    }
   });
 }

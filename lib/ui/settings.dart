@@ -81,6 +81,7 @@ class _SettingsTabState extends State<SettingsTab> {
                 _switch(SolarIconsBold.volumeLoud, C.blue, 'sound', 'Sounds', 'Taps, wins and warnings'),
                 _switch(SolarIconsBold.musicNote, C.pink, 'voice', 'Meme clips', 'After rounds and big moments', after: () => Sound.own('any')),
                 _switch(SolarIconsBold.smartphoneVibration, C.coral, 'haptics', 'Vibration', 'A small buzz on moves'),
+                _switch(SolarIconsBold.bell, C.sun, 'reach', 'Pings behind other apps', 'Friends reach you until you swipe Toli away', after: Reach.tune),
                 _switch(
                   SolarIconsBold.batteryHalf,
                   C.green,

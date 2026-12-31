@@ -33,6 +33,7 @@ import 'package:toli/ui/story.dart';
 import 'package:toli/net/talk.dart';
 
 import 'package:toli/ui/theme.dart';
+import 'package:toli/ui/tube.dart';
 import 'package:toli/ui/voice.dart';
 
 import 'stage.dart';
@@ -236,10 +237,45 @@ void main() {
           await t.tap(find.byIcon(SolarIconsBold.headphonesRound));
           await t.pump();
           await t.pump(const Duration(milliseconds: 500));
-          expect(find.text(on ? 'Up next' : 'Pick songs'), findsOneWidget);
+          expect(find.text(on ? 'Up next' : 'From this phone'), findsOneWidget);
         },
       );
     }
+  });
+  testWidgets('YouTube plays small beside the dock, can be moved, and grows into the sheet', (t) async {
+    late StageHost h;
+    await shoot(
+      t,
+      '09-song-tube',
+      () {
+        h = host(1);
+        return const RoomScreen();
+      },
+      on: ['phone', 'small'],
+      then: (t) async {
+        expect(find.byIcon(SolarIconsBold.skipNext), findsNothing);
+        Songs.now!
+          ..addTube('dQw4w9WgXcQ')
+          ..addTube('kJQP7kiw5Fk')
+          ..addTube('PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI');
+        await t.pump();
+        // Small beside the dock, and out of the way when it is dragged.
+        final small = find.descendant(of: find.byType(TubePlayer), matching: find.bySemanticsLabel('The song everyone hears')), at = t.getCenter(small);
+        expect(t.getSize(small).width, lessThan(60));
+        await t.drag(small, const Offset(-60, -90));
+        await t.pump();
+        expect(t.getCenter(small), isNot(at));
+        await t.tap(small);
+        for (var i = 0; i < 5; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        await t.tap(find.byIcon(SolarIconsBold.skipNext));
+        await t.pump();
+        expect(Songs.now!.song.value!.id, 'kJQP7kiw5Fk');
+        expect(tubeWide.value, isTrue, reason: 'it stays open for the next one');
+        expect(currentRoom.value, h);
+      },
+    );
   });
   testWidgets('a call shows how it goes', (t) async {
     addTearDown(() => ringing.value = const {});

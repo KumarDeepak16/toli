@@ -258,6 +258,12 @@ Future<void> showPrivacy(BuildContext context) => sheet<void>(
           'Only on while the button is red, and only for friends who say yes. It turns off when you leave the app.',
         ),
         const (
+          SolarIconsBold.play,
+          C.ink,
+          'Songs from YouTube',
+          'Only while the room plays one, this phone loads it from YouTube. YouTube then sees your IP address and what is played, under its own terms.',
+        ),
+        const (
           SolarIconsBold.downloadMinimalistic,
           C.sky,
           'Updates',

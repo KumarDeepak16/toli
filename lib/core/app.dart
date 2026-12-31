@@ -14,7 +14,7 @@ import 'store.dart';
 import 'usage.dart';
 
 /// Kept equal to pubspec.yaml by a test.
-const appVersion = '1.7.0';
+const appVersion = '1.8.0';
 
 late Store store;
 
@@ -215,7 +215,9 @@ final newBest = ValueNotifier(false);
   switch (m.kind) {
     case 'tower' when g != null:
       final n = (g['scores'] as Map)[who] as int?;
-      return n == null || n == 0 ? null : (key: 'tower', value: n, less: false);
+      final lives = m.opts['lives'] ?? 3;
+      // More lives, another record.
+      return n == null || n == 0 ? null : (key: lives == 3 ? 'tower' : 'tower$lives', value: n, less: false);
     case 'sort' when g != null:
       final p = (g['places'] as Map)[who] as Map?;
       return p == null || p['done'] != g['tables'] ? null : (key: 'sort${m.opts['level'] ?? 0}', value: p['ms'] as int, less: true);
@@ -424,18 +426,22 @@ abstract final class Reach {
   static void tune() {
     if (!_started || store.profile == null) return;
     _tuneLobby();
-    // In the background only an open room keeps the lines up.
-    if (!Device.inFront && currentRoom.value == null) {
-      _bell?.stop();
-      _bell = null;
-      return;
-    }
+    final reach = store.flag('reach');
+    Device.call<void>('reach', reach);
+    // Behind other apps friends can still ping, unless that is switched off.
+    if (!Device.inFront && currentRoom.value == null && !reach) return quiet();
     if (_bell == null) {
       _bell = Bell(store.number, onPing: (p) => ping.value = p, me: () => store.profile, onHello: _met)..start();
       _greet();
     }
     final bell = _bell!;
     bell.watch(currentRoom.value == null ? store.rooms.firstOrNull?.code : null, () => knocks.value++);
+  }
+
+  /// Hears nobody until Toli is in front again.
+  static void quiet() {
+    _bell?.stop();
+    _bell = null;
   }
 
   static void _met(Player p) {

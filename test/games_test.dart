@@ -213,6 +213,11 @@ void main() {
     expect(b.act('a', {'n': 26}, 0), isNotNull);
     expect(b.act('a', {'n': 5}, 0), isNull);
     expect(b.act('b', {'n': 5}, 0), isNotNull);
+    expect(b.view('a')['cards'], isNull, reason: 'nobody peeks before the end');
+    for (var i = 0; i < 40 && b.winners == null; i++) {
+      b.timeout(0);
+    }
+    expect((b.view('a')['cards'] as Map)['b']['board'], b.boards['b']);
     final f = Bingo(['a', 'b'], Random(2), fast: true)..start(0);
     f.act('a', {'ready': true}, 0);
     f.act('b', {'ready': true}, 0);

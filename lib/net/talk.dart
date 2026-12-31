@@ -72,6 +72,7 @@ class Talk extends ChangeNotifier {
     busy = true;
     notifyListeners();
     try {
+      await beside();
       _mic = await navigator.mediaDevices.getUserMedia({
         'audio': {'echoCancellation': true, 'noiseSuppression': true, 'autoGainControl': true},
         'video': false,
@@ -93,6 +94,9 @@ class Talk extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// The song everyone hears goes on under the voices, instead of being paused by them.
+  static Future<void> beside() => Helper.setAndroidAudioConfiguration(AndroidAudioConfiguration(manageAudioFocus: false));
 
   Future<void> quiet() async {
     if (!micOn) return;
@@ -226,6 +230,7 @@ class Talk extends ChangeNotifier {
           await _offer(from);
         case 'offer' when hearing.contains(from) && d['sdp'] is String && d['n'] is String:
           _close(_in, from);
+          await beside();
           final line = _in[from] = await _open(from, d['n'] as String, mine: false);
           await line.pc.setRemoteDescription(RTCSessionDescription(d['sdp'] as String, 'offer'));
           _heard[from] = await line.pc.getReceivers();

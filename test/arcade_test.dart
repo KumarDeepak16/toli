@@ -52,6 +52,17 @@ void main() {
     expect((running('tower')..timeout(1)).winners, isEmpty, reason: 'all equal is a tie');
   });
 
+  test('without a limit on lives a long break is fine', () {
+    final g = Arcade(['a'], Random(1), 'tower', endless: true, humans: {'a'})
+      ..start(0)
+      ..act('a', {'ready': true}, 0)
+      ..timeout(0)
+      ..act('a', {'score': 50}, 1000);
+    expect(g.deadline, 1000 + 10 * Arcade.idleMs);
+    g.act('a', {'score': 50, 'over': true}, 2000);
+    expect(g.winners, isNotNull);
+  });
+
   test('scores never fall and nonsense is refused', () {
     final g = running('tower')
       ..act('a', {'score': 75}, 1)

@@ -19,7 +19,8 @@ import androidx.core.content.ContextCompat
 
 /**
  * Runs as long as the room is open. It starts while Toli is in front, because Android may refuse it later,
- * and keeps the room alive while another app is in front, for three hours at most.
+ * and keeps the room alive while another app is in front, for three hours at most. With no room it runs
+ * only while Toli is behind another app, so that friends can still ping.
  */
 class RoomService : Service() {
     companion object {
@@ -29,11 +30,16 @@ class RoomService : Service() {
         var open = false
         var host = false
 
+        /** Friends may ping while Toli is behind another app. */
+        var reach = false
+        private var behind = false
+
         /** Android ends the app when a service is stopped before it showed its notification. */
         private var up = false
 
         /** Once more when the screen comes or goes: [away] keeps the phone awake and starts the three hours. */
         fun start(c: Context, away: Boolean) {
+            behind = away
             try {
                 val i = Intent(c, RoomService::class.java).setAction(if (away) AWAY else null)
                 if (up) c.startService(i) else ContextCompat.startForegroundService(c, i)
@@ -44,6 +50,7 @@ class RoomService : Service() {
 
         fun stop(c: Context) {
             open = false
+            behind = false
             if (up) c.stopService(Intent(c, RoomService::class.java))
         }
     }
@@ -70,20 +77,23 @@ class RoomService : Service() {
         )
         val stop = PendingIntent.getService(this, 1, Intent(this, RoomService::class.java).setAction(CLOSE), PendingIntent.FLAG_IMMUTABLE)
         val note = NotificationCompat.Builder(this, "room").setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle(if (host) "Your room is open" else "You are in a room")
-            .setContentText(if (host) "Friends can join while you are away" else "Your seat is safe while you are away")
+            .setContentTitle(if (!open) "Friends can ping you" else if (host) "Your room is open" else "You are in a room")
+            .setContentText(if (!open) "Until you swipe Toli away" else if (host) "Friends can join while you are away" else "Your seat is safe while you are away")
             .setOngoing(true).setContentIntent(openApp(this))
-            .addAction(0, if (host) "Close room" else "Leave room", stop).build()
+            .addAction(0, if (!open) "Stop" else if (host) "Close room" else "Leave room", stop).build()
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0
         ServiceCompat.startForeground(this, 1, note, type)
         up = true
         handler.removeCallbacks(close)
         // Closed again before it was up.
-        if (!open) stopSelf()
-        else if (intent?.action == AWAY) {
+        if (!open && !(reach && behind)) stopSelf()
+        else if (behind) {
             // Without these the processor and Wi-Fi sleep with the screen, and everybody drops out.
-            awake.acquire(LONGEST)
-            wifi.acquire()
+            // Waiting for a ping is not worth that much battery.
+            if (open) {
+                awake.acquire(LONGEST)
+                wifi.acquire()
+            } else rest()
             handler.postDelayed(close, LONGEST)
         } else rest()
         return START_NOT_STICKY
@@ -96,7 +106,7 @@ class RoomService : Service() {
 
     private fun end() {
         handler.removeCallbacks(close)
-        MainActivity.channel?.invokeMethod("away", null)
+        MainActivity.channel?.invokeMethod(if (open) "away" else "quiet", null)
         // Give the goodbye packets a moment to leave.
         handler.postDelayed({ stopSelf() }, 800)
     }

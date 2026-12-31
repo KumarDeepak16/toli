@@ -25,14 +25,14 @@ Toli is Hindi for your own little gang. Open a room, send the link, and play. Th
 | **Snakes & Ladders** | 2 to 6 | The snakes and ladders lie somewhere else every time. A snake swallows you and lets you out at its tail |
 | **Doodle** | 2 to 8 | One player picks a word, everybody draws it with brush, fill and shapes, the room votes |
 | **Sharbat** | 1 to 8 | Pour until every glass holds one colour. Alone it never ends, with more colours each time. With friends the least time wins |
-| **Tower** | 1 to 8 | Drop floor on floor, all at once. Three misses and you are out, and the last one builds on. Alone you play for your own best |
+| **Tower** | 1 to 8 | Drop floor on floor, all at once. 3, 5 or 7 lives, one for each miss, or no limit, and the last one builds on. Alone you play for your own best |
 | **Bingo** | 2 to 8 | Fill your own card, take turns calling, five lines win |
 | **Tic Tac Toe** | 2 | Three in a row |
-| **Stone Paper Scissors** | 2 to 8 | All hands at once, losers drop out |
+| **Stone Paper Scissors** | 2 | Both hands at once |
 
 Tower is built on an open-source game by others, see [assets/arcade](assets/arcade/README.md).
 
-Every game has a CPU and short rules, and asks only what it needs before it starts.
+Every game except Tower has a CPU. All have short rules, and ask only what they need before they start.
 
 <div align="center">
 <img src="docs/media/ludo.webp" width="16%" alt="A Ludo match"> <img src="docs/media/profile.webp" width="16%" alt="Picking a player"> <img src="docs/media/doodle-pick.webp" width="16%" alt="Picking a word to draw"> <img src="docs/media/doodle-vote-2.webp" width="16%" alt="Voting on drawings"> <img src="docs/media/ttt.webp" width="16%" alt="Tic Tac Toe"> <img src="docs/media/sharbat.webp" width="16%" alt="Sharbat: glasses of colour being sorted">
@@ -44,13 +44,13 @@ Every game has a CPU and short rules, and asks only what it needs before it star
 
 - **Chat** with 24 stickers your own character acts out, drawings, photos and files, saved on your phone. The **Chat** button on the home screen opens a room just for talking
 - **Live voice** that starts only after the other side says yes
-- **Listen together**: pick songs from your phone, and they play on every phone at the same moment, also during a game. One list for the room. The songs are sent first, so a slow line does not make them stutter
+- **Listen together**: pick songs from your phone, and they play on every phone at the same moment, also during a game. One list for the room. The songs are sent first, so a slow line does not make them stutter. Or share a song or a playlist from YouTube to Toli, and every phone plays it from there
 - **Adda**: everyone who has Toli open right now, and one tap to play with them
 - **Invites** by link, QR code or an 8 letter code
 - **22 characters** with their own eyes, mouths, colours and headwear
 - **Levels and stats** that grow with every match. The latest 20 games stay in the list, all of them in the totals
 - **Reconnect** after a lost signal. A room stays open while you use other apps, for up to three hours, and closes when you swipe Toli away
-- **Ping a friend**: every phone has a Toli tag. Send yours as a link, or as a picture with a QR code for your story: one tap, and both phones have each other. Then ring at their phone while they have Toli open, and they are in with one tap
+- **Ping a friend**, also while their Toli is behind another app: every phone has a Toli tag. Send yours as a link, or as a picture with a QR code for your story: one tap, and both phones have each other. Then ring at their phone, and they are in with one tap
 - **One room for each phone**, always with the same code and chat. The host can take anyone out with the cross on their picture
 - **Meme clips** for winners and losers after every round, none twice until all have played, and a board to send them mid-game
 - **Your own sounds**: record up to 3 seconds, name it, send it. It stays on your phone; a friend's phone fetches it once
@@ -81,7 +81,7 @@ On the same Wi-Fi or hotspot, phones find each other directly. Over the internet
 ## Privacy
 
 - Names, chats, drawings and history stay on the phones in the room. Each start clears what the latest 20 games and your own room no longer show
-- A song you play for everyone is sent to the phones in the room as a file, like one in the chat, and cleared on the next start
+- A song you play for everyone is sent to the phones in the room as a file, like one in the chat, and cleared on the next start. One from YouTube is played by each phone from YouTube, which then sees its IP address and what it plays
 - The microphone is used only while you record or talk. Friends' sounds are cleared when the next room opens
 - Everything between phones is encrypted (X25519, HKDF, ChaCha20-Poly1305) with keys made from the room code. Anyone who has the code can join, so share it only with friends
 - No account, no ads

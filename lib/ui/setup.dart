@@ -45,7 +45,12 @@ class _SetupSheetState extends State<SetupSheet> {
 
   /// Ludo is best with a full board, and some games are fun alone. The rest start with one rival.
   late int _cpus = _was?.cpus ?? (g.kind == 'ludo' ? 3 : (g.solo ? 0 : 1));
-  late final _counts = [if (g.solo) 0, for (var i = 1; i < min(g.max, 4); i++) i];
+  late final _counts = [
+    if (g.solo) 0,
+    if (g.cpu)
+      for (var i = 1; i < min(g.max, 4); i++) i,
+  ];
+  bool get _more => g.cpu && widget.onCpu != null;
 
   void _addCpu() {
     final p = widget.onCpu!();
@@ -59,7 +64,7 @@ class _SetupSheetState extends State<SetupSheet> {
   late final Json _opts = {for (final e in g.options.entries) e.key: _was?.opts[e.key] ?? e.value.$2.first};
   late final List<Player> _here = [
     for (final p in widget.players)
-      if (p.online) p,
+      if (p.online && (g.cpu || !p.isBot)) p,
   ];
   late final Set<String> _seats = {for (final p in _here.take(g.max)) p.id};
 
@@ -130,7 +135,7 @@ class _SetupSheetState extends State<SetupSheet> {
             label('CPU'),
             Choice(const ['Easy', 'Medium', 'Hard'], _level, (i) => setState(() => _level = i)),
           ],
-        ] else if (_here.length > 2 || g.max > 2 && widget.onCpu != null) ...[
+        ] else if (_here.length > 2 || g.max > 2 && _more) ...[
           label(g.max == 2 ? 'Pick two. The rest watch.' : 'Who plays'),
           Wrap(
             spacing: 8,
@@ -156,7 +161,7 @@ class _SetupSheetState extends State<SetupSheet> {
                     ),
                   ),
                 ),
-              if (widget.onCpu != null)
+              if (_more)
                 Tap(
                   onTap: _addCpu,
                   label: 'Add a CPU player',

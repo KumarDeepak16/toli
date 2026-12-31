@@ -699,19 +699,6 @@ class _MatchEnd extends StatelessWidget {
     return p == null ? '' : (p['done'] == g!['tables'] ? clockText(p['ms'] as int) : '${p['done']} of ${g['tables']}');
   }
 
-  Widget _rest(String id) => Row(
-    mainAxisSize: MainAxisSize.min,
-    spacing: 6,
-    children: [
-      Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 28, alive: false),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 80),
-        child: Text(nameOf(room, id), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(14.5, weight: 600)),
-      ),
-      Text(_result(id), style: T.count(16)),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     final me = room.me.id, tie = m.champs.isEmpty, won = m.champs.contains(me);
@@ -773,18 +760,18 @@ class _MatchEnd extends StatelessWidget {
                                   child: Text(sub, textAlign: TextAlign.center, style: T.body(17, weight: 540)),
                                 ),
                                 const SizedBox(height: 14),
-                                _Podium(
-                                  m,
-                                  room,
-                                  order.take(3).toList(),
-                                  places,
-                                  _result,
-                                  below: [
-                                    if (order.length > 3)
-                                      Wrap(spacing: 14, runSpacing: 6, alignment: WrapAlignment.center, children: [for (final id in order.skip(3)) _rest(id)]),
-                                    if (m.all.contains(me)) const _Earned(),
-                                  ],
-                                ),
+                                _Ranks(m, room, order, places, _result),
+                                if (m.kind == 'bingo' && m.g?['cards'] is Map)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 14),
+                                    child: Pill(
+                                      'See all cards',
+                                      small: true,
+                                      wide: false,
+                                      color: C.paper,
+                                      onTap: () => sheet<void>(context, (_) => BingoCards(m, room)),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -853,188 +840,171 @@ class _Rays extends StatelessWidget {
   );
 }
 
-/// The winner in the middle, large and crowned, the next two beside, all behind one score card.
-class _Podium extends StatelessWidget {
-  const _Podium(this.m, this.room, this.top, this.places, this.result, {required this.below});
+/// Everybody as a round picture with the result in a small circle on it. Two stand face to face;
+/// with more, whoever won is big and the others follow in order.
+class _Ranks extends StatelessWidget {
+  const _Ranks(this.m, this.room, this.order, this.places, this.result);
   final MatchView m;
   final Room room;
-  final List<String> top;
+  final List<String> order;
   final Map<String, int> places;
   final String Function(String id) result;
 
-  /// What else the card holds: the other players, the points.
-  final List<Widget> below;
-
-  static const _stage = 208.0;
-
-  bool get _alone => m.all.length == 1;
   bool _first(String id) => places[id] == 1;
-  int _flex(String id) => _first(id) ? 5 : 4;
 
   @override
   Widget build(BuildContext context) {
-    final row = [if (top.length > 1) top[1], top[0], if (top.length > 2) top[2]], firsts = top.where(_first).length;
-    final parts = [
-      if (!_alone)
-        Row(
-          children: [for (final id in row) Expanded(flex: _flex(id), child: _score(id))],
-        ),
-      ...below,
-    ];
-    return Stack(
+    if (order.length == 2) {
+      final even = _first(order[1]);
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _face(order[0], even ? 126 : 146, 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 22),
+            child: Text('vs', style: T.display(24, color: const Color(0x8015141B))),
+          ),
+          _face(order[1], even ? 126 : 106, 2),
+        ],
+      );
+    }
+    // A crown can be shared, but more than three big ones would be a crowd.
+    final big = order.where(_first).take(3).toList(), rest = [...order.where((id) => !big.contains(id))];
+    return Column(
       children: [
-        SizedBox(
-          height: _stage,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 1500),
-            // Two layers, so the glow of the winner never lies over a neighbour.
-            builder: (_, t, _) => Stack(
-              fit: StackFit.expand,
-              children: [
-                for (final glow in const [true, false])
-                  Row(
-                    children: [
-                      for (final id in row)
-                        Expanded(
-                          flex: _flex(id),
-                          child: _person(id, t, _first(id) ? const [172.0, 142.0, 116.0][firsts - 1] : 104, glow: glow),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 14,
+          children: [
+            for (final (i, id) in big.indexed) _face(id, const [158.0, 122.0, 94.0][big.length - 1] * (rest.length > 4 ? .8 : 1), i),
+          ],
         ),
-        // The card stands in front, so the straight cut of a person never shows.
-        Container(
-          width: double.infinity,
-          margin: const EdgeInsets.only(top: _stage - 12),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
-          decoration: lit(C.paper, radius: 30, depth: 5),
-          child: Column(
-            children: [
-              for (final (i, p) in parts.indexed) ...[
-                if (i > 0)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Divider(height: 1, thickness: 1, color: Color(0x14000000)),
-                  ),
-                p,
-              ],
-            ],
+        if (rest.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 18,
+            runSpacing: 14,
+            children: [for (final (i, id) in rest.indexed) _face(id, rest.length > 4 ? 62 : 78, big.length + i)],
           ),
-        ),
+        ],
       ],
     );
   }
 
-  Widget _score(String id) {
-    final color = C.game(m.kind), won = _first(id) && m.champs.isNotEmpty;
+  Widget _face(String id, double size, int index) {
+    final king = m.all.length == 1 ? newBest.value : m.champs.contains(id), badge = max(26.0, size * .27);
     return Semantics(
       container: true,
       label: 'Place ${places[id]}, ${nameOf(room, id)}, ${result(id)}',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Rise(
+        index: 2 + index,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(result(id), style: T.display(won ? 40 : 30, color: won ? C.deep(color, .22) : C.ink.withValues(alpha: .55))),
+            // Room for the crown.
+            SizedBox(height: king ? size * .26 : 0),
+            SizedBox(
+              width: size,
+              height: size + badge * .4,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.topCenter,
+                children: [
+                  Container(
+                    foregroundDecoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: C.paper, width: size > 100 ? 5 : 3),
+                    ),
+                    decoration: const BoxDecoration(
+                      color: C.paper,
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(color: Color(0x262A2550), blurRadius: 16, offset: Offset(0, 6))],
+                    ),
+                    child: Buddy(
+                      room.player(id)?.look ?? const [0, 0, 0, 0, 0],
+                      size: size,
+                      mood: king ? Mood.cheer : (_first(id) ? (m.all.length == 1 ? Mood.happy : Mood.shock) : Mood.sad),
+                    ),
+                  ),
+                  if (king)
+                    Positioned(
+                      top: -size * .25,
+                      child: Transform.rotate(angle: .12, child: Prop('crown', size: size * .38)),
+                    ),
+                  // Alone the title says it already.
+                  if (m.all.length > 1)
+                    Positioned(
+                      bottom: 0,
+                      child: Container(
+                        height: badge,
+                        constraints: BoxConstraints(minWidth: badge),
+                        padding: EdgeInsets.symmetric(horizontal: badge * .24),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: king ? C.sun : C.ink, borderRadius: BorderRadius.circular(badge)),
+                        child: Text(result(id), style: T.count(badge * .54, color: king ? C.ink : C.paper)),
+                      ),
+                    ),
+                  if (id == room.me.id) Positioned(top: 0, child: const Earned()),
+                ],
+              ),
             ),
-            Text(
-              nameOf(room, id),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: T.body(15, weight: won ? 720 : 560),
-            ),
+            if (m.all.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: SizedBox(
+                  width: size + 12,
+                  child: Text(
+                    nameOf(room, id),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: T.body(size > 100 ? 17 : 14.5, weight: king ? 740 : 620),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
-
-  Widget _person(String id, double t, double size, {required bool glow}) {
-    double part(double from, double long, Curve curve) => curve.transform(((t - from) / long).clamp(0, 1));
-    final first = _first(id), jump = part(first ? .16 : 0, .42, Ease.pop), drop = part(.52, .48, Curves.bounceOut);
-    final king = _alone ? newBest.value : m.champs.contains(id), mood = king ? Mood.cheer : (first ? (_alone ? Mood.happy : Mood.shock) : Mood.sad);
-    return Stack(
-      alignment: Alignment.bottomCenter,
-      clipBehavior: Clip.none,
-      children: [
-        if (glow && first)
-          Positioned(
-            bottom: 4,
-            child: Transform.scale(
-              scale: .6 + .4 * jump,
-              child: Container(
-                width: size * 1.12,
-                height: size * 1.12,
-                decoration: const BoxDecoration(color: Color(0x73FFFFFF), shape: BoxShape.circle),
-              ),
-            ),
-          ),
-        if (!glow)
-          Positioned(
-            bottom: 6 - (1 - jump) * size * .6,
-            child: Opacity(
-              opacity: (jump * 2).clamp(0, 1),
-              child: SizedBox(
-                width: size,
-                child: Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: size, disc: false, mood: mood),
-              ),
-            ),
-          ),
-        if (king && !glow)
-          Positioned(
-            // Round shapes are lower than people.
-            bottom: 6 + size * ((room.player(id)?.look[0] ?? 0) < shapeCount ? .74 : .82) + (1 - drop) * 110,
-            child: Opacity(
-              opacity: (drop * 5).clamp(0, 1),
-              child: Transform.rotate(angle: .14, child: Prop('crown', size: size * .40)),
-            ),
-          ),
-      ],
-    );
-  }
 }
 
-/// Points from this match, counted up, with the level bar.
-class _Earned extends StatelessWidget {
-  const _Earned();
+/// Points from this match: a small number that leaves the head of its owner and is gone. A new
+/// level goes with it. Stats have the rest.
+class Earned extends StatelessWidget {
+  const Earned({super.key});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([earned, leveledUp]),
     builder: (_, _) {
-      final score = store.score, level = Level.of(score), up = leveledUp.value == level;
-      return Rise(
-        index: 3,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      up ? 'Level up! ${Level.title(level)} $level' : '${Level.title(level)}, level $level',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: T.body(16, weight: 680),
-                    ),
-                  ),
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: earned.value.toDouble()),
-                    duration: Calm.on.value ? Duration.zero : const Duration(milliseconds: 900),
-                    curve: Ease.out,
-                    builder: (_, v, _) => Text('+${v.round()}', style: T.count(22, color: const Color(0xFF13834F))),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 9),
-              LevelBar(score),
-            ],
+      final n = earned.value, level = Level.of(store.score), up = leveledUp.value == level;
+      if (n <= 0) return const SizedBox();
+      return IgnorePointer(
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey((n, level)),
+          tween: Tween(begin: 0, end: 1),
+          // Starts when everyone stands, and takes longer when there is more to read.
+          duration: Duration(milliseconds: up ? 4200 : 3200),
+          builder: (_, t, child) {
+            final go = ((t - .3) / .7).clamp(0.0, 1.0);
+            if (go == 0 || go == 1) return const SizedBox();
+            final calm = Calm.on.value;
+            return Transform.translate(
+              offset: calm ? Offset.zero : Offset(sin(go * 3 * pi) * 5, -58 * Curves.easeOut.transform(go)),
+              child: Opacity(opacity: min(1, go * 8) * (1 - const Interval(.6, 1).transform(go)), child: child),
+            );
+          },
+          child: Semantics(
+            liveRegion: true,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('+$n', style: T.count(22, color: const Color(0xFF0F7A48))),
+                if (up) Text('Level $level!', style: T.body(14, weight: 720, height: 1.1)),
+              ],
+            ),
           ),
         ),
       );

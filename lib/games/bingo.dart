@@ -42,7 +42,15 @@ class Bingo extends Game {
     'turn': setup || fast ? null : seats[turn],
     // Only your own count. How close the others are stays a surprise.
     'lines': marks.containsKey(pid) ? linesOf(pid) : 0,
-    if (winners != null) 'boards': {for (final w in winners!) w: boards[w]},
+    // It is over: everybody may see every card.
+    if (winners != null)
+      'cards': {
+        for (final s in seats)
+          s: {
+            'board': boards[s],
+            'marks': [...marks[s]!],
+          },
+      },
   };
 
   @override

@@ -7,9 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:solar_icons/solar_icons.dart';
 
 import '../core/songs.dart';
+import '../net/tube.dart';
+import 'about.dart';
 import 'buddy.dart';
 import 'kit.dart';
 import 'theme.dart';
+import 'tube.dart';
 
 /// Songs for everyone. It has a colour while one plays, and nothing else on screen changes.
 class SongDot extends StatelessWidget {
@@ -27,7 +30,7 @@ class SongDot extends StatelessWidget {
         s == null ? 'Play songs together' : 'The song everyone hears',
         size: size,
         bg: s == null ? bare : C.sun,
-        onTap: () => sheet<void>(context, (_) => _Sheet(songs)),
+        onTap: () => s != null && s.tube ? tubeWide.value = true : sheet<void>(context, (_) => SongList(songs)),
       ),
     );
   }
@@ -35,14 +38,15 @@ class SongDot extends StatelessWidget {
 
 String _clock(int ms) => '${ms ~/ 60000}:${'${ms ~/ 1000 % 60}'.padLeft(2, '0')}';
 
-class _Sheet extends StatefulWidget {
-  const _Sheet(this.songs);
+/// The song that plays, what comes next, and ways to add more.
+class SongList extends StatefulWidget {
+  const SongList(this.songs, {super.key});
   final Songs songs;
   @override
-  State<_Sheet> createState() => _SheetState();
+  State<SongList> createState() => _SongListState();
 }
 
-class _SheetState extends State<_Sheet> {
+class _SongListState extends State<SongList> {
   late final Songs songs = widget.songs;
   late final _tick = Timer.periodic(const Duration(milliseconds: 500), (_) => songs.song.value?.on ?? false ? setState(() {}) : null);
 
@@ -77,7 +81,7 @@ class _SheetState extends State<_Sheet> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([songs.song, songs.making, songs.room.chat]),
+    listenable: Listenable.merge([songs.song, songs.making, songs.room.chat, songs.news]),
     builder: (_, _) {
       final s = songs.song.value, making = songs.making.value;
       return Column(
@@ -88,7 +92,7 @@ class _SheetState extends State<_Sheet> {
             const SizedBox(height: 6),
             Text('Listen together', textAlign: TextAlign.center, style: T.display(28)),
             Text(
-              'Pick songs from this phone. They play on every phone at the same moment, also while you play.',
+              'It plays on every phone at the same moment, also while you play.',
               textAlign: TextAlign.center,
               style: T.body(16, color: C.dim),
             ),
@@ -98,12 +102,14 @@ class _SheetState extends State<_Sheet> {
           ],
           const SizedBox(height: 18),
           Pill(
-            making > 0 ? 'Getting $making ready' : (s == null ? 'Pick songs' : 'Add songs'),
+            making > 0 ? 'Getting $making ready' : 'From this phone',
             icon: making > 0 ? null : SolarIconsBold.musicNote,
             color: s == null ? C.sun : C.paper,
             busy: making > 0,
             onTap: making > 0 ? null : _pick,
           ),
+          const SizedBox(height: 10),
+          Pill('From YouTube', icon: SolarIconsBold.play, color: C.paper, onTap: () => _tube(context, songs)),
         ],
       );
     },
@@ -111,7 +117,7 @@ class _SheetState extends State<_Sheet> {
 
   Widget _card(Song s) {
     final (:name, :by) = songs.about(s.id);
-    final look = (by ?? songs.room.me).look, color = lookColor(look), at = _held?.round() ?? s.now.clamp(0, s.track.ms);
+    final long = songs.length(s.track), look = (by ?? songs.room.me).look, color = lookColor(look), at = _held?.round() ?? s.now.clamp(0, long);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       decoration: BoxDecoration(color: C.tint(color, .62), borderRadius: BorderRadius.circular(30)),
@@ -119,29 +125,32 @@ class _SheetState extends State<_Sheet> {
         children: [
           Row(
             children: [
-              Buddy(look, size: 84, mood: s.on ? Mood.love : Mood.idle, alive: s.on),
-              const SizedBox(width: 14),
+              // The video itself is right above.
+              if (!s.tube) ...[Buddy(look, size: 84, mood: s.on ? Mood.love : Mood.idle, alive: s.on), const SizedBox(width: 14)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: T.display(21)),
                     const SizedBox(height: 2),
-                    ValueListenableBuilder(
-                      valueListenable: songs.room.files.progress(s.id),
-                      builder: (_, p, _) => Text(
-                        p < 1
-                            ? 'On its way here, ${(p.clamp(0, 1) * 100).round()}%'
-                            : s.wait
-                            ? 'Starts when everyone has it'
-                            : by == null || by.id == songs.room.me.id
-                            ? 'Picked by you'
-                            : 'Picked by ${by.name}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: T.body(15, color: C.dim),
+                    if (s.tube)
+                      Text('From YouTube', style: T.body(15, color: C.dim))
+                    else
+                      ValueListenableBuilder(
+                        valueListenable: songs.room.files.progress(s.id),
+                        builder: (_, p, _) => Text(
+                          p < 1
+                              ? 'On its way here, ${(p.clamp(0, 1) * 100).round()}%'
+                              : s.wait
+                              ? 'Starts when everyone has it'
+                              : by == null || by.id == songs.room.me.id
+                              ? 'Picked by you'
+                              : 'Picked by ${by.name}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: T.body(15, color: C.dim),
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -159,10 +168,11 @@ class _SheetState extends State<_Sheet> {
               padding: EdgeInsets.symmetric(vertical: 12),
             ),
             child: Slider(
-              value: at.toDouble().clamp(0, s.track.ms.toDouble()),
-              max: s.track.ms.toDouble(),
+              value: at.toDouble(),
+              // Not known until YouTube has it.
+              max: long == 0 ? 1 : long.toDouble(),
               semanticFormatterCallback: (v) => _clock(v.round()),
-              onChanged: s.wait ? null : (v) => setState(() => _held = v),
+              onChanged: s.wait || long == 0 ? null : (v) => setState(() => _held = v),
               onChangeEnd: (v) {
                 _held = null;
                 songs.seek(v.round());
@@ -172,7 +182,7 @@ class _SheetState extends State<_Sheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              for (final ms in [at, s.track.ms]) Text(_clock(ms), style: T.body(13.5, color: C.dim)),
+              for (final ms in [at, long]) Text(_clock(ms), style: T.body(13.5, color: C.dim)),
             ],
           ),
           Row(
@@ -205,16 +215,73 @@ class _SheetState extends State<_Sheet> {
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
-          Buddy((by ?? songs.room.me).look, size: 40, alive: false),
+          Tube.has(t.id) ? _Picture(t.id, 40) : Buddy((by ?? songs.room.me).look, size: 40, alive: false),
           const SizedBox(width: 12),
           Expanded(
             child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(16, weight: 620)),
           ),
           const SizedBox(width: 8),
-          Text(_clock(t.ms), style: T.body(14, color: C.dim)),
+          if (songs.length(t) case final ms when ms > 0) Text(_clock(ms), style: T.body(14, color: C.dim)),
           Dot(SolarIconsOutline.closeCircle, 'Take $name off the list', size: 44, bg: bare, onTap: () => songs.remove(t.id)),
         ],
       ),
     );
   }
 }
+
+/// The picture of a video, or a note where there is none.
+class _Picture extends StatelessWidget {
+  const _Picture(this.id, this.size);
+  final String id;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final note = ColoredBox(
+      color: C.ink,
+      child: Icon(SolarIconsBold.musicNote, size: size * .45, color: C.paper),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .28),
+      child: SizedBox.square(
+        dimension: size,
+        child: Tube.isVideo(id) ? Image.network(Tube.picture(id), fit: BoxFit.cover, errorBuilder: (_, _, _) => note) : note,
+      ),
+    );
+  }
+}
+
+/// Two ways from YouTube: share to Toli, or a copied link.
+Future<void> _tube(BuildContext context, Songs songs) => sheet<void>(
+  context,
+  (c) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('From YouTube', textAlign: TextAlign.center, style: T.display(28)),
+      Text(
+        'In YouTube, open a song or a playlist, tap Share, then Toli. It starts here for everyone.',
+        textAlign: TextAlign.center,
+        style: T.body(16, color: C.dim),
+      ),
+      const SizedBox(height: 18),
+      Pill('Open YouTube', onTap: () => openLink('https://www.youtube.com')),
+      const SizedBox(height: 10),
+      Pill(
+        'Play the copied link',
+        color: C.paper,
+        onTap: () async {
+          final id = Tube.idIn((await Clipboard.getData('text/plain'))?.text ?? '');
+          if (id == null) return toast('Copy a link in YouTube first', icon: SolarIconsOutline.infoCircle);
+          if (c.mounted) Navigator.pop(c);
+          songs.addTube(id);
+        },
+      ),
+      const SizedBox(height: 12),
+      Text(
+        'Each phone plays it from YouTube, with its ads. It pauses here while Toli is behind another app.',
+        textAlign: TextAlign.center,
+        style: T.body(14, color: C.dim),
+      ),
+    ],
+  ),
+);

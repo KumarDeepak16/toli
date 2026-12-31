@@ -8,6 +8,7 @@ import '../../games/bingo.dart';
 import '../../games/game.dart';
 import '../../net/room.dart';
 import '../art.dart';
+import '../buddy.dart';
 import '../game_screen.dart';
 import '../kit.dart';
 import '../theme.dart';
@@ -64,6 +65,22 @@ class _BingoViewState extends State<BingoView> {
     final mine = isMyTurn(m, room);
 
     final tone = C.round(m.kind, m.id, m.round);
+    if (m.phase == Phase.roundEnd && g['cards'] is Map) {
+      return SingleChildScrollView(
+        child: Column(
+          children: [
+            const SizedBox(height: 6),
+            Status(switch (m.winners ?? const <String>[]) {
+              final w when w.contains(me) => 'Bingo! It is yours',
+              [final one] => 'Bingo! ${nameOf(room, one)} has it',
+              _ => 'Bingo!',
+            }, sub: 'All the cards'),
+            const SizedBox(height: 14),
+            BingoCards(m, room),
+          ],
+        ),
+      );
+    }
     if (board == null) {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -163,6 +180,87 @@ class _BingoViewState extends State<BingoView> {
           ],
         );
       },
+    );
+  }
+}
+
+/// The cards of everybody, once it is over. The winner is first, full lines have the colour.
+class BingoCards extends StatelessWidget {
+  const BingoCards(this.m, this.room, {super.key});
+  final MatchView m;
+  final Room room;
+
+  @override
+  Widget build(BuildContext context) {
+    final cards = (m.g!['cards'] as Map).cast<String, Map>(), won = m.winners ?? const [], tone = C.round(m.kind, m.id, m.round);
+    final order = [...cards.keys]..sort((a, b) => (won.contains(a) ? 0 : 1) - (won.contains(b) ? 0 : 1));
+    return LayoutBuilder(
+      builder: (_, box) {
+        final w = min(230.0, (box.maxWidth - 12) / 2);
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.center,
+          children: [for (final id in order) _card(id, cards[id]!, w, tone, won.contains(id))],
+        );
+      },
+    );
+  }
+
+  Widget _card(String id, Map card, double w, Color tone, bool won) {
+    final board = (card['board'] as List).cast<int>(), marks = (card['marks'] as List).cast<int>().toSet();
+    final full = [
+      for (final l in Bingo.lines)
+        if (l.every((i) => marks.contains(board[i]))) l,
+    ];
+    final line = {for (final l in full) ...l}, cell = (w - 26) / 5;
+    return Semantics(
+      label: '${nameOf(room, id)}, ${min(full.length, 5)} of 5 lines${won ? ', won' : ''}',
+      excludeSemantics: true,
+      child: Container(
+        width: w,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+        decoration: BoxDecoration(
+          color: C.paper,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: won ? C.sun : C.paper, width: 3),
+          boxShadow: const [BoxShadow(color: Color(0x1F2A2550), blurRadius: 12, offset: Offset(0, 4))],
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                Buddy(room.player(id)?.look ?? const [0, 0, 0, 0, 0], size: 28, alive: false, mood: won ? Mood.cheer : Mood.idle),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(nameOf(room, id), maxLines: 1, overflow: TextOverflow.ellipsis, style: T.body(14.5, weight: 680)),
+                ),
+                if (won) const Icon(SolarIconsBold.crownMinimalistic, size: 18, color: C.sun),
+                const SizedBox(width: 4),
+                Text('${min(full.length, 5)}/5', style: T.count(14)),
+              ],
+            ),
+            const SizedBox(height: 7),
+            for (var r = 0; r < 5; r++)
+              Row(
+                children: [
+                  for (var i = r * 5; i < r * 5 + 5; i++)
+                    Container(
+                      width: cell - 4,
+                      height: cell - 4,
+                      margin: const EdgeInsets.fromLTRB(2, 0, 2, 4),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: line.contains(i) ? tone : (marks.contains(board[i]) ? C.tint(tone, .62) : C.mist),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text('${board[i]}', style: T.count(cell * .36, color: marks.contains(board[i]) ? C.ink : const Color(0x7315141B))),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

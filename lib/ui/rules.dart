@@ -19,7 +19,7 @@ const _rules = {
   'tower': [
     'A floor swings on the hook. Tap to let it drop.',
     'Land it right on top for a golden floor. Golden floors in a row are worth more and more.',
-    'Three misses and you are out. The last one builds on, then the most points win. Alone you play for your own best.',
+    'Each miss costs a life. You start with 3, 5 or 7, or play without a limit and finish from the menu. The last one builds on, then the most points win. Alone you play for your own best.',
   ],
   'snakes': [
     'A 1 or a 6 lets you onto the board. A six rolls again, three sixes in a row lose the turn.',
@@ -40,7 +40,7 @@ const _rules = {
   'rps': [
     'Pick stone, paper or scissors before time runs out.',
     'Stone breaks scissors, scissors cut paper, paper wraps stone.',
-    'With more players, losing hands drop out until one is left.',
+    'The same hand twice is a draw, and you go again.',
   ],
 };
 

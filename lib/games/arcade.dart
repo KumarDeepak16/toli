@@ -6,7 +6,7 @@ import 'game.dart';
 /// The phones report their score, the host waits until all have loaded, starts them together,
 /// and ends the round when the last one is out. The best score wins.
 class Arcade extends Game {
-  Arcade(super.seats, super.rng, this.kind, {this.secs = 0, this.humans = const {}}) : seed = rng.nextInt(1 << 31);
+  Arcade(super.seats, super.rng, this.kind, {this.secs = 0, this.endless = false, this.humans = const {}}) : seed = rng.nextInt(1 << 31);
 
   static const kinds = ['tower'];
   static const loadMs = 15000, countMs = 3000;
@@ -21,6 +21,10 @@ class Arcade extends Game {
 
   /// 0 plays until everyone is out.
   final int secs;
+
+  /// No misses end it, so whoever has enough says so, and a break may be long.
+  final bool endless;
+  int get _idle => endless ? 10 * idleMs : idleMs;
 
   /// The same luck for everyone.
   final int seed;
@@ -70,7 +74,7 @@ class Arcade extends Game {
     // Someone who came back starts again from nothing, but keeps what they had.
     scores[pid] = max(scores[pid] ?? 0, n);
     if (a['over'] == true) done.add(pid);
-    if (secs == 0) timer(now, idleMs);
+    if (secs == 0) timer(now, _idle);
     _judge();
     return null;
   }
@@ -94,7 +98,7 @@ class Arcade extends Game {
         timer(now, countMs);
       case 'go':
         step = 'run';
-        timer(now, secs == 0 ? idleMs : secs * 1000);
+        timer(now, secs == 0 ? _idle : secs * 1000);
       default:
         _best();
     }

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:solar_icons/solar_icons.dart';
 
 import 'core/app.dart';
 import 'core/songs.dart';
@@ -13,6 +14,7 @@ import 'core/usage.dart';
 import 'net/bell.dart';
 import 'net/code.dart';
 import 'net/room.dart';
+import 'net/tube.dart';
 import 'ui/call.dart';
 import 'ui/home.dart';
 import 'ui/buddy.dart';
@@ -74,11 +76,14 @@ class _ToliAppState extends State<ToliApp> {
           Songs.now?.over();
         case 'songback':
           Songs.now?.play();
+        case 'quiet':
+          Reach.quiet();
         case 'away':
           await _wentAway();
       }
     });
     _links = AppLinks().uriLinkStream.listen((uri) {
+      if (uri.scheme == 'toli' && uri.host == 'song') return _onSong(uri.queryParameters['text'] ?? '');
       if (parseTag('$uri') case final friend?) {
         _tagged = friend;
         WidgetsBinding.instance.addPostFrameCallback((_) => _openTag());
@@ -89,6 +94,19 @@ class _ToliAppState extends State<ToliApp> {
       invited.value = code;
       WidgetsBinding.instance.addPostFrameCallback((_) => openInvite());
     });
+  }
+
+  /// Shared to Toli from YouTube.
+  void _onSong(String text) {
+    final id = Tube.idIn(text);
+    if (id == null) return toast('Only links from YouTube can play here', icon: SolarIconsOutline.infoCircle);
+    if (Songs.now case final songs?) {
+      final first = songs.song.value == null;
+      songs.addTube(id);
+      return toast(first ? 'It plays for everyone now' : 'It is in the list, and plays when its turn comes', icon: SolarIconsBold.headphonesRound);
+    }
+    Songs.shared = id;
+    toast('Open or join a room, and it plays there', icon: SolarIconsBold.headphonesRound);
   }
 
   /// Closed from the notification, or after hours in the background.
@@ -106,6 +124,7 @@ class _ToliAppState extends State<ToliApp> {
     if (now.difference(_knocked) < const Duration(seconds: 12)) return;
     _knocked = now;
     Sound.play('receive');
+    if (!Device.inFront) Device.notify('Someone is at your door', 'Tap to open your room');
     toast('Someone is at your door', title: 'Knock knock', look: store.profile?.look, yes: 'Open', no: 'No', onAnswer: _open);
   }
 
@@ -166,6 +185,7 @@ class _ToliAppState extends State<ToliApp> {
 
   void _missed(Ping p) {
     _hangUp();
+    if (!Device.inFront) Device.notify('${p.from.name} wanted you in', 'Ping them back', facePicture(p.from.look));
     toast(p.from.no == null ? 'wanted to play. Ask them back on the Adda' : 'wanted you in. Ping them back', title: p.from.name, look: p.from.look);
   }
 
@@ -205,7 +225,9 @@ class _ToliAppState extends State<ToliApp> {
       // Very large system text is respected up to a size the boards can hold.
       builder: (c, child) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: 1.25,
-        child: Toaster(key: toastKey, child: child!),
+        child: Snug(
+          child: Toaster(key: toastKey, child: child!),
+        ),
       ),
       home: const Splash(),
     ),
